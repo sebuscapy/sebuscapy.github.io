@@ -103,7 +103,7 @@ export function jobPageBody(j, root, rosette = '') {
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       ${avatar(j).replace('class="avatar"', 'class="avatar" style="flex-basis:64px;height:64px;font-size:28px;border-radius:18px"').replace(/style="([^"]*)" style="/, 'style="$1;')}
       <div style="flex:1;min-width:240px"><h1>${esc(j.title)}</h1>
-        <p style="margin:8px 0 0;font-size:16px;color:#D6DEEE">${esc(company)}${pubDate ? `, <span data-i18n>publicada el</span> ${esc(pubDate)}` : ''}, <span data-i18n>vence el</span> ${esc(expDate)}</p></div>
+        <p style="margin:8px 0 0;font-size:16px;color:#D6DEEE">${esc(company)}${pubDate ? `, <span data-i18n>publicada el</span> <span data-date="${esc(j.published_at)}">${esc(pubDate)}</span>` : ''}, <span data-i18n>vence el</span> <span data-date="${esc(j.expires_at)}">${esc(expDate)}</span></p></div>
     </div>
     <div class="facts-row">
       <span class="fact">${ICO(P_PIN)}${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}</span>
