@@ -19,6 +19,10 @@ export function applyI18n(root = document) {
     if (!el.dataset.esAria) el.dataset.esAria = el.getAttribute('aria-label') || '';
     el.setAttribute('aria-label', pt ? (PT[el.dataset.esAria] ?? el.dataset.esAria) : el.dataset.esAria);
   });
+  root.querySelectorAll('[data-date]').forEach((el) => {
+    const d = new Date(el.dataset.date);
+    if (!isNaN(d)) el.textContent = d.toLocaleDateString(pt ? 'pt-BR' : 'es-PY', { day: 'numeric', month: 'long' });
+  });
   document.documentElement.lang = pt ? 'pt-BR' : 'es-PY';
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang())));
 }
