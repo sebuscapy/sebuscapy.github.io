@@ -21,7 +21,8 @@ export function ogSvg({ title, chips = [], rosette, footer = 'Se Busca PY' }) {
   const lines = wrap(title, Math.floor(760 / (size * 0.52)));
   const chipX = []; let x = 64;
   const chipSvg = chips.map((c) => { const w = Math.round(c.length * 14.5 + 36); const s = `<rect x="${x}" y="0" width="${w}" height="48" rx="12" fill="#FFFFFF" fill-opacity=".12" stroke="#FFFFFF" stroke-opacity=".25"/><text x="${x + 18}" y="32" font-family="Instrument Sans" font-weight="600" font-size="25" fill="#FFFFFF">${esc(c)}</text>`; chipX.push(x); x += w + 12; return s; }).join('');
-  const titleY = 262 - (lines.length - 1) * size * 0.5;
+  const pillY = Math.max(136, 262 - (lines.length - 1) * size * 0.5 - size - 70); // debajo del logo
+  const titleY = Math.max(262 - (lines.length - 1) * size * 0.5, pillY + 70 + size);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#10204A"/>
   <circle cx="1010" cy="300" r="360" fill="#F76707" fill-opacity=".10"/>
@@ -29,7 +30,7 @@ export function ogSvg({ title, chips = [], rosette, footer = 'Se Busca PY' }) {
   <rect x="0" y="0" width="760" height="630" fill="#10204A" fill-opacity=".55"/>
   <g transform="translate(64 56)"><rect width="56" height="56" rx="12" fill="#F76707"/><circle cx="24.5" cy="24.5" r="12.3" fill="#FFFFFF" stroke="#10204A" stroke-width="4.4"/><path d="M33.7 33.7 43.8 43.8" stroke="#10204A" stroke-width="6.1" stroke-linecap="round"/><rect x="18.4" y="21.9" width="12.3" height="8.8" rx="1.8" fill="#10204A"/>
     <text x="74" y="40" font-family="Bricolage Grotesque" font-weight="800" font-size="36" fill="#FFFFFF">Se Busca <tspan fill="#FFA94D">PY</tspan></text></g>
-  <rect x="64" y="${titleY - size - 70}" width="150" height="46" rx="23" fill="#F76707"/><text x="88" y="${titleY - size - 38}" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#10204A">Se busca</text>
+  <rect x="64" y="${pillY}" width="150" height="46" rx="23" fill="#F76707"/><text x="88" y="${pillY + 32}" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#10204A">Se busca</text>
   ${lines.map((l, i) => `<text x="64" y="${titleY + i * size * 1.02}" font-family="Bricolage Grotesque" font-weight="800" font-size="${size}" fill="#FFFFFF" letter-spacing="-1.5">${esc(l)}</text>`).join('')}
   <g transform="translate(0 ${titleY + (lines.length - 1) * size * 1.02 + 34})">${chipSvg}</g>
   <text x="64" y="560" font-family="Instrument Sans" font-weight="600" font-size="24" fill="#C5CDE2">Postulate gratis, directo con la empresa</text>
