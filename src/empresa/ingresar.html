@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Ingresar | Se Busca PY Empresas</title>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<!--#header-->
+<main id="contenido" class="wrap" style="padding-top:40px;padding-bottom:72px;display:flex;justify-content:center">
+  <div class="panel" style="width:min(460px,100%);padding:clamp(22px,4vw,36px)">
+    <form class="form" id="ingresar" novalidate>
+      <h1 style="font-weight:800;font-size:30px" data-i18n>Ingresar como empresa</h1>
+      <label class="f"><span data-i18n>Correo</span><input class="input" name="email" type="email" required autocomplete="email"></label>
+      <label class="f"><span data-i18n>Contraseña</span><input class="input" name="password" type="password" required autocomplete="current-password"></label>
+      <div id="captcha"></div>
+      <div id="msg" role="alert"></div>
+      <button class="btn btn-dark" type="submit" data-i18n>Ingresar</button>
+      <button class="btn btn-line btn-sm" type="button" id="olvide" style="align-self:flex-start" data-i18n>Olvidé mi contraseña</button>
+      <p class="muted" style="margin:0;font-size:14px"><span data-i18n>¿Todavía no tenés cuenta?</span> <a href="registro.html" style="font-weight:700" data-i18n>Crear cuenta de empresa</a></p>
+    </form>
+    <form class="form" id="nueva" hidden novalidate>
+      <h1 style="font-weight:800;font-size:30px" data-i18n>Elegí una contraseña nueva</h1>
+      <label class="f"><span data-i18n>Contraseña nueva</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <div id="msg2" role="alert"></div>
+      <button class="btn btn-dark" type="submit" data-i18n>Guardar contraseña</button>
+    </form>
+  </div>
+</main>
+<!--#footer-->
+<script type="module" src="../assets/js/empresa-ingresar.js"></script>
+</body>
+</html>

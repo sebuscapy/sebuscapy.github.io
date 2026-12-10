@@ -1,0 +1,49 @@
+# Compila y publica el sitio. Corre al subir cambios, cada 30 minutos y a mano.
+# Cada 30 minutos: genera las páginas de vacancias nuevas, saca las vencidas (y del Google)
+# y, de paso, mantiene activa la base de Supabase del plan gratis.
+name: Publicar sitio
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Marcar vacancias vencidas
+        run: |
+          curl -s -X POST "https://zjmtwfiubzjkhaowovwp.supabase.co/rest/v1/rpc/expire_jobs" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'sb_publishable_5wqKi-311ZnTIf49MWu_nw_0Uw4as69' }}" \
+            -H "Content-Type: application/json" -d '{}' || true
+      - name: Compilar
+        run: node scripts/build.mjs
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

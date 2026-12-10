@@ -1,0 +1,119 @@
+// Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
+import { boot } from './app.js';
+import { listJobs } from './api.js';
+import { jobCard, AREAS } from './job-view.js';
+import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
+import { t, applyI18n } from './i18n.js';
+import { $, $$, esc, debounce } from './lib.js';
+
+boot({ page: 'vacancias' });
+const P = new URLSearchParams(location.search);
+const py = await loadCities();
+const state = {
+  q: P.get('q') || '',
+  cities: P.getAll('c'),
+  areas: P.getAll('area'),
+  modality: P.getAll('mod'),
+  docs: P.getAll('doc'),
+  pt: P.has('pt'),
+  openDept: null,
+  offset: 0,
+};
+if (P.get('ciudad')) state.cities = [...new Set([...state.cities, ...citiesFromChoice(py, P.get('tipo') || 'city', P.get('ciudad'))])];
+
+const form = $('#buscar');
+form.q.value = state.q;
+const cityInput = $('#ciudad');
+const combo = await cityCombobox(cityInput, { root: '', onPick: (it) => { state.cities = citiesFromChoice(py, it.kind, it.value); run(); } });
+
+// Áreas
+$('#f-areas').innerHTML = AREAS.map((a) => `<label class="check"><input type="checkbox" name="area" value="${esc(a)}" ${state.areas.includes(a) ? 'checked' : ''}><span data-i18n>${esc(a)}</span></label>`).join('');
+$$('input[name=mod]').forEach((i) => { i.checked = state.modality.includes(i.value); });
+$$('input[name=doc]').forEach((i) => { i.checked = state.docs.includes(i.value); });
+$('input[name=pt]').checked = state.pt;
+applyI18n($('#filtros'));
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (state.q) p.set('q', state.q);
+  state.cities.forEach((c) => p.append('c', c));
+  state.areas.forEach((a) => p.append('area', a));
+  state.modality.forEach((m) => p.append('mod', m));
+  state.docs.forEach((d) => p.append('doc', d));
+  if (state.pt) p.set('pt', '1');
+  history.replaceState(null, '', 'vacancias.html' + (p.toString() ? '?' + p : ''));
+}
+
+// Filtro de ciudades: seleccionadas, búsqueda y lista por departamento
+function renderCities() {
+  const sel = $('#sel-ciudades');
+  const many = state.cities.length > 6;
+  sel.innerHTML = (many ? state.cities.slice(0, 5) : state.cities).map((c) => `<button type="button" class="sel-chip" data-rm="${esc(c)}" aria-label="${esc(t('Quitar'))} ${esc(c)}">${esc(c === 'Remoto' ? t('Remoto') : c)} ×</button>`).join('') +
+    (many ? `<button type="button" class="sel-chip" data-rm="*">+${state.cities.length - 5} ×</button>` : '');
+  const q = $('#buscar-ciudad').value;
+  const box = $('#ciudades-res');
+  if (q.trim()) {
+    const m = matchCities(py, q, 12);
+    box.innerHTML = m.cities.length ? m.cities.map((c) => `<label class="check" style="padding:3px 0"><input type="checkbox" data-city="${esc(c.name)}" ${state.cities.includes(c.name) ? 'checked' : ''}><span style="display:flex;flex-direction:column"><span>${esc(c.name)}</span><small class="muted">${esc(c.dept)}</small></span></label>`).join('')
+      : `<span class="muted" style="font-size:14px">${esc(t('Ninguna ciudad coincide. Revisá cómo se escribe.'))}</span>`;
+  } else {
+    box.innerHTML = `<label class="check"><input type="checkbox" data-city="Remoto" ${state.cities.includes('Remoto') ? 'checked' : ''}><span data-i18n>Remoto o desde casa</span></label>
+      <span class="muted" style="font-size:13px;font-weight:600;margin-top:6px;display:block" data-i18n>Por departamento</span>
+      <div class="dept-acc" style="margin-top:6px">${Object.keys(py.PY).map((d) => {
+        const on = py.PY[d].filter((n) => state.cities.includes(n)).length; const open = state.openDept === d;
+        return `<div><button type="button" data-dept="${esc(d)}" aria-expanded="${open}"><span style="flex:1">${esc(d === py.CAPITAL ? 'Asunción' : d)}</span><span class="muted" style="font-size:12px;font-weight:500">${on ? `${on} / ` : ''}${py.PY[d].length}</span><span aria-hidden="true" style="transform:rotate(${open ? 180 : 0}deg)">▾</span></button>${open ? `<div class="cities">${py.PY[d].map((n) => `<label class="check" style="font-size:14px"><input type="checkbox" data-city="${esc(n)}" ${state.cities.includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>` : ''}</div>`;
+      }).join('')}</div><a href="ciudades.html" style="font-size:14px;font-weight:600;display:inline-block;margin-top:8px" data-i18n>Ver la lista completa de ciudades</a>`;
+  }
+  applyI18n(box);
+}
+$('#sel-ciudades').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; state.cities = b.dataset.rm === '*' ? [] : state.cities.filter((c) => c !== b.dataset.rm); run(); });
+$('#ciudades-res').addEventListener('click', (e) => { const b = e.target.closest('[data-dept]'); if (!b) return; state.openDept = state.openDept === b.dataset.dept ? null : b.dataset.dept; renderCities(); });
+$('#ciudades-res').addEventListener('change', (e) => { const c = e.target.dataset.city; if (!c) return; state.cities = e.target.checked ? [...state.cities, c] : state.cities.filter((x) => x !== c); run(); });
+$('#buscar-ciudad').addEventListener('input', debounce(renderCities, 120));
+
+$('#filtros').addEventListener('change', (e) => {
+  if (e.target.dataset.city !== undefined) return;
+  state.areas = $$('input[name=area]:checked').map((i) => i.value);
+  state.modality = $$('input[name=mod]:checked').map((i) => i.value);
+  state.docs = $$('input[name=doc]:checked').map((i) => i.value);
+  state.pt = $('input[name=pt]').checked;
+  run();
+});
+$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); run(); });
+form.addEventListener('submit', (e) => {
+  e.preventDefault(); state.q = form.q.value.trim();
+  const v = combo.value(); if (cityInput.value.trim()) state.cities = citiesFromChoice(py, v.kind, v.value);
+  run();
+});
+$('#ver-filtros').addEventListener('click', (e) => { const f = $('#filtros'); const o = f.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); });
+
+let last = [];
+async function run(append = false) {
+  if (!append) state.offset = 0;
+  syncUrl(); renderCities();
+  const res = $('#resultados');
+  if (!append) res.innerHTML = `<p class="muted">${esc(t('Buscando…'))}</p>`;
+  try {
+    const { rows, total } = await listJobs({ ...state, limit: 20 });
+    last = append ? [...last, ...rows] : rows;
+    const where = state.cities.length ? (state.cities.length <= 3 ? state.cities.map((c) => (c === 'Remoto' ? t('Remoto') : c)).join(', ') : `${state.cities.length} ${t('ciudades')}`) : t('todo el país');
+    $('#titulo').textContent = `${total} ${t(total === 1 ? 'vacancia en' : 'vacancias en')} ${where}`;
+    if (!last.length) {
+      const first = py.ALL.find((c) => state.cities.includes(c.name));
+      res.innerHTML = `<div class="empty"><strong>${esc(t('Todavía no hay vacancias con estos filtros'))}${state.cities.length && state.cities.length <= 3 ? ` ${esc(t('en'))} ${esc(where)}` : ''}</strong><span>${esc(t('Publicamos vacancias nuevas todos los días. Mientras tanto, mirá las de otras ciudades.'))}</span>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">${first && first.dept !== py.CAPITAL && state.cities.length < py.PY[first.dept].length ? `<button class="btn btn-dark" type="button" data-dept-all="${esc(first.dept)}">${esc(t('Ver vacancias en'))} ${esc(first.dept)}</button>` : ''}<button class="btn btn-ghost" type="button" data-all>${esc(t('Ver todo el país'))}</button></div></div>`;
+    } else {
+      res.innerHTML = last.map((j) => jobCard(j, '', t)).join('');
+    }
+    $('#mas').hidden = last.length >= total;
+  } catch (e) {
+    res.innerHTML = `<div class="empty"><strong>${esc(t('No pudimos cargar las vacancias'))}</strong><span>${esc(t('Revisá tu conexión y probá de nuevo.'))}</span></div>`;
+  }
+}
+$('#resultados').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dept-all]'); if (d) { state.cities = py.PY[d.dataset.deptAll]; run(); }
+  if (e.target.closest('[data-all]')) { state.cities = []; cityInput.value = ''; run(); }
+});
+$('#mas').addEventListener('click', () => { state.offset = last.length; run(true); });
+document.addEventListener('langchange', () => run());
+run();

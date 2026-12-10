@@ -1,0 +1,28 @@
+# Se Busca PY
+
+Sitio gratuito de vacancias de trabajo en las 263 ciudades del Paraguay, en español y portugués.
+
+- **Sitio:** páginas estáticas en GitHub Pages (`src/` → `dist/` con `scripts/build.mjs`).
+- **Datos y cuentas:** Supabase (proyecto `sebuscapy`, región São Paulo). Las reglas de acceso están en `supabase/migrations/` y se prueban con `tests/db/run.sh` (32 pruebas).
+- **Automático (GitHub Actions):**
+  - `Publicar sitio`: cada 30 minutos genera una página por vacancia (con datos para Google Vagas e imagen para WhatsApp), retira las vencidas y mantiene activa la base.
+  - `Copia de seguridad`: todos los días a las 03:00, cifrada, guardada 30 días.
+
+## Probar en tu computadora
+
+```
+npm install
+DEMO=1 node scripts/build.mjs   # con vacancias de ejemplo
+npm run serve                   # abrir http://localhost:8080/?demo=1
+```
+
+## Hacerse administrador
+
+Después de crear tu usuario (registrándote como empresa o en Supabase > Authentication > Add user),
+en Supabase > SQL Editor:
+
+```sql
+insert into admins (user_id) select id from auth.users where email = 'TU-CORREO';
+```
+
+El panel está en `/admin/`.

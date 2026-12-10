@@ -1,0 +1,129 @@
+{
+ "es": {
+  "title": "Tu guía para trabajar en Paraguay",
+  "lead": "Lo que necesitás saber para postularte, firmar contrato y cobrar bien. Elegí tu situación: solo cambia la parte de documentos.",
+  "ask": "¿Cuál es tu situación?",
+  "paths": {
+   "py": {
+    "label": "Soy paraguayo/a",
+    "short": "Cédula paraguaya"
+   },
+   "ext": {
+    "label": "Soy brasileño/a o de otro país",
+    "short": "Residencia y cédula de extranjero"
+   },
+   "front": {
+    "label": "Vivo en la frontera y trabajo del otro lado",
+    "short": "Documento fronterizo"
+   }
+  },
+  "s1": {
+   "t": "Antes de postularte",
+   "items": [
+    "Leé la vacancia completa: requisitos, ciudad, horario y si la empresa acepta extranjeros.",
+    "Currículum de una o dos páginas, en español, con datos de contacto, experiencia reciente primero y referencias. La foto no es obligatoria.",
+    "Postulate por el enlace o el correo de la vacancia. Nunca pagues para postularte ni para una entrevista.",
+    "En la entrevista llevá tu cédula y, si lo piden, certificados de estudio o de trabajos anteriores."
+   ]
+  },
+  "s2": {
+   "t": "Documentos para trabajar",
+   "py": [
+    "Cédula de identidad paraguaya vigente.",
+    "Si vas a facturar como independiente, necesitás RUC, que se tramita en la DNIT.",
+    "Algunas empresas piden certificado de antecedentes policiales."
+   ],
+   "ext": [
+    "Pedí la residencia en la Dirección Nacional de Migraciones. Para brasileños y otros países del Acuerdo de Residencia del Mercosur existe la residencia temporaria Mercosur, válida por dos años.",
+    "Con la residencia aprobada podés sacar la cédula de identidad paraguaya para extranjeros, con la misma vigencia que la residencia.",
+    "Los documentos brasileños en portugués no necesitan traducción, pero sí pueden necesitar apostilla. El trámite tiene costo: consultá el arancel vigente en Migraciones.",
+    "Si la vacancia dice «Acepta extranjeros» o «Ayuda con trámites», podés postularte mientras tu residencia está en trámite."
+   ],
+   "front": [
+    "Brasil y Paraguay tienen un acuerdo de localidades fronterizas vinculadas. Entre ellas están Foz do Iguaçu y Ciudad del Este, Presidente Franco y Hernandarias.",
+    "Quien vive en una de esas ciudades puede sacar un documento fronterizo que permite trabajar en la ciudad vinculada del otro país.",
+    "En Paraguay se tramita en Migraciones y en Brasil en la Policía Federal. El permiso vale solo para las localidades vinculadas, no para todo el país.",
+    "Si vas a trabajar en Brasil necesitás además CPF y registro en la Carteira de Trabalho digital."
+   ]
+  },
+  "s3": {
+   "t": "Tus derechos al ser contratado/a",
+   "items": [
+    "Salario mínimo para actividades diversas: Gs. 3.044.000 por mes desde el 1 de julio de 2026 (jornal mínimo Gs. 117.077).",
+    "IPS desde el primer día: te descuentan el 9 % y la empresa aporta el 16,5 %.",
+    "Aguinaldo: una doceava parte de todo lo que cobraste en el año, a más tardar el 31 de diciembre. No se le pueden descontar deudas.",
+    "Vacaciones pagadas: 12 días hábiles hasta 5 años de antigüedad, 18 días de 5 a 10 años y 30 días con más de 10 años.",
+    "Horas extras con recargo de al menos 50 %, y de 100 % en horario nocturno, domingos y feriados."
+   ]
+  },
+  "s4": {
+   "t": "Cuidado con las estafas",
+   "text": "Si te piden dinero para postularte, para un curso o un uniforme, no es un trabajo. Leé las señales de alerta y denunciá la vacancia."
+  },
+  "sources": "Fuentes: MTESS (Decreto N.º 6225/26), Dirección Nacional de Migraciones, Código del Trabajo (Ley 213/93 y Ley 496/94), Acuerdo Brasil–Paraguay sobre Localidades Fronterizas Vinculadas. Revisado el 9 de diciembre de 2026. Los montos y requisitos cambian: confirmá siempre en la fuente oficial."
+ },
+ "pt": {
+  "title": "Seu guia para trabalhar no Paraguai",
+  "lead": "O que você precisa saber para se candidatar, assinar contrato e receber corretamente. Escolha sua situação: só muda a parte de documentos.",
+  "ask": "Qual é a sua situação?",
+  "paths": {
+   "py": {
+    "label": "Sou paraguaio/a",
+    "short": "Cédula paraguaia"
+   },
+   "ext": {
+    "label": "Sou brasileiro/a ou de outro país",
+    "short": "Residência e cédula de estrangeiro"
+   },
+   "front": {
+    "label": "Moro na fronteira e trabalho do outro lado",
+    "short": "Documento fronteiriço"
+   }
+  },
+  "s1": {
+   "t": "Antes de se candidatar",
+   "items": [
+    "Leia a vaga inteira: requisitos, cidade, horário e se a empresa aceita estrangeiros.",
+    "Currículo de uma ou duas páginas, em espanhol, com contato, experiência mais recente primeiro e referências. A foto não é obrigatória.",
+    "Candidate-se pelo link ou e-mail da vaga. Nunca pague para se candidatar nem para uma entrevista.",
+    "Na entrevista leve sua cédula ou documento e, se pedirem, certificados de estudo ou de trabalhos anteriores."
+   ]
+  },
+  "s2": {
+   "t": "Documentos para trabalhar",
+   "py": [
+    "Cédula de identidade paraguaia válida.",
+    "Se for emitir fatura como autônomo, precisa de RUC, que se faz na DNIT.",
+    "Algumas empresas pedem certidão de antecedentes policiais."
+   ],
+   "ext": [
+    "Peça a residência na Dirección Nacional de Migraciones. Para brasileiros e outros países do Acordo de Residência do Mercosul existe a residência temporária Mercosul, válida por dois anos.",
+    "Com a residência aprovada você pode tirar a cédula de identidade paraguaia para estrangeiros, com a mesma validade da residência.",
+    "Documentos brasileiros em português não precisam de tradução, mas podem precisar de apostila. O trâmite tem custo: consulte a taxa vigente na Migraciones.",
+    "Se a vaga diz «Acepta extranjeros» ou «Ayuda con trámites», você pode se candidatar enquanto sua residência está em trâmite."
+   ],
+   "front": [
+    "Brasil e Paraguai têm um acordo de localidades fronteiriças vinculadas. Entre elas estão Foz do Iguaçu e Ciudad del Este, Presidente Franco e Hernandarias.",
+    "Quem mora numa dessas cidades pode tirar um documento fronteiriço que permite trabalhar na cidade vinculada do outro país.",
+    "No Paraguai se faz na Migraciones e no Brasil na Polícia Federal. A permissão vale só para as localidades vinculadas, não para o país inteiro.",
+    "Para trabalhar no Brasil você também precisa de CPF e registro na Carteira de Trabalho digital."
+   ]
+  },
+  "s3": {
+   "t": "Seus direitos ao ser contratado/a",
+   "items": [
+    "Salário mínimo para atividades diversas: Gs. 3.044.000 por mês desde 1º de julho de 2026 (diária mínima Gs. 117.077).",
+    "IPS desde o primeiro dia: descontam 9 % de você e a empresa contribui com 16,5 %.",
+    "Aguinaldo (13º): um doze avos de tudo o que você recebeu no ano, até 31 de dezembro. Não podem descontar dívidas dele.",
+    "Férias pagas: 12 dias úteis até 5 anos de empresa, 18 dias de 5 a 10 anos e 30 dias com mais de 10 anos.",
+    "Horas extras com adicional de pelo menos 50 %, e de 100 % no horário noturno, domingos e feriados."
+   ]
+  },
+  "s4": {
+   "t": "Cuidado com golpes",
+   "text": "Se pedirem dinheiro para se candidatar, para um curso ou um uniforme, não é emprego. Veja os sinais de alerta e denuncie a vaga."
+  },
+  "sources": "Fontes: MTESS (Decreto nº 6225/26), Dirección Nacional de Migraciones, Código do Trabalho paraguaio (Lei 213/93 e Lei 496/94), Acordo Brasil–Paraguai sobre Localidades Fronteiriças Vinculadas. Revisado em 9 de dezembro de 2026. Valores e requisitos mudam: confirme sempre na fonte oficial."
+ },
+ "updated": "2026-12-09"
+}

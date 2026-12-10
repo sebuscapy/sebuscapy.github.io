@@ -1,0 +1,154 @@
+// Presentación de una vacancia. Sin dependencias del navegador: también la usa scripts/build.mjs.
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const id = (s) => s;
+
+export const MODALITY = { presencial: 'Presencial', hibrido: 'Híbrido', remoto: 'Remoto' };
+export const DOCS = {
+  acepta_extranjeros: { label: 'Acepta extranjeros', long: 'Acepta extranjeros con radicación en trámite', cls: 'tag-teal' },
+  ayuda_tramites: { label: 'Ayuda con trámites', long: 'La empresa ayuda con los trámites de residencia', cls: 'tag-violet' },
+  cedula_py: { label: 'Pide cédula paraguaya', long: 'Pide cédula de identidad paraguaya', cls: '' },
+  no_especifica: null,
+};
+export const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
+const PALETTE = [['#FFE8D6', '#C2410C'], ['#E3F4F6', '#0C6B7A'], ['#ECE6FB', '#5F3DC4'], ['#FBE4EC', '#A61E4D'], ['#FFF1CC', '#8F5A00'], ['#E5EBFA', '#1E3A8A']];
+const LOCK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+export function companyLabel(j, t = id) {
+  if (j.confidential) return t('Empresa confidencial verificada');
+  return j.company_name || t('Empresa');
+}
+export function avatar(j) {
+  if (j.confidential) return `<span class="avatar" style="background:#10204A">${LOCK}</span>`;
+  const name = j.company_name || j.title;
+  const [bg, fg] = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+  return `<span class="avatar" style="background:${bg};color:${fg}" aria-hidden="true">${esc((name.replace(/[^\p{L}]/gu, '')[0] || '?').toUpperCase())}</span>`;
+}
+export function whenLabel(iso, t = id) {
+  if (!iso) return '';
+  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+  if (d <= 0) return t('Hoy');
+  if (d === 1) return t('Ayer');
+  return `${t('Hace')} ${d} ${t('días')}`;
+}
+export function expiresLabel(iso, t = id) {
+  const d = Math.ceil((new Date(iso) - Date.now()) / 86400000);
+  if (d <= 0) return t('Vence hoy');
+  if (d === 1) return t('Vence mañana');
+  return `${t('Vence en')} ${d} ${t('días')}`;
+}
+export function jobUrl(j, root = '') { return `${root}vacancia/${encodeURIComponent(j.slug)}/`; }
+
+export function jobRow(j, root = '', t = id) {
+  const doc = DOCS[j.documents];
+  return `<a class="job-row" href="${jobUrl(j, root)}">${avatar(j)}
+    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(j.city)}</span></span>
+    <span class="tags">${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}<span class="tag">${esc(t(MODALITY[j.modality]))}</span></span>
+    <span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
+}
+
+export function jobCard(j, root = '', t = id) {
+  const doc = DOCS[j.documents];
+  return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
+    <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
+      <span class="meta"><span>${esc(j.city)}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary || t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
+    </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
+}
+
+export function applyHref(j) {
+  if (j.apply_url) return j.apply_url;
+  return `mailto:${j.apply_email}?subject=${encodeURIComponent('Postulación: ' + j.title + ' (vía Se Busca PY)')}`;
+}
+
+// Datos estructurados para Google (JobPosting)
+export function jobJsonLd(j, siteUrl) {
+  const data = {
+    '@context': 'https://schema.org/',
+    '@type': 'JobPosting',
+    title: j.title,
+    description: `<p>${esc(j.description).replace(/\n/g, '<br>')}</p>${j.requirements ? `<p>${esc(j.requirements).replace(/\n/g, '<br>')}</p>` : ''}`,
+    datePosted: (j.published_at || new Date().toISOString()).slice(0, 10),
+    validThrough: j.expires_at,
+    hiringOrganization: j.confidential || !j.company_name ? { '@type': 'Organization', name: 'Empresa confidencial', sameAs: siteUrl } : { '@type': 'Organization', name: j.company_name, ...(j.company_website ? { sameAs: j.company_website } : {}) },
+    jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: j.city, ...(j.department ? { addressRegion: j.department } : {}), addressCountry: 'PY' } },
+    directApply: false,
+    url: `${siteUrl}/vacancia/${j.slug}/`,
+  };
+  if (j.modality === 'remoto') { data.jobLocationType = 'TELECOMMUTE'; data.applicantLocationRequirements = { '@type': 'Country', name: 'Paraguay' }; }
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+const I = (txt) => `<span data-i18n>${esc(txt)}</span>`;
+const ICO = (d, c = '#C5CDE2') => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const P_PIN = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z M12 7.5a2.5 2.5 0 1 0 0.01 0';
+const P_BAG = 'M4 8h16v12H4z M9 8V5h6v3';
+const P_MONEY = 'M12 3v18 M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7';
+const P_DOC = 'M4 5h16v14H4z M8 10h4 M8 14h8 M15 9.5a1.5 1.5 0 1 0 0.01 0';
+const P_CLOCK = 'M12 3a9 9 0 1 0 0.01 0 M12 7v5l3 2';
+const P_CHECK = 'M5 12l4 4 10-10';
+
+// Cuerpo completo de la página de una vacancia (lo usan la compilación y el navegador)
+export function jobPageBody(j, root, rosette = '') {
+  const doc = DOCS[j.documents];
+  const reqs = (j.requirements || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const company = j.confidential ? 'Empresa confidencial' : (j.company_name || 'Empresa');
+  const pubDate = j.published_at ? new Date(j.published_at).toLocaleDateString('es-PY', { day: 'numeric', month: 'long' }) : '';
+  const expDate = new Date(j.expires_at).toLocaleDateString('es-PY', { day: 'numeric', month: 'long' });
+  return `
+<section class="job-hero grain web-dark">
+  <div class="glow" aria-hidden="true" style="width:520px;height:520px;right:-80px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.22),transparent 70%)"></div>
+  ${rosette ? `<svg viewBox="0 0 600 600" width="460" aria-hidden="true" style="position:absolute;right:-140px;top:-120px;opacity:.16">${rosette}</svg>` : ''}
+  <div style="max-width:1200px;margin:0 auto;position:relative">
+    <nav class="crumbs" aria-label="Ruta"><a href="${root}">${I('Inicio')}</a> / <a href="${root}vacancias.html?area=${encodeURIComponent(j.area)}">${esc(j.area)}</a> / <span>${esc(j.title)}</span></nav>
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+      ${avatar(j).replace('class="avatar"', 'class="avatar" style="flex-basis:64px;height:64px;font-size:28px;border-radius:18px"').replace(/style="([^"]*)" style="/, 'style="$1;')}
+      <div style="flex:1;min-width:240px"><h1>${esc(j.title)}</h1>
+        <p style="margin:8px 0 0;font-size:16px;color:#D6DEEE">${esc(company)}${pubDate ? `, <span data-i18n>publicada el</span> ${esc(pubDate)}` : ''}, <span data-i18n>vence el</span> ${esc(expDate)}</p></div>
+    </div>
+    <div class="facts-row">
+      <span class="fact">${ICO(P_PIN)}${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}</span>
+      <span class="fact">${ICO(P_BAG)}${I(MODALITY[j.modality])}</span>
+      <span class="fact">${ICO(P_MONEY)}${j.salary ? esc(j.salary) : I('Salario a convenir')}</span>
+      ${doc ? `<span class="fact">${ICO(P_DOC)}${I(doc.label)}</span>` : ''}
+      <span class="fact" data-expires="${esc(j.expires_at)}">${ICO(P_CLOCK)}<span class="exp-label">${esc(expiresLabel(j.expires_at))}</span></span>
+    </div>
+  </div>
+</section>
+<div class="job-body">
+  <article class="panel">
+    <div class="tags"><span class="tag">${esc(j.area)}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${I('Pide portugués')}</span>` : ''}${j.verified ? `<span class="tag tag-ok">✓ ${I('Publicada por la empresa')}</span>` : `<span class="tag tag-orange">${I('Vacancia pública reunida por Se Busca PY')}</span>`}</div>
+    <h2>${I('Sobre el puesto')}</h2>
+    <div class="prose">${esc(j.description)}</div>
+    ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
+    ${doc ? `<h2>${I('Documentos')}</h2><div class="docs-box">${ICO(P_DOC, '#0C6B7A')}<span style="display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.55"><strong>${I(doc.long)}</strong><a href="${root}guia.html?situacion=ext" style="font-weight:600">${I('Qué documentos necesitás')}</a></span></div>` : ''}
+    <h2>${I('Cómo postularse')}</h2>
+    <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
+    <div class="apply-bar">
+      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${j.apply_url ? I('Postularme en el sitio de la empresa') : I('Postularme por correo')}</a>
+    </div>
+    ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(j.source_url)}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
+    <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <span style="font-size:15px;font-weight:600;margin-right:4px" data-i18n>¿Conocés a alguien para este puesto?</span>
+      <a class="btn btn-wa" id="compartir-wa" href="#" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>
+      <button class="btn btn-line" type="button" id="copiar">${I('Copiar enlace')}</button>
+    </div>
+  </article>
+  <aside>
+    <div class="panel" style="padding:22px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:18px" data-i18n>Sobre la empresa</h2>
+      <div style="display:flex;gap:12px;align-items:center">${avatar(j)}<span><strong>${esc(company)}</strong><br>${j.verified ? `<small style="color:#166534;font-weight:600">✓ ${I(j.confidential ? 'Verificada por Se Busca PY' : 'Empresa verificada')}</small>` : `<small class="muted">${I('Información de la fuente original')}</small>`}</span></div>
+      ${j.company_industry ? `<span class="muted" style="font-size:14px">${esc(j.company_industry)}</span>` : ''}
+      ${j.company_website ? `<a href="${esc(j.company_website)}" target="_blank" rel="noopener nofollow" style="font-weight:600;font-size:14px">${I('Sitio web de la empresa')}</a>` : ''}
+    </div>
+    <div class="safe-box">
+      <div style="display:flex;gap:12px">${ICO('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M12 8v5 M12 16h.01', '#C2410C')}<span><strong style="display:block;margin-bottom:4px;font-size:15px" data-i18n>Postularse es gratis</strong><span data-i18n>Ninguna empresa debe cobrarte para postularte, para una entrevista ni por un curso.</span> <a href="${root}seguridad.html" style="font-weight:700;color:#9A3412" data-i18n>Cómo evitar estafas</a></span></div>
+      <div id="denuncia"><button class="btn btn-danger btn-sm" type="button" id="abrir-denuncia" data-i18n>Denunciar esta vacancia</button></div>
+    </div>
+    <div class="band grain" style="border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:8px;position:relative">
+      <strong style="font-family:var(--display);font-size:18px" data-i18n>¿Venís de otro país?</strong>
+      <span style="font-size:14px;color:#C5CDE2;line-height:1.55" data-i18n>Mirá qué documentos necesitás para trabajar en Paraguay.</span>
+      <a href="${root}guia.html?situacion=ext" style="color:#FFA94D;font-weight:700;font-size:14px" data-i18n>Leer la guía</a>
+    </div>
+  </aside>
+</div>`;
+}

@@ -1,0 +1,64 @@
+// Página de una vacancia: postular, compartir, copiar enlace y denunciar
+import { boot } from './app.js';
+import { getJob, report, track } from './api.js';
+import { jobPageBody, expiresLabel, esc } from './job-view.js';
+import { t, applyI18n } from './i18n.js';
+import { toast } from './lib.js';
+
+const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
+
+async function ensureRendered() {
+  // Si la página aún no fue generada (vacancia recién publicada), la armamos en el navegador.
+  if (document.getElementById('postular')) return document.getElementById('postular').dataset.job;
+  const m = location.pathname.match(/vacancia\/([^/]+)\/?$/) || [null, new URLSearchParams(location.search).get('v')];
+  const slug = m[1] && decodeURIComponent(m[1]);
+  const box = document.getElementById('vacancia');
+  const job = slug ? await getJob(slug).catch(() => null) : null;
+  if (!job) {
+    box.innerHTML = `<div class="wrap section"><div class="empty"><strong>${esc(t('Esta vacancia ya no está disponible'))}</strong><span>${esc(t('Puede haber vencido o la empresa la cerró.'))}</span><a class="btn btn-dark" href="${document.documentElement.dataset.root || '/'}vacancias.html">${esc(t('Ver vacancias abiertas'))}</a></div></div>`;
+    return null;
+  }
+  document.title = `${job.title} en ${job.city} | Se Busca PY`;
+  box.innerHTML = jobPageBody(job, document.documentElement.dataset.root || '/');
+  applyI18n(box);
+  return job.id;
+}
+
+boot({ page: 'vacancias' });
+const jobId = await ensureRendered();
+if (jobId) {
+  const url = location.origin + location.pathname;
+  document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
+  document.getElementById('postular').addEventListener('click', () => track('apply', { jobId }));
+  const title = document.querySelector('.job-hero h1').textContent;
+  const wa = document.getElementById('compartir-wa');
+  wa.href = `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}?utm_source=whatsapp`)}`;
+  wa.addEventListener('click', () => track('share_whatsapp', { jobId }));
+  document.getElementById('copiar').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(url); } catch { /* sin permiso: igual mostramos el enlace */ }
+    e.currentTarget.textContent = t('Enlace copiado');
+    toast(t('Enlace copiado'));
+    track('copy_link', { jobId });
+  });
+  const box = document.getElementById('denuncia');
+  document.getElementById('abrir-denuncia').addEventListener('click', () => {
+    box.innerHTML = `<form class="report-form" id="form-denuncia"><strong style="font-size:15px">${esc(t('¿Qué pasó con esta vacancia?'))}</strong>
+      ${REASONS.map((r, i) => `<label><input type="radio" name="motivo" value="${i}" ${i === 0 ? 'checked' : ''}>${esc(t(r))}</label>`).join('')}
+      <textarea name="detalle" rows="3" maxlength="1000" aria-label="${esc(t('Contanos más (opcional)'))}" placeholder="${esc(t('Contanos más (opcional). No escribas datos de tu tarjeta ni contraseñas.'))}"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-orange btn-sm" type="submit">${esc(t('Enviar denuncia'))}</button><button class="btn btn-sm" type="button" id="cancelar-denuncia" style="background:transparent">${esc(t('Cancelar'))}</button></div>
+      <span style="font-size:12px;color:#5B6478">${esc(t('La denuncia es anónima. No necesitás crear una cuenta.'))}</span></form>`;
+    const f = document.getElementById('form-denuncia');
+    f.querySelector('input').focus();
+    document.getElementById('cancelar-denuncia').onclick = () => location.reload();
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        await report(jobId, +f.motivo.value, f.detalle.value.trim());
+        box.innerHTML = `<div class="status-ok" role="status"><strong style="display:block;font-size:15px">${esc(t('Denuncia enviada'))}</strong>${esc(t('La vamos a revisar. Si se confirma, retiramos la vacancia y bloqueamos a la empresa. Mientras tanto, no pagues nada.'))}</div>`;
+      } catch {
+        btn.disabled = false; toast(t('No se pudo enviar. Probá de nuevo.'));
+      }
+    });
+  });
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es" data-root="/">
+<head>
+<!--#head-->
+<title>Se Busca PY</title>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<!--#header-->
+<main id="contenido"><div id="vacancia"><div class="wrap section"><p class="muted" data-i18n>Cargando…</p></div></div></main>
+<!--#footer-->
+<script type="module">
+  // GitHub Pages muestra esta página cuando una dirección no existe.
+  // Si es una vacancia recién publicada (todavía sin página propia), la armamos aquí.
+  if (/\/vacancia\/[^/]+\/?$/.test(location.pathname)) {
+    import('{{root}}assets/js/vacancia.js');
+  } else {
+    const { boot } = await import('{{root}}assets/js/app.js');
+    boot();
+    document.getElementById('vacancia').innerHTML = '<div class="wrap section"><div class="empty"><strong data-i18n>No encontramos esta página</strong><a class="btn btn-dark" href="{{root}}" data-i18n>Ir al inicio</a></div></div>';
+  }
+</script>
+</body>
+</html>

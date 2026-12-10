@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Panel de la empresa | Se Busca PY</title>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<!--#header-->
+<main id="contenido" class="wrap" style="padding-top:28px;padding-bottom:64px;display:flex;flex-direction:column;gap:22px">
+  <div class="row" style="justify-content:space-between">
+    <div><h1 style="font-weight:800;font-size:clamp(28px,3.4vw,36px)" data-i18n>Mis vacancias</h1><p class="muted" style="margin:4px 0 0" id="empresa-nombre"></p></div>
+    <div class="row" style="gap:10px"><a class="btn btn-orange" href="#nueva" data-i18n>Nueva vacancia</a><button class="btn btn-line" type="button" id="salir" data-i18n>Salir</button></div>
+  </div>
+  <div id="estado"></div>
+  <div class="stats" id="stats"></div>
+  <div id="preguntas" style="display:flex;flex-direction:column;gap:12px"></div>
+  <section class="panel table-wrap"><table class="t"><thead><tr><th data-i18n>Vacancia</th><th data-i18n>Estado</th><th data-i18n>Clics en «Postularme»</th><th data-i18n>Vence</th><th><span class="sr-only" data-i18n>Acciones</span></th></tr></thead><tbody id="tabla"></tbody></table></section>
+
+  <section id="nueva" class="panel" style="padding:clamp(20px,3vw,32px)">
+    <form class="form" id="form-vacancia" novalidate>
+      <h2 style="font-size:24px;font-weight:800" data-i18n>Nueva vacancia</h2>
+      <div class="grid-2">
+        <label class="f"><span data-i18n>Cargo</span><input class="input" name="title" required minlength="3" maxlength="120" placeholder="Ej.: Analista de compras" data-i18n-ph></label>
+        <label class="f"><span data-i18n>Área</span><select class="input" name="area" id="area" required></select></label>
+        <label class="f"><span data-i18n>Ciudad</span><span class="combo" style="display:block"><input class="input" name="city" id="ciudad" required placeholder="Buscá entre las 263 ciudades" data-i18n-ph></span></label>
+        <label class="f"><span data-i18n>Modalidad</span><select class="input" name="modality"><option value="presencial" data-i18n>Presencial</option><option value="hibrido" data-i18n>Híbrido</option><option value="remoto" data-i18n>Remoto</option></select></label>
+        <label class="f"><span data-i18n>Salario (opcional)</span><input class="input" name="salary" maxlength="80" placeholder="Ej.: Gs. 5.500.000 a 7.000.000" data-i18n-ph><small data-i18n>Si lo dejás vacío, aparece «Salario a convenir».</small></label>
+        <label class="f"><span data-i18n>Documentos</span><select class="input" name="documents"><option value="acepta_extranjeros" data-i18n>Acepta extranjeros</option><option value="ayuda_tramites" data-i18n>La empresa ayuda con trámites</option><option value="cedula_py" data-i18n>Pide cédula paraguaya</option><option value="no_especifica" selected data-i18n>No especificar</option></select><small data-i18n>Ayuda a brasileños y otros extranjeros a saber si pueden postularse.</small></label>
+        <label class="f"><span data-i18n>Vence en</span><select class="input" name="days"><option value="30" data-i18n>30 días</option><option value="15" data-i18n>15 días</option><option value="45" data-i18n>45 días</option><option value="60" data-i18n>60 días</option></select><small data-i18n>La fecha aparece en la vacancia. Podés renovarla.</small></label>
+        <label class="f"><span data-i18n>Link para postularse</span><input class="input" name="apply_url" type="url" placeholder="https://"><small data-i18n>O completá el correo. Al menos uno de los dos.</small></label>
+        <label class="f"><span data-i18n>Correo para postularse</span><input class="input" name="apply_email" type="email" placeholder="rrhh@empresa.com.py"></label>
+      </div>
+      <label class="f"><span data-i18n>Descripción del puesto</span><textarea name="description" rows="5" required minlength="20" maxlength="6000"></textarea></label>
+      <label class="f"><span data-i18n>Requisitos (uno por línea, opcional)</span><textarea name="requirements" rows="4" maxlength="4000"></textarea></label>
+      <div id="aviso" role="status"></div>
+      <div class="row" style="gap:20px">
+        <label class="check"><input type="checkbox" name="wants_portuguese"><span data-i18n>Pide portugués</span></label>
+        <label class="check"><input type="checkbox" name="confidential"><span data-i18n>Publicar como empresa confidencial</span></label>
+      </div>
+      <details style="background:var(--ground);border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.6">
+        <summary style="cursor:pointer;font-weight:700" data-i18n>Reglas de publicación</summary>
+        <ul style="margin:8px 0 0;padding-left:18px">
+          <li data-i18n>Nada de cobros a candidatos: postulación, entrevista, cursos, uniformes ni «inversión inicial».</li>
+          <li data-i18n>No pidas edad, sexo, estado civil, foto ni «buena presencia», salvo que la ley lo exija para el puesto.</li>
+          <li data-i18n>Las vacancias en otro país o con alojamiento incluido se revisan una por una.</li>
+          <li><span data-i18n>Datos reales: la empresa, la ciudad y el contacto tienen que existir.</span> <a href="../legal.html#reglas" target="_blank" data-i18n>Leer las reglas completas</a></li>
+        </ul>
+      </details>
+      <div id="msg" role="alert"></div>
+      <div class="row"><button class="btn btn-orange" type="submit" data-i18n>Publicar vacancia</button><span class="muted" style="font-size:13px;max-width:560px" id="nota-publicar"></span></div>
+    </form>
+  </section>
+
+  <section class="panel row" style="padding:18px 22px;gap:12px 22px">
+    <strong style="font-family:var(--display);font-size:17px;margin-right:auto" data-i18n>Tu cuenta</strong>
+    <button class="btn btn-line btn-sm" type="button" id="descargar" data-i18n>Descargar mis datos</button>
+    <button class="btn btn-danger btn-sm" type="button" id="eliminar" data-i18n>Eliminar cuenta</button>
+  </section>
+</main>
+<!--#footer-->
+<script type="module" src="../assets/js/empresa-panel.js"></script>
+</body>
+</html>

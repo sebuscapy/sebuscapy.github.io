@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Publicá tus vacancias gratis | Se Busca PY</title>
+<meta name="description" content="Creá la cuenta de tu empresa y publicá vacancias gratis en todo el Paraguay.">
+<link rel="canonical" href="{{site}}/empresa/registro.html">
+</head>
+<body>
+<!--#header-->
+<main id="contenido" class="wrap" style="padding-top:32px;padding-bottom:64px">
+  <div style="display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start">
+    <section class="band grain web-dark" style="flex:1 1 340px;border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden">
+      <h1 style="font-weight:800;font-size:clamp(30px,3.6vw,42px);line-height:1.02" data-i18n>Publicá tus vacancias gratis</h1>
+      <p style="margin:0;color:#C5CDE2;font-size:16px;line-height:1.6" data-i18n>Una sola cuenta por empresa. Publicás todas las vacancias que tengas, con nombre o como empresa confidencial.</p>
+      <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px">
+        <li style="display:flex;gap:12px"><span class="n" style="flex:0 0 32px;height:32px;border-radius:50%;background:#F76707;color:#10204A;display:flex;align-items:center;justify-content:center;font-weight:800">1</span><span><strong data-i18n>Creá tu cuenta</strong><br><span style="color:#C5CDE2;font-size:14px" data-i18n>Datos de la empresa y de quien recluta.</span></span></li>
+        <li style="display:flex;gap:12px"><span class="n" style="flex:0 0 32px;height:32px;border-radius:50%;background:#1E3470;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">2</span><span><strong data-i18n>Confirmá tu correo</strong><br><span style="color:#C5CDE2;font-size:14px" data-i18n>Te enviamos un enlace.</span></span></li>
+        <li style="display:flex;gap:12px"><span class="n" style="flex:0 0 32px;height:32px;border-radius:50%;background:#1E3470;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">3</span><span><strong data-i18n>Revisamos tu empresa</strong><br><span style="color:#C5CDE2;font-size:14px" data-i18n>Verificamos tu RUC y te escribimos por WhatsApp para confirmar que la empresa existe.</span></span></li>
+        <li style="display:flex;gap:12px"><span class="n" style="flex:0 0 32px;height:32px;border-radius:50%;background:#1E3470;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">4</span><span><strong data-i18n>Publicá</strong><br><span style="color:#C5CDE2;font-size:14px" data-i18n>Con la cuenta aprobada, tus vacancias salen al instante.</span></span></li>
+      </ol>
+      <p style="margin:0;font-size:14px;color:#C5CDE2"><span data-i18n>¿Ya tenés cuenta?</span> <a href="ingresar.html" style="color:#FFA94D;font-weight:700" data-i18n>Ingresar</a></p>
+    </section>
+    <form class="panel form" id="registro" style="flex:2 1 520px;padding:clamp(20px,3vw,34px)" novalidate>
+      <h2 style="font-size:22px;font-weight:800" data-i18n>Datos de la empresa</h2>
+      <div class="grid-2">
+        <label class="f"><span data-i18n>Nombre de la empresa</span><input class="input" name="company_name" required minlength="2" maxlength="120" autocomplete="organization"></label>
+        <label class="f"><span>RUC</span><input class="input" name="ruc" required placeholder="80012345-6" pattern="[0-9]{3,10}-[0-9]" inputmode="numeric"><small data-i18n>Con el dígito verificador, por ejemplo 80012345-6.</small></label>
+        <label class="f"><span data-i18n>Ciudad</span><span class="combo" style="display:block"><input class="input" name="city" id="ciudad" required placeholder="Buscá entre las 263 ciudades" data-i18n-ph></span></label>
+        <label class="f"><span data-i18n>Rubro (opcional)</span><input class="input" name="industry" maxlength="80" placeholder="Ej.: distribución, maquila, comercio" data-i18n-ph></label>
+        <label class="f" style="grid-column:1/-1"><span data-i18n>Sitio web (opcional)</span><input class="input" name="website" type="url" placeholder="https://" autocomplete="url"></label>
+      </div>
+      <h2 style="font-size:22px;font-weight:800;margin-top:8px" data-i18n>Quién recluta</h2>
+      <div class="grid-2">
+        <label class="f"><span data-i18n>Nombre y apellido</span><input class="input" name="recruiter_name" required minlength="2" autocomplete="name"></label>
+        <label class="f"><span>WhatsApp</span><input class="input" name="whatsapp" required type="tel" placeholder="+595 981 123456" autocomplete="tel"><small data-i18n>No se publica. Lo usamos solo para verificar la empresa.</small></label>
+        <label class="f"><span data-i18n>Correo de la empresa o de RR. HH.</span><input class="input" name="email" type="email" required autocomplete="email"><small data-i18n>Con este correo ingresás. Uno con el dominio de la empresa se verifica más rápido.</small></label>
+        <label class="f"><span data-i18n>Contraseña</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"><small data-i18n>Mínimo 8 caracteres.</small></label>
+      </div>
+      <fieldset class="consents">
+        <legend data-i18n>Antes de crear la cuenta</legend>
+        <label class="check" style="align-items:flex-start;font-size:14px"><input type="checkbox" name="c1" required><span><span data-i18n>Acepto los</span> <a href="../legal.html#terminos" target="_blank" data-i18n>Términos de uso y las Reglas de publicación</a></span></label>
+        <label class="check" style="align-items:flex-start;font-size:14px"><input type="checkbox" name="c2" required><span><span data-i18n>Leí la Política de privacidad y autorizo que Se Busca PY use mi correo y mi WhatsApp solo para verificar la empresa y avisarme sobre mis vacancias.</span> <a href="../legal.html#privacidad" target="_blank" data-i18n>Ver política</a></span></label>
+        <label class="check" style="align-items:flex-start;font-size:14px"><input type="checkbox" name="c3" required><span data-i18n>Confirmo que no cobraré nada a los candidatos: ni postulación, ni entrevista, ni cursos, ni uniformes.</span></label>
+      </fieldset>
+      <div id="captcha"></div>
+      <div id="msg" role="alert"></div>
+      <button class="btn btn-orange" type="submit" style="align-self:flex-start;min-height:52px;padding:0 28px" data-i18n>Crear cuenta</button>
+    </form>
+  </div>
+</main>
+<!--#footer-->
+<script type="module" src="../assets/js/empresa-registro.js"></script>
+</body>
+</html>

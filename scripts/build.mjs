@@ -1,0 +1,96 @@
+// Compila el sitio en dist/: arma las páginas con cabecera y pie, genera una página por vacancia
+// (con datos para Google y vista previa para WhatsApp), el sitemap y robots.txt.
+// Uso: node scripts/build.mjs            (lee vacancias de Supabase)
+//      DEMO=1 node scripts/build.mjs     (vacancias de ejemplo, para probar)
+import { readFile, writeFile, mkdir, cp, rm, readdir, stat } from 'node:fs/promises';
+import { join, dirname, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { jobPageBody, jobJsonLd, esc } from '../src/assets/js/job-view.js';
+import { renderOgImages } from './og.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = join(ROOT, 'src'), OUT = join(ROOT, 'dist');
+const cfg = await readFile(join(SRC, 'assets/js/config.js'), 'utf8');
+const pick = (k) => (cfg.match(new RegExp(`${k}: '([^']*)'`)) || [])[1] || '';
+const SITE = (process.env.SITE_URL || pick('SITE_URL')).replace(/\/$/, '');
+const BASE_PATH = new URL(SITE + '/').pathname; // '/' en sebuscapy.github.io
+const SB_URL = process.env.SUPABASE_URL || pick('SUPABASE_URL');
+const SB_KEY = process.env.SUPABASE_ANON_KEY || pick('SUPABASE_ANON_KEY');
+
+const partial = async (n) => readFile(join(SRC, 'partials', n), 'utf8');
+const P = { head: await partial('head.html'), header: await partial('header.html'), footer: await partial('footer.html'), flower: await partial('flower.txt'), rosette: await partial('rosette.svg.txt') };
+
+function fill(html, root) {
+  return html
+    .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
+    .replaceAll('<!--#flower-->', P.flower)
+    .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE);
+}
+
+async function walk(dir) {
+  const out = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...await walk(p)); else out.push(p);
+  }
+  return out;
+}
+
+async function fetchJobs() {
+  if (process.env.DEMO) return (await import('../src/assets/js/demo-data.js')).DEMO_JOBS;
+  if (!SB_URL || !SB_KEY) { console.warn('Sin Supabase configurado: no se generan páginas de vacancias.'); return []; }
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const r = await fetch(`${SB_URL}/rest/v1/public_jobs?select=*&order=published_at.desc`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Range: `${from}-${from + 999}` } });
+    if (!r.ok) throw new Error(`Supabase respondió ${r.status}: ${await r.text()}`);
+    const page = await r.json(); rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return rows;
+}
+
+await rm(OUT, { recursive: true, force: true });
+await mkdir(OUT, { recursive: true });
+const pages = [];
+for (const f of await walk(SRC)) {
+  const rel = relative(SRC, f);
+  if (rel.startsWith('partials') || rel === '_vacancia.html') continue;
+  const dest = join(OUT, rel);
+  await mkdir(dirname(dest), { recursive: true });
+  if (f.endsWith('.html')) {
+    const depth = rel.split('/').length - 1;
+    const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
+    await writeFile(dest, fill(await readFile(f, 'utf8'), root));
+    if (!/^(404|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
+  } else {
+    await cp(f, dest);
+  }
+}
+
+// Una página por vacancia
+const jobs = await fetchJobs();
+const tpl = await readFile(join(SRC, '_vacancia.html'), 'utf8');
+const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
+for (const j of jobs) {
+  const url = `${SITE}/vacancia/${j.slug}/`;
+  const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
+  const descr = `${j.title} en ${j.city}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
+  const html = fill(tpl, '../../')
+    .replace('{{title}}', esc(`${j.title} en ${j.city} | Se Busca PY`))
+    .replaceAll('{{description}}', esc(descr))
+    .replace('{{og_title}}', esc(`Se busca: ${j.title} en ${j.city}`))
+    .replace('{{og_image}}', og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`)
+    .replaceAll('{{url}}', url)
+    .replace('{{jsonld}}', jobJsonLd(j, SITE))
+    .replace('{{body}}', jobPageBody(j, '../../', P.rosette));
+  await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
+  await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html);
+}
+
+// sitemap y robots
+const today = new Date().toISOString().slice(0, 10);
+const urls = [...pages.map((p) => `${SITE}/${p}`), ...jobs.map((j) => `${SITE}/vacancia/${j.slug}/`)];
+await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
+await writeFile(join(OUT, '.nojekyll'), '');
+console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${Object.keys(og).length} imágenes para compartir.`);

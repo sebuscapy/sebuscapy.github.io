@@ -1,0 +1,243 @@
+// Acceso a datos: Supabase en producción, datos de ejemplo en modo demostración.
+import { CONFIG, DEMO } from './config.js';
+import { DEMO_JOBS } from './demo-data.js';
+import { norm } from './lib.js';
+
+let _sb = null;
+export async function sb() {
+  if (DEMO) return null;
+  if (!_sb) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    _sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  }
+  return _sb;
+}
+const must = ({ data, error }) => { if (error) throw error; return data; };
+
+// ---------- público ----------
+export async function listJobs(f = {}) {
+  const limit = f.limit ?? 20, offset = f.offset ?? 0;
+  if (DEMO) {
+    let rows = DEMO_JOBS.filter((j) => {
+      if (f.q) { const t = norm(f.q); if (!norm(`${j.title} ${j.area} ${j.description} ${j.company_name || ''}`).includes(t)) return false; }
+      if (f.cities?.length && !f.cities.includes(j.city) && !(f.cities.includes('Remoto') && j.modality === 'remoto')) return false;
+      if (f.areas?.length && !f.areas.includes(j.area)) return false;
+      if (f.modality?.length && !f.modality.includes(j.modality)) return false;
+      if (f.docs?.length && !f.docs.includes(j.documents)) return false;
+      if (f.pt && !j.wants_portuguese) return false;
+      return true;
+    });
+    return { rows: rows.slice(offset, offset + limit), total: rows.length };
+  }
+  const c = await sb();
+  let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).range(offset, offset + limit - 1);
+  if (f.q) { const t = f.q.replace(/[%,()]/g, ' ').trim(); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
+  if (f.cities?.length) {
+    const cs = f.cities.filter((x) => x !== 'Remoto');
+    const parts = [];
+    if (cs.length) parts.push(`city.in.(${cs.map((x) => `"${x.replace(/"/g, '')}"`).join(',')})`);
+    if (f.cities.includes('Remoto')) parts.push('modality.eq.remoto');
+    q = q.or(parts.join(','));
+  }
+  if (f.areas?.length) q = q.in('area', f.areas);
+  if (f.modality?.length) q = q.in('modality', f.modality);
+  if (f.docs?.length) q = q.in('documents', f.docs);
+  if (f.pt) q = q.eq('wants_portuguese', true);
+  const { data, error, count } = await q;
+  if (error) throw error;
+  return { rows: data, total: count ?? data.length };
+}
+
+export async function getJob(slug) {
+  if (DEMO) return DEMO_JOBS.find((j) => j.slug === slug || j.id === slug) || null;
+  const c = await sb();
+  const { data, error } = await c.from('public_jobs').select('*').eq('slug', slug).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function counts() {
+  if (DEMO) {
+    const cities = {}, areas = {};
+    DEMO_JOBS.forEach((j) => { cities[j.city] = (cities[j.city] || 0) + 1; areas[j.area] = (areas[j.area] || 0) + 1; });
+    return { total: DEMO_JOBS.length, cities, areas };
+  }
+  const c = await sb();
+  return must(await c.rpc('public_counts'));
+}
+
+export async function report(jobId, reason, details) {
+  if (DEMO) return true;
+  const c = await sb();
+  must(await c.from('reports').insert({ job_id: jobId, reason, details: details || null }));
+  return true;
+}
+
+export async function track(kind, { jobId = null, page = null, source = null } = {}) {
+  if (DEMO) return;
+  try {
+    const c = await sb();
+    await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source });
+  } catch { /* las estadísticas nunca rompen la página */ }
+}
+
+// ---------- cuentas de empresa ----------
+export async function session() {
+  if (DEMO) return demoState().session;
+  const c = await sb();
+  const { data } = await c.auth.getSession();
+  return data.session;
+}
+export async function signUp(f, captchaToken) {
+  if (DEMO) { demoState().pendingEmail = f.email; return { needsConfirm: true }; }
+  const c = await sb();
+  const { data, error } = await c.auth.signUp({
+    email: f.email, password: f.password,
+    options: {
+      emailRedirectTo: new URL('empresa/panel.html', document.baseURI).href,
+      captchaToken: captchaToken || undefined,
+      data: { company_name: f.company_name, ruc: f.ruc, city: f.city, website: f.website, industry: f.industry, recruiter_name: f.recruiter_name, whatsapp: f.whatsapp, consent_version: '2026-12-09' },
+    },
+  });
+  if (error) throw error;
+  return { needsConfirm: !data.session };
+}
+export async function signIn(email, password, captchaToken) {
+  if (DEMO) { demoState().session = { user: { email } }; return true; }
+  const c = await sb();
+  must(await c.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken || undefined } }));
+  return true;
+}
+export async function resetPassword(email, captchaToken) {
+  if (DEMO) return true;
+  const c = await sb();
+  must(await c.auth.resetPasswordForEmail(email, { redirectTo: new URL('empresa/ingresar.html?nueva=1', document.baseURI).href, captchaToken: captchaToken || undefined }));
+  return true;
+}
+export async function updatePassword(password) {
+  if (DEMO) return true;
+  const c = await sb();
+  must(await c.auth.updateUser({ password }));
+  return true;
+}
+export async function signOut() {
+  if (DEMO) { demoState().session = null; return; }
+  const c = await sb(); await c.auth.signOut();
+}
+
+export async function myCompany() {
+  if (DEMO) return demoState().company;
+  const c = await sb();
+  return must(await c.from('companies').select('*').maybeSingle());
+}
+export async function myJobs() {
+  if (DEMO) return demoState().jobs;
+  const c = await sb();
+  const rows = must(await c.from('jobs').select('*, hire_answers(answer)').order('created_at', { ascending: false }));
+  const clicks = Object.fromEntries((must(await c.rpc('my_job_clicks')) || []).map((r) => [r.job_id, r.clicks]));
+  return rows.map((j) => ({ ...j, clicks: clicks[j.id] || 0, hire: (Array.isArray(j.hire_answers) ? j.hire_answers[0]?.answer : j.hire_answers?.answer) || null }));
+}
+export async function saveJob(job) {
+  if (DEMO) {
+    const st = demoState(); const flags = flagWords(`${job.title} ${job.description} ${job.requirements || ''}`);
+    const row = { id: 'n' + Date.now(), slug: 'nueva', ...job, flags, status: flags.length ? 'review' : 'published', clicks: 0, created_at: new Date().toISOString() };
+    st.jobs.unshift(row); return row;
+  }
+  const c = await sb();
+  const comp = await myCompany();
+  if (job.id) return must(await c.from('jobs').update(job).eq('id', job.id).select().single());
+  return must(await c.from('jobs').insert({ ...job, company_id: comp.id }).select().single());
+}
+export async function setMyJobStatus(id, status, extraDays) {
+  if (DEMO) { const j = demoState().jobs.find((x) => x.id === id); if (j) { j.status = status; } return; }
+  const c = await sb();
+  const patch = status === 'renew' ? { expires_at: new Date(Date.now() + (extraDays || 30) * 86400000).toISOString(), status: 'review' } : { status };
+  must(await c.from('jobs').update(patch).eq('id', id));
+}
+export async function answerHire(jobId, answer) {
+  if (DEMO) { const j = demoState().jobs.find((x) => x.id === jobId); if (j) j.hire = answer; return; }
+  const c = await sb();
+  must(await c.from('hire_answers').upsert({ job_id: jobId, answer }));
+}
+export async function exportData() {
+  if (DEMO) return { empresa: demoState().company, vacancias: demoState().jobs };
+  const c = await sb();
+  return must(await c.rpc('export_my_data'));
+}
+export async function deleteAccount() {
+  if (DEMO) { demoState().session = null; return; }
+  const c = await sb();
+  must(await c.rpc('delete_my_account'));
+  await c.auth.signOut();
+}
+
+// ---------- administración ----------
+export async function isAdmin() {
+  if (DEMO) return true;
+  const c = await sb();
+  const { data } = await c.rpc('is_admin');
+  return !!data;
+}
+export async function adminCompanies(status = 'pending') {
+  if (DEMO) return demoState().pendingCompanies;
+  const c = await sb();
+  return must(await c.from('companies').select('*').eq('status', status).order('created_at'));
+}
+export async function adminSetCompany(id, patch) {
+  if (DEMO) { const st = demoState(); st.pendingCompanies = st.pendingCompanies.filter((x) => x.id !== id); return; }
+  const c = await sb();
+  must(await c.from('companies').update(patch).eq('id', id));
+}
+export async function adminJobs(status = 'review') {
+  if (DEMO) return demoState().held;
+  const c = await sb();
+  return must(await c.from('jobs').select('*, companies(name)').eq('status', status).order('created_at'));
+}
+export async function adminSetJob(id, patch) {
+  if (DEMO) { const st = demoState(); st.held = st.held.filter((x) => x.id !== id); return; }
+  const c = await sb();
+  must(await c.from('jobs').update(patch).eq('id', id));
+}
+export async function adminAddDaily(job) {
+  if (DEMO) return true;
+  const c = await sb();
+  must(await c.from('jobs').insert({ ...job, source: 'daily', status: 'published' }));
+  return true;
+}
+export async function adminReports() {
+  if (DEMO) return demoState().reports;
+  const c = await sb();
+  return must(await c.rpc('admin_reports'));
+}
+export async function adminArchiveReports(jobId) {
+  if (DEMO) { const st = demoState(); st.reports = st.reports.filter((r) => r.job_id !== jobId); return; }
+  const c = await sb();
+  must(await c.from('reports').update({ status: 'archived' }).eq('job_id', jobId).eq('status', 'open'));
+}
+export async function adminStats() {
+  if (DEMO) return { views: 0, applies: 0, shares: 0, jobs_company: 0, jobs_daily: 0, companies: 1, companies_approved: 0, reports: 1, removed: 0, hires: {}, by_city: [], by_source: [] };
+  const c = await sb();
+  return must(await c.rpc('admin_stats', { days: 90 }));
+}
+
+// Mismas palabras que la base de datos (supabase/migrations): aviso inmediato en el formulario.
+export const FLAG_WORDS = ['tiene un costo', 'con costo', 'costo de inscripción', 'costo de inscripcion', 'se paga antes', 'se abona', 'abonar', 'pagar un curso', 'pagar el curso', 'pagar la capacitación', 'pagar la capacitacion', 'pagar el uniforme', 'pagar la inscripción', 'pagar la inscripcion', 'depositar', 'depósito previo', 'deposito previo', 'depósito de garantía', 'deposito de garantia', 'inversión inicial', 'inversion inicial', 'transferencia bancaria', 'pix', 'curso obligatorio', 'kit de trabajo', 'kit de inicio', 'alojamiento incluido', 'pasaje incluido', 'pasajes incluidos', 'trabajo en el exterior', 'viaje inmediato'];
+export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => l.includes(w)); }
+
+// ---------- estado del modo demostración ----------
+let _demo = null;
+function demoState() {
+  if (_demo) return _demo;
+  _demo = {
+    session: new URLSearchParams(location.search).has('demo') ? { user: { email: 'demo@ejemplo.com.py' } } : null,
+    company: { id: 'c1', name: '[Empresa de ejemplo]', status: 'approved', ruc: '80000000-0', city: 'Ciudad del Este', contact_email: 'rrhh@ejemplo.com.py', whatsapp: '+595 981 000000', recruiter_name: 'Ana' },
+    jobs: [
+      { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', status: 'published', confidential: false, clicks: 18, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
+      { id: 'j2', slug: 'x', title: 'Auxiliar de depósito', city: 'Asunción', status: 'expired', confidential: false, clicks: 9, hire: null, expires_at: new Date(Date.now() - 3 * 86400000).toISOString(), created_at: new Date().toISOString() },
+    ],
+    pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion.empresab@gmail.com', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
+    held: [{ id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' }],
+    reports: [{ job_id: 'd6', title: 'Vendedor/a técnico', company: '[Empresa de ejemplo]', slug: 'vendedor-a-tecnico-luque-d6', total: 2, top_reason: 0, first_at: new Date().toISOString(), last_at: new Date().toISOString() }],
+  };
+  return _demo;
+}

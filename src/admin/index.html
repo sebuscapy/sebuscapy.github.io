@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR" data-lang="es">
+<head>
+<!--#head-->
+<title>Painel de administração | Se Busca PY</title>
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar grain web-dark" aria-label="Menu" style="position:relative">
+    <a href="../" style="gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px"><img src="../assets/img/favicon.svg" width="34" height="34" alt="">Se Busca PY</a>
+    <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
+    <button type="button" data-tab="res">Resultados do teste</button>
+    <button type="button" data-tab="sis">Sistema</button>
+    <button type="button" id="sair" style="margin-top:auto">Sair</button>
+  </nav>
+  <main id="contenido">
+    <div id="login" hidden class="card" style="max-width:420px">
+      <form class="form" id="f-login"><h1 style="font-size:26px">Entrar no painel</h1>
+        <label class="f">E-mail<input class="input" name="email" type="email" required></label>
+        <label class="f">Senha<input class="input" name="password" type="password" required></label>
+        <div id="m-login" role="alert"></div><button class="btn btn-dark">Entrar</button></form>
+    </div>
+    <section data-panel="aprov">
+      <h1 style="font-size:30px">Aprovações</h1>
+      <p class="muted">Empresas verificadas publicam na hora, quantas vagas tiverem. Aqui chegam só as contas novas e as vagas retidas pela revisão automática.</p>
+      <h2 style="font-size:20px;margin:22px 0 10px">Contas de empresas</h2><div id="contas" style="display:flex;flex-direction:column;gap:12px"></div>
+      <h2 style="font-size:20px;margin:26px 0 10px">Vagas retidas para revisão</h2><div id="retidas" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+    <section data-panel="den" hidden>
+      <h1 style="font-size:30px">Denúncias</h1>
+      <p class="muted">Feitas pelos candidatos na página da vaga, sem login. Cobrança confirmada: retire a vaga e bloqueie a empresa.</p>
+      <div id="denuncias" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
+    </section>
+    <section data-panel="add" hidden>
+      <h1 style="font-size:30px">Adicionar vaga da busca diária</h1>
+      <p class="muted">Use para as vagas aprovadas na planilha da rotina diária. Escreva o resumo com suas palavras e mantenha o link da fonte.</p>
+      <form class="card form" id="f-daily" style="margin-top:16px">
+        <div class="grid-2">
+          <label class="f">Cargo<input class="input" name="title" required></label>
+          <label class="f">Empresa (como aparece na fonte)<input class="input" name="source_company"></label>
+          <label class="f">Área<select class="input" name="area" id="d-area"></select></label>
+          <label class="f">Cidade<span class="combo" style="display:block"><input class="input" name="city" id="d-city" required></span></label>
+          <label class="f">Modalidade<select class="input" name="modality"><option value="presencial">Presencial</option><option value="hibrido">Híbrido</option><option value="remoto">Remoto</option></select></label>
+          <label class="f">Documentos<select class="input" name="documents"><option value="no_especifica">Não informado</option><option value="acepta_extranjeros">Aceita estrangeiros</option><option value="ayuda_tramites">Ajuda com trâmites</option><option value="cedula_py">Pede cédula paraguaia</option></select></label>
+          <label class="f">Fonte (ex.: EmpleaPy, LinkedIn)<input class="input" name="source_name" required></label>
+          <label class="f">Link da vaga na fonte<input class="input" name="source_url" type="url" required></label>
+          <label class="f">Link ou e-mail para se candidatar<input class="input" name="apply" required></label>
+          <label class="f">Vence em (dias)<input class="input" name="days" type="number" value="20" min="1" max="60"></label>
+        </div>
+        <label class="f">Resumo em espanhol (com suas palavras)<textarea name="description" rows="4" required minlength="20"></textarea></label>
+        <label class="check"><input type="checkbox" name="wants_portuguese"> Pede português</label>
+        <div id="m-daily" role="alert"></div>
+        <button class="btn btn-dark" style="align-self:flex-start">Publicar vaga</button>
+      </form>
+    </section>
+    <section data-panel="res" hidden>
+      <h1 style="font-size:30px">Resultados do teste</h1>
+      <p class="muted" id="dia"></p>
+      <div class="stats" id="kpis" style="margin-top:16px"></div>
+      <div class="row" style="align-items:stretch;margin-top:16px">
+        <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">Cliques em “Postularme” por cidade</h2><div id="por-cidade" style="display:flex;flex-direction:column;gap:10px"></div></div>
+        <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm as visitas</h2><div id="por-fonte" style="display:flex;flex-direction:column;gap:10px"></div></div>
+      </div>
+      <div class="card row" style="margin-top:16px"><span style="flex:1 1 320px"><h2 style="font-size:18px">Respostas das empresas: “Contratou alguém por Se Busca PY?”</h2><span class="muted" style="font-size:14px">Perguntado quando a vaga vence.</span></span><span class="row" id="contratou"></span></div>
+    </section>
+    <section data-panel="sis" hidden>
+      <h1 style="font-size:30px">Sistema</h1>
+      <p class="muted">O que roda sozinho. Os detalhes de cada execução ficam na aba “Actions” do repositório no GitHub.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+        <div class="card"><strong>Cópia de segurança do banco</strong><br><span class="muted">Todo dia às 03:00 (Paraguai), criptografada, guardada por 30 dias no GitHub.</span></div>
+        <div class="card"><strong>Banco ativo</strong><br><span class="muted">A atualização a cada 30 minutos consulta o banco e evita que o plano grátis do Supabase pause o projeto.</span></div>
+        <div class="card"><strong>Páginas das vagas para o Google</strong><br><span class="muted">Geradas a cada 30 minutos, com dados para o Google Vagas e imagem para o WhatsApp. Vagas vencidas saem do site e do Google.</span></div>
+        <div class="card"><strong>Proteção contra robôs</strong><br><span class="muted" id="turnstile"></span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script type="module" src="../assets/js/admin.js"></script>
+</body>
+</html>
