@@ -21,7 +21,7 @@
     </form>
     <form class="form" id="nueva" hidden novalidate>
       <h1 style="font-weight:800;font-size:30px" data-i18n>Elegí una contraseña nueva</h1>
-      <label class="f"><span data-i18n>Contraseña nueva</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="f"><span data-i18n>Contraseña nueva</span><input class="input" name="password" type="password" required minlength="8" pattern="(?=.*[A-Za-zÀ-ÿ])(?=.*[0-9]).{8,}" title="Mínimo 8 caracteres, con letras y números." autocomplete="new-password"></label>
       <div id="msg2" role="alert"></div>
       <button class="btn btn-dark" type="submit" data-i18n>Guardar contraseña</button>
     </form>
