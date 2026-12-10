@@ -1,12 +1,12 @@
 import { boot } from './app.js';
-import { session, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords } from './api.js';
+import { session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { t, applyI18n } from './i18n.js';
 import { $, esc, toast, daysUntil, daysSince } from './lib.js';
 
 boot({ page: 'empresas' });
-if (!(await session())) location.replace('ingresar.html');
+if (!(await session())) location.replace('ingresar.html?expirada=1');
 const py = await loadCities();
 let company = null, jobs = [];
 const STATUS = { published: ['Publicada', 'tag-ok'], review: ['En revisión', 'tag-warn'], rejected: ['Rechazada', 'tag-orange'], removed: ['Retirada', 'tag-orange'], expired: ['Vencida', ''], closed: ['Cerrada', ''] };
@@ -16,6 +16,7 @@ cityCombobox($('#ciudad'), { root: '../' });
 
 async function load() {
   company = await myCompany();
+  if (!company && await isAdmin()) { location.replace('../admin/'); return; }
   if (!company) { $('#estado').innerHTML = `<div class="alert alert-warn">${esc(t('Tu cuenta no tiene empresa asociada. Escribinos para revisarlo.'))}</div>`; return; }
   $('#empresa-nombre').textContent = company.name;
   const S = {
