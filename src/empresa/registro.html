@@ -35,7 +35,7 @@
         <label class="f"><span data-i18n>Nombre y apellido</span><input class="input" name="recruiter_name" required minlength="2" autocomplete="name"></label>
         <label class="f"><span>WhatsApp</span><input class="input" name="whatsapp" required type="tel" placeholder="+595 981 123456" autocomplete="tel"><small data-i18n>No se publica. Lo usamos solo para verificar la empresa.</small></label>
         <label class="f"><span data-i18n>Correo de la empresa o de RR. HH.</span><input class="input" name="email" type="email" required autocomplete="email"><small data-i18n>Con este correo ingresás. Uno con el dominio de la empresa se verifica más rápido.</small></label>
-        <label class="f"><span data-i18n>Contraseña</span><input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"><small data-i18n>Mínimo 8 caracteres.</small></label>
+        <label class="f"><span data-i18n>Contraseña</span><input class="input" name="password" type="password" required minlength="8" pattern="(?=.*[A-Za-zÀ-ÿ])(?=.*[0-9]).{8,}" title="Mínimo 8 caracteres, con letras y números." autocomplete="new-password"><small data-i18n>Mínimo 8 caracteres, con letras y números.</small></label>
       </div>
       <fieldset class="consents">
         <legend data-i18n>Antes de crear la cuenta</legend>
