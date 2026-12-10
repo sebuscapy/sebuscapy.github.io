@@ -24,6 +24,7 @@ function fill(html, root) {
   return html
     .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
+    .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE);
 }
 
