@@ -15,4 +15,4 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function public_counts() to anon, authenticated;
 grant execute on function is_admin(), export_my_data(), delete_my_account(), admin_stats(int), admin_reports(), my_job_clicks() to authenticated;
 grant execute on function job_flag_words(text), slugify(text) to anon, authenticated;
-grant execute on function expire_jobs() to anon, authenticated, service_role;
+-- expire_jobs() no se expone: lo ejecuta pg_cron cada hora (ver migración schedule_expire_jobs)
