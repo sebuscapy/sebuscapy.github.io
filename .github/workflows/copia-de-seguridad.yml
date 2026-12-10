@@ -5,7 +5,7 @@
 name: Copia de seguridad
 on:
   schedule:
-    - cron: '0 6 * * *'   # 03:00 en Paraguay
+    - cron: '17 6 * * *'   # 03:17 en Paraguay
   workflow_dispatch:
 permissions:
   contents: read

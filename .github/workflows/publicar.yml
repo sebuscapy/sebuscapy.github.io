@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '7,37 * * * *'   # fuera de las horas en punto, cuando GitHub va más cargado
   workflow_dispatch:
 permissions:
   contents: read
