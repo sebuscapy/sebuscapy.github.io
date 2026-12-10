@@ -156,6 +156,7 @@ export default {
 "Mostrar ciudades de": "Mostrar cidades de",
 "Muy buscadas:": "Mais buscadas:",
 "Mínimo 8 caracteres.": "Mínimo 8 caracteres.",
+"Mínimo 8 caracteres, con letras y números.": "Mínimo 8 caracteres, com letras e números.",
 "Nada de cobros a candidatos: postulación, entrevista, cursos, uniformes ni «inversión inicial».": "Nada de cobranças aos candidatos: candidatura, entrevista, cursos, uniformes nem «investimento inicial».",
 "Ninguna ciudad coincide. Revisá cómo se escribe.": "Nenhuma cidade encontrada. Confira como se escreve.",
 "Ninguna empresa debe cobrarte para postularte, para una entrevista ni por un curso.": "Nenhuma empresa deve cobrar para você se candidatar, para uma entrevista nem por um curso.",
