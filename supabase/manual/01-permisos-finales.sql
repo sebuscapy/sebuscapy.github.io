@@ -1,5 +1,5 @@
 -- Se Busca PY: un último paso que Supabase pide confirmar a mano.
--- Pegar TODO este archivo en Supabase > SQL Editor > New query > Run. Se ejecuta una sola vez.
+-- Ya aplicado en el proyecto el 09/12/2026. Solo hace falta repetirlo si se crea un proyecto nuevo.
 
 -- 1. Permite que una empresa elimine su propia cuenta (empresa + vacancias + usuario)
 create or replace function delete_my_account() returns void
@@ -15,3 +15,4 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function public_counts() to anon, authenticated;
 grant execute on function is_admin(), export_my_data(), delete_my_account(), admin_stats(int), admin_reports(), my_job_clicks() to authenticated;
 grant execute on function job_flag_words(text), slugify(text) to anon, authenticated;
+grant execute on function expire_jobs() to anon, authenticated, service_role;
