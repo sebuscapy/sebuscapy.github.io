@@ -70,6 +70,17 @@
           <label class="f">Link ou e-mail para se candidatar<input class="input" name="apply" required></label>
           <label class="f">Vence em (dias)<input class="input" name="days" type="number" value="20" min="1" max="60"></label>
         </div>
+        <fieldset class="salario">
+          <legend>Salário (opcional)</legend>
+          <div class="salario-campos">
+            <label class="f">Moeda<select class="input" name="salary_currency"><option value="PYG">Gs.</option><option value="BRL">R$</option><option value="USD">US$</option></select></label>
+            <label class="f">Desde<input class="input" name="salary_min" inputmode="decimal" maxlength="16" autocomplete="off" placeholder="4.000.000"></label>
+            <label class="f">Até<input class="input" name="salary_max" inputmode="decimal" maxlength="16" autocomplete="off" placeholder="5.000.000"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="salary_commission"> + comissões</label>
+          <p class="salario-nota">Se deixar vazio, aparece «Salário a combinar».</p>
+          <p class="salario-vista" aria-live="polite"><span>Vai aparecer assim:</span> <strong></strong></p>
+        </fieldset>
         <label class="f">Resumo em espanhol (com suas palavras)<textarea name="description" rows="4" required minlength="20"></textarea></label>
         <label class="check"><input type="checkbox" name="wants_portuguese"> Pede português</label>
         <div id="m-daily" role="alert"></div>

@@ -3,6 +3,7 @@ import { CONFIG, DEMO } from './config.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
 import { browserCountry } from './timezones.js';
+import { salaryText } from './salary.js';
 
 let _sb = null;
 export async function sb() {
@@ -151,6 +152,7 @@ export async function jobStats(id) {
 export async function saveJob(job) {
   if (DEMO) {
     const st = demoState(); const flags = flagWords(`${job.title} ${job.description} ${job.requirements || ''}`);
+    job = { ...job, salary: salaryText(job.salary_currency, job.salary_min, job.salary_max, job.salary_commission) };
     const old = job.id && st.jobs.find((x) => x.id === job.id);
     if (old) return Object.assign(old, job, { flags, status: flags.length ? 'review' : 'published' });
     const row = { id: 'n' + Date.now(), slug: 'nueva', ...job, flags, status: flags.length ? 'review' : 'published', clicks: 0, created_at: new Date().toISOString() };
@@ -309,12 +311,32 @@ export async function adminStats() {
   return must(await c.rpc('admin_stats', { days: 90 }));
 }
 
-// Mismas palabras que la base de datos (supabase/migrations): aviso inmediato en el formulario.
-export const FLAG_WORDS = ['tiene un costo', 'con costo', 'costo de inscripción', 'costo de inscripcion', 'se paga antes', 'se abona', 'abonar', 'pagar un curso', 'pagar el curso', 'pagar la capacitación', 'pagar la capacitacion', 'pagar el uniforme', 'pagar la inscripción', 'pagar la inscripcion', 'depositar', 'depósito previo', 'deposito previo', 'depósito de garantía', 'deposito de garantia', 'inversión inicial', 'inversion inicial', 'transferencia bancaria', 'pix', 'curso obligatorio', 'kit de trabajo', 'kit de inicio', 'alojamiento incluido', 'pasaje incluido', 'pasajes incluidos', 'trabajo en el exterior', 'viaje inmediato',
-  'pagar um curso', 'pagar o curso', 'pagar pelo curso', 'pagar o treinamento', 'pagar o uniforme', 'pagar a inscrição', 'pagar a inscricao', 'taxa de inscrição', 'taxa de inscricao', 'taxa de cadastro', 'depósito antecipado', 'deposito antecipado', 'pagamento antecipado', 'investimento inicial', 'curso obrigatório', 'curso obrigatorio', 'alojamento incluso', 'alojamento incluído', 'passagem inclusa', 'passagem incluída', 'trabalho no exterior', 'viagem imediata'];
-// Estas solo cuentan como palabra entera («pixel» y «con costos» no son cobros).
-const WHOLE = ['pix', 'con costo'];
-export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => (WHOLE.includes(w) ? new RegExp(`(?<![\\p{L}\\p{N}_])${w}(?![\\p{L}\\p{N}_])`, 'u').test(l) : l.includes(w))); }
+// Mismas reglas que job_flag_words en la base de datos (supabase/migrations): aviso inmediato en el formulario.
+// En cualquier parte del texto, sin importar acentos.
+const FLAG_ANY = ['tiene un costo', 'costo de inscripción', 'se paga antes', 'se abona', 'abonar', 'pagar un curso', 'pagar el curso', 'pagar la capacitación', 'pagar el uniforme', 'pagar la inscripción',
+  'depositar', 'depósito previo', 'depósito de garantía', 'inversión inicial', 'transferencia bancaria', 'curso obligatorio', 'kit de trabajo', 'kit de inicio', 'alojamiento incluido', 'pasaje incluido', 'pasajes incluidos', 'trabajo en el exterior', 'viaje inmediato',
+  'pagas el curso', 'pagas la capacitación', 'pagas el uniforme', 'pagas la inscripción', 'tenés que pagar', 'hay que pagar', 'debes pagar', 'tigo money', 'giro tigo',
+  'pagar um curso', 'pagar o curso', 'pagar pelo curso', 'pagar o treinamento', 'pagar o uniforme', 'pagar a inscrição', 'taxa de inscrição', 'taxa de cadastro', 'depósito antecipado', 'pagamento antecipado', 'investimento inicial', 'curso obrigatório', 'alojamento incluso', 'alojamento incluído', 'passagem inclusa', 'passagem incluída', 'trabalho no exterior', 'viagem imediata'];
+// Solo como palabra entera («pixel», «contraseña» o «lengua de señas» no son cobros).
+const FLAG_WHOLE = ['pix', 'con costo', 'seña', 'señar', 'por giro'];
+// Órdenes en voseo: aquí el acento sí importa.
+const FLAG_EXACT = ['depositá', 'depositás', 'pagá', 'pagás', 'abonás', 'señá'];
+const ACCENTS = 'áéíóúüàèìòùâêîôûãõäëïöç', PLAIN = 'aeiouuaeiouaeiouaoaeioc';
+const noAccents = (s) => s.replace(/[áéíóúüàèìòùâêîôûãõäëïöç]/g, (c) => PLAIN[ACCENTS.indexOf(c)]);
+export function flagWords(text) {
+  const joined = String(text || '').slice(0, 20000).normalize('NFC').toLowerCase()
+    .replace(/[­​-‏⁠﻿]/g, '')
+    .replace(/(?<![\p{L}\p{N}])p[._*·\s-]*i[._*·\s-]*x(?![\p{L}\p{N}])/gu, 'pix')
+    .replace(/(?<![\p{L}\p{N}])([\p{L}\p{N}])[._*·-]+(?=[\p{L}\p{N}](?![\p{L}\p{N}]))/gu, '$1');
+  const exact = ` ${joined.replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+  const loose = noAccents(exact);
+  const hits = [
+    ...FLAG_ANY.filter((w) => loose.includes(noAccents(w))),
+    ...FLAG_WHOLE.filter((w) => loose.includes(` ${noAccents(w)} `)),
+    ...FLAG_EXACT.filter((w) => exact.includes(` ${w} `)),
+  ];
+  return [...new Set(hits)].sort();
+}
 
 // ---------- estado del modo demostración ----------
 function demoTaken() {

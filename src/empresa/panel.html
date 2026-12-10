@@ -26,12 +26,22 @@
         <label class="f"><span data-i18n>Área</span><select class="input" name="area" id="area" required></select></label>
         <label class="f"><span data-i18n>Ciudad</span><span class="combo" style="display:block"><input class="input" name="city" id="ciudad" required placeholder="Buscá entre las 263 ciudades" data-i18n-ph></span></label>
         <label class="f"><span data-i18n>Modalidad</span><select class="input" name="modality"><option value="presencial" data-i18n>Presencial</option><option value="hibrido" data-i18n>Híbrido</option><option value="remoto" data-i18n>Remoto</option></select></label>
-        <label class="f"><span data-i18n>Salario (opcional)</span><input class="input" name="salary" maxlength="80" placeholder="Ej.: Gs. 5.500.000 a 7.000.000" data-i18n-ph><small data-i18n>Si lo dejás vacío, aparece «Salario a convenir».</small></label>
         <label class="f"><span data-i18n>Documentos</span><select class="input" name="documents"><option value="acepta_extranjeros" data-i18n>Acepta extranjeros</option><option value="ayuda_tramites" data-i18n>La empresa ayuda con trámites</option><option value="cedula_py" data-i18n>Pide cédula paraguaya</option><option value="no_especifica" selected data-i18n>No especificar</option></select><small data-i18n>Ayuda a brasileños y otros extranjeros a saber si pueden postularse.</small></label>
         <label class="f"><span data-i18n>Vence en</span><select class="input" name="days"><option value="30" data-i18n>30 días</option><option value="15" data-i18n>15 días</option><option value="45" data-i18n>45 días</option><option value="60" data-i18n>60 días</option></select><small data-i18n>La fecha aparece en la vacancia. Podés renovarla.</small></label>
         <label class="f"><span data-i18n>Correo para recibir las postulaciones</span><input class="input" name="apply_email" type="email" placeholder="rrhh@empresa.com.py"><small data-i18n>Los candidatos lo ven al tocar «Postularme».</small></label>
         <label class="f"><span data-i18n>Link de la vacancia en LinkedIn o en el sitio de la empresa</span><input class="input" name="apply_url" type="url" placeholder="https://www.linkedin.com/jobs/..."><small data-i18n>Opcional si pusiste un correo. Es otra forma de postularse.</small></label>
       </div>
+      <fieldset class="salario">
+        <legend data-i18n>Salario (opcional)</legend>
+        <div class="salario-campos">
+          <label class="f"><span data-i18n>Moneda</span><select class="input" name="salary_currency"><option value="PYG">Gs.</option><option value="BRL">R$</option><option value="USD">US$</option></select></label>
+          <label class="f"><span data-i18n>Desde</span><input class="input" name="salary_min" inputmode="decimal" maxlength="16" autocomplete="off" placeholder="4.000.000"></label>
+          <label class="f"><span data-i18n>Hasta</span><input class="input" name="salary_max" inputmode="decimal" maxlength="16" autocomplete="off" placeholder="5.000.000"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="salary_commission"><span data-i18n>+ comisiones</span></label>
+        <p class="salario-nota" data-i18n>Si lo dejás vacío, aparece «Salario a convenir».</p>
+        <p class="salario-vista" aria-live="polite"><span data-i18n>Así va a aparecer:</span> <strong></strong></p>
+      </fieldset>
       <label class="f"><span data-i18n>Descripción del puesto</span><textarea name="description" rows="5" required minlength="20" maxlength="6000"></textarea></label>
       <label class="f"><span data-i18n>Requisitos (uno por línea, opcional)</span><textarea name="requirements" rows="4" maxlength="4000"></textarea></label>
       <div id="aviso" role="status"></div>

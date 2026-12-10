@@ -1,6 +1,7 @@
 // Español (por defecto) y portugués. El texto en español es la clave.
 import { storage } from './lib.js';
 import PT from './pt.js';
+import { salaryLabel } from './salary.js';
 
 export function lang() { return document.documentElement.dataset.lang || 'es'; }
 export function t(es) { return lang() === 'pt' ? (PT[es] ?? es) : es; }
@@ -18,6 +19,9 @@ export function applyI18n(root = document) {
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => {
     if (!el.dataset.esAria) el.dataset.esAria = el.getAttribute('aria-label') || '';
     el.setAttribute('aria-label', pt ? (PT[el.dataset.esAria] ?? el.dataset.esAria) : el.dataset.esAria);
+  });
+  root.querySelectorAll('[data-salary]').forEach((el) => {
+    el.textContent = pt ? salaryLabel(el.dataset.salary, (es) => PT[es] ?? es) : el.dataset.salary;
   });
   root.querySelectorAll('[data-date]').forEach((el) => {
     const d = new Date(el.dataset.date);

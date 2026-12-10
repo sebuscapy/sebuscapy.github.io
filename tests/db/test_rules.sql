@@ -302,6 +302,52 @@ reset role; set role anon; select t_as('anon');
 select t_ok('83. Mientras está en revisión no se ve en el sitio', (select count(*) = 0 from public_jobs where id = (select id from antes)));
 reset role; select t_as('anon');
 
+
+-- Salario con números
+reset role; select t_as('anon');
+update companies set status = 'approved', suspended_until = null where owner = '00000000-0000-0000-0000-000000000001';
+set role authenticated; select t_as('00000000-0000-0000-0000-000000000001');
+insert into jobs (company_id, title, area, city, description, apply_email, salary_min, salary_max, salary_commission, salary)
+  select id, 'Sueldo en rango', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'rrhh@empresa1.com.py', 4000000, 5000000, true, 'Pagar el curso' from companies where owner = auth.uid();
+insert into jobs (company_id, title, area, city, description, apply_email, salary_currency, salary_min)
+  select id, 'Sueldo en reales', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'rrhh@empresa1.com.py', 'BRL', 1500.5 from companies where owner = auth.uid();
+insert into jobs (company_id, title, area, city, description, apply_email, salary, published_at)
+  select id, 'Sueldo vacio', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'rrhh@empresa1.com.py', 'Se abona Gs. 150.000', '2099-01-01' from companies where owner = auth.uid();
+select t_ok('84. Un rango de salario al revés se rechaza', t_fails($q$update jobs set salary_min = 10, salary_max = 5 where title = 'Sueldo vacio'$q$));
+update jobs set published_at = '2099-01-01' where title = 'Sueldo vacio';
+reset role; select t_as('anon');
+select t_ok('85. El texto del salario lo arma la base', (select salary = 'Gs. 4.000.000 a 5.000.000 + comisiones' from jobs where title = 'Sueldo en rango'), (select salary from jobs where title = 'Sueldo en rango'));
+select t_ok('86. Moneda en reales y decimales', (select salary = 'Desde R$ 1.500,50' from jobs where title = 'Sueldo en reales'), (select salary from jobs where title = 'Sueldo en reales'));
+select t_ok('87. El texto libre en salario se ignora', (select salary is null from jobs where title = 'Sueldo vacio'));
+select t_ok('88. La empresa no puede elegir la fecha de publicación', (select status = 'published' and published_at <= now() from jobs where title = 'Sueldo vacio'), (select published_at::text from jobs where title = 'Sueldo vacio'));
+
+-- Filtro de riesgo: variantes que antes pasaban
+select t_ok('89. Voseo, P.I.X y Tigo Money', job_flag_words('Tenés que depositá Gs. 100.000 y pagás el curso. Mandá P.I.X o giro Tigo Money.') @> array['depositá','pagás','pix','tigo money','giro tigo'], array_to_string(job_flag_words('Tenés que depositá Gs. 100.000 y pagás el curso. Mandá P.I.X o giro Tigo Money.'), ','));
+select t_ok('90. Seña para reservar', job_flag_words('Se requiere SEÑA de Gs. 200.000, enviar por giro.') @> array['seña','por giro']);
+select t_ok('91. Espacios dobles y caracteres invisibles', job_flag_words(E'pagar  el\n curso. D​epositar') @> array['pagar el curso','depositar']);
+select t_ok('92. Sin acento también cuenta', job_flag_words('DEPOSITO PREVIO e inversion inicial') @> array['depósito previo','inversión inicial']);
+select t_ok('93. Textos normales no se retienen', job_flag_words('Manejo de píxeles, lengua de señas y contraseñas. El sueldo se deposita en cuenta. Costo-beneficio y costos. Se pagan horas extras pagas. E-mail y giro comercial.') = '{}', array_to_string(job_flag_words('Manejo de píxeles, lengua de señas y contraseñas. El sueldo se deposita en cuenta. Costo-beneficio y costos. Se pagan horas extras pagas. E-mail y giro comercial.'), ','));
+
+-- Límites
+set role anon; select t_as('anon');
+select t_ok('94. No se pueden grabar muchas visitas en un envío', t_fails($q$insert into events (kind, page) select 'view', '/' from generate_series(1, 50)$q$));
+select t_ok('95. Ni muchas denuncias en un envío', t_fails($q$insert into reports (job_id, reason) select id, 0 from public_jobs, generate_series(1, 3)$q$));
+reset role; select t_as('anon');
+create temp table lim as select id from jobs where title = 'Sueldo en rango';
+grant select on lim to anon, authenticated;
+delete from reports; delete from events;
+set role anon; select t_as('anon');
+select format('insert into reports (job_id, reason) values (%L, 0);', id) from lim, generate_series(1, 25) \gexec
+select format('insert into events (kind, job_id) values (%L, %L);', 'job_view', id) from lim, generate_series(1, 510) \gexec
+reset role; select t_as('anon');
+select t_ok('96. Máximo 20 denuncias abiertas por vacancia al día', (select count(*) = 20 from reports where job_id = (select id from lim)), (select count(*)::text from reports));
+select t_ok('97. Máximo 500 visitas por vacancia por hora', (select count(*) = 500 from events where job_id = (select id from lim)), (select count(*)::text from events));
+insert into events (kind, page) select 'view', '/' from generate_series(1, 2600);
+set role anon; select t_as('anon');
+insert into events (kind, page) values ('view', '/tope');
+reset role; select t_as('anon');
+select t_ok('98. Tope general de visitas por hora', (select count(*) = 0 from events where page = '/tope'));
+
 \pset format aligned
 \pset tuples_only off
 select n as "#", case when ok then 'OK' else 'FALLA' end as resultado, name as prueba, detail as detalle from t_results order by n;

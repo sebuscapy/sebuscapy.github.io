@@ -4,6 +4,8 @@ import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
 import { openStats, mapHTML } from './stats.js';
+import { bindSalary, readSalary } from './salary.js';
+import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
@@ -118,14 +120,17 @@ document.addEventListener('click', async (e) => {
 const py = await loadCities();
 $('#d-area').innerHTML = AREAS.map((a) => `<option>${esc(a)}</option>`).join('');
 cityCombobox($('#d-city'), { root: '../' });
+bindSalary($('#f-daily'), (es) => PT[es] ?? es);
 $('#f-daily').addEventListener('submit', async (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(e.target));
   const city = py.ALL.find((x) => x.name === d.city.trim());
   if (!city) { $('#m-daily').innerHTML = '<div class="alert alert-err">Escolha a cidade da lista.</div>'; return; }
+  const pay = readSalary(e.target);
+  if (pay.error) { $('#m-daily').innerHTML = `<div class="alert alert-err">${esc(PT[pay.error] ?? pay.error)}</div>`; return; }
   const isMail = /@/.test(d.apply) && !/^https?:/.test(d.apply);
   try {
-    await adminAddDaily({ title: d.title, source_company: d.source_company || null, area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality, documents: d.documents, source_name: d.source_name, source_url: d.source_url, apply_url: isMail ? null : d.apply, apply_email: isMail ? d.apply : null, description: d.description, wants_portuguese: !!d.wants_portuguese, expires_at: new Date(Date.now() + (+d.days || 20) * 86400000).toISOString() });
+    await adminAddDaily({ title: d.title, source_company: d.source_company || null, area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality, documents: d.documents, ...pay.values, source_name: d.source_name, source_url: d.source_url, apply_url: isMail ? null : d.apply, apply_email: isMail ? d.apply : null, description: d.description, wants_portuguese: !!d.wants_portuguese, expires_at: new Date(Date.now() + (+d.days || 20) * 86400000).toISOString() });
     e.target.reset(); $('#m-daily').innerHTML = '<div class="alert alert-ok">Vaga publicada. Ela aparece no site agora e ganha página no Google em até 30 minutos.</div>';
   } catch (err) { $('#m-daily').innerHTML = `<div class="alert alert-err">Não foi possível publicar: ${esc(err.message || '')}</div>`; }
 });

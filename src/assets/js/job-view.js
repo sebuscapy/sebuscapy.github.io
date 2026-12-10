@@ -1,4 +1,5 @@
 // Presentación de una vacancia. Sin dependencias del navegador: también la usa scripts/build.mjs.
+import { salaryLabel } from './salary.js';
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const id = (s) => s;
 
@@ -50,7 +51,7 @@ export function jobCard(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
     <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
-      <span class="meta"><span>${esc(j.city)}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary || t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="meta"><span>${esc(j.city)}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary ? salaryLabel(j.salary, t) : t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
       <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -139,7 +140,7 @@ export function jobPageBody(j, root, rosette = '') {
     <div class="facts-row">
       <span class="fact">${ICO(P_PIN)}${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}</span>
       <span class="fact">${ICO(P_BAG)}${I(MODALITY[j.modality])}</span>
-      <span class="fact">${ICO(P_MONEY)}${j.salary ? esc(j.salary) : I('Salario a convenir')}</span>
+      <span class="fact">${ICO(P_MONEY)}${j.salary ? `<span data-salary="${esc(j.salary)}">${esc(j.salary)}</span>` : I('Salario a convenir')}</span>
       ${doc ? `<span class="fact">${ICO(P_DOC)}${I(doc.label)}</span>` : ''}
       <span class="fact" data-expires="${esc(j.expires_at)}">${ICO(P_CLOCK)}<span class="exp-label">${esc(expiresLabel(j.expires_at))}</span></span>
     </div>

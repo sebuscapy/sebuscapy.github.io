@@ -5,6 +5,7 @@ import { cityCombobox, loadCities } from './cities.js';
 import { openStats } from './stats.js';
 import { t, lang, applyI18n } from './i18n.js';
 import { $, esc, toast, daysUntil, daysSince, isSuspended } from './lib.js';
+import { bindSalary, readSalary, fillSalary } from './salary.js';
 
 boot({ page: 'empresas' });
 if (!(await session())) location.replace('ingresar.html?expirada=1');
@@ -123,10 +124,12 @@ form.apply_url.addEventListener('change', () => {
   form.apply_url.value = v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
 });
 const checkFlags = () => {
-  const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value}`);
+  const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value} ${form.city.value} ${form.apply_url.value}`);
   $('#aviso').innerHTML = hits.length ? `<div class="alert alert-warn"><span><strong style="display:block;color:#9A3412">${esc(t('Esta vacancia va a pasar por revisión manual'))}</strong>${esc(t('El texto menciona'))} ${hits.map((w) => `«${esc(w)}»`).join(', ')}. ${esc(t('Si la vacancia cobra algo a los candidatos, no se publica y tu empresa puede quedar suspendida. Si es un error, explicalo en la descripción.'))}</span></div>` : '';
 };
 form.addEventListener('input', checkFlags);
+const showSalary = bindSalary(form, t);
+document.addEventListener('langchange', showSalary);
 
 // Editar una vacancia usa el mismo formulario. La base de datos vuelve a revisar el texto.
 let editing = null;
@@ -141,11 +144,13 @@ function startEdit(j) {
   if (!j) return;
   form.reset();
   editing = j.id;
-  for (const k of ['title', 'area', 'city', 'modality', 'salary', 'documents', 'apply_email', 'apply_url', 'description', 'requirements']) {
+  for (const k of ['title', 'area', 'city', 'modality', 'documents', 'apply_email', 'apply_url', 'description', 'requirements']) {
     if (j[k] != null) form.elements[k].value = j[k];
   }
   form.wants_portuguese.checked = !!j.wants_portuguese;
   form.confidential.checked = !!j.confidential;
+  fillSalary(form, j);
+  showSalary();
   formMode(true);
   $('#msg').innerHTML = '';
   checkFlags();
@@ -168,13 +173,15 @@ form.addEventListener('submit', async (e) => {
   if (!form.checkValidity()) errs.push(t('Completá los campos marcados.'));
   if (!city) errs.push(t('Elegí la ciudad de la lista.'));
   if (!d.apply_url && !d.apply_email) errs.push(t('Indicá un link o un correo para postularse.'));
+  const pay = readSalary(form);
+  if (pay.error) errs.push(t(pay.error));
   if (errs.length) { $('#msg').innerHTML = `<div class="alert alert-err">${errs.map(esc).join('<br>')}</div>`; form.querySelector(':invalid')?.focus(); return; }
   const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
   try {
     const row = await saveJob({
       ...(editing ? { id: editing } : {}),
       title: d.title.trim(), area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality,
-      salary: d.salary.trim() || null, documents: d.documents, description: d.description.trim(), requirements: d.requirements.trim() || null,
+      ...pay.values, documents: d.documents, description: d.description.trim(), requirements: d.requirements.trim() || null,
       apply_url: d.apply_url.trim() || null, apply_email: d.apply_email.trim() || null,
       wants_portuguese: !!d.wants_portuguese, confidential: !!d.confidential,
       ...(d.days ? { expires_at: new Date(Date.now() + (+d.days) * 86400000).toISOString() } : {}),
