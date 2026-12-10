@@ -123,6 +123,135 @@ set role anon;
 select t_ok('32. Si bloqueás una empresa, sus vacancias salen del sitio', (select count(*) = 0 from public_jobs where verified));
 reset role;
 
+-- Moderación: retirar, corregir y volver a publicar
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000003', 'rrhh@empresa3.com.py', '{"company_name":"Empresa Tres SA","ruc":"80033333-3","city":"Luque","recruiter_name":"Cata","whatsapp":"+595 961 333333"}');
+update companies set status = 'approved' where owner = '00000000-0000-0000-0000-000000000003';
+set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
+insert into jobs (company_id, title, area, city, description, apply_email)
+  select id, 'Cajero de tienda', 'Ventas', 'Luque', 'Atender la caja y cerrar el movimiento diario de la tienda.', 'rrhh@empresa3.com.py' from companies where owner = auth.uid();
+select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'removed' where title = 'Cajero de tienda';
+select t_as('00000000-0000-0000-0000-000000000003');
+update jobs set status = 'closed' where title = 'Cajero de tienda';
+update jobs set status = 'review', expires_at = now() + interval '30 days' where title = 'Cajero de tienda';
+select t_ok('33. Una vacancia retirada no vuelve al cerrarla y renovarla', (select status = 'removed' from jobs where title = 'Cajero de tienda'));
+insert into jobs (company_id, title, area, city, description, apply_email)
+  select id, 'Cajero de tienda corregido', 'Ventas', 'Luque', 'Atender la caja y cerrar el movimiento diario de la tienda.', 'rrhh@empresa3.com.py' from companies where owner = auth.uid();
+select t_ok('34. La empresa publica la versión corregida al instante', (select status = 'published' from jobs where title = 'Cajero de tienda corregido'));
+select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'rejected' where title = 'Cajero de tienda';
+select t_as('00000000-0000-0000-0000-000000000003');
+update jobs set status = 'closed' where title = 'Cajero de tienda';
+select t_ok('35. Una vacancia rechazada tampoco cambia de estado', (select status = 'rejected' from jobs where title = 'Cajero de tienda'));
+update companies set industry = 'Comercio' where owner = auth.uid();
+select t_ok('36. Cambiar otros datos no quita la verificación', (select status = 'approved' from companies where owner = auth.uid()));
+update companies set name = 'Banco Conocido SA' where owner = auth.uid();
+select t_ok('37. Cambiar el nombre devuelve la empresa a revisión', (select status = 'pending' and not ruc_checked from companies where owner = auth.uid()));
+reset role; select t_as('anon');
+select t_ok('38. Mientras se revisa, sus vacancias no se ven', (select count(*) = 0 from public_jobs where title = 'Cajero de tienda corregido'));
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update companies set status = 'approved' where owner = '00000000-0000-0000-0000-000000000003';
+select t_as('00000000-0000-0000-0000-000000000003');
+update companies set ruc = '80044444-4' where owner = auth.uid();
+select t_ok('39. Cambiar el RUC también pide revisión', (select status = 'pending' from companies where owner = auth.uid()));
+reset role; select t_as('anon');
+select t_ok('40. «pixel» y «con costos» no retienen la vacancia', job_flag_words('Diseñador de pixel art con experiencia con costos') = '{}');
+select t_ok('41. «pix» y «con costo» siguen marcados', job_flag_words('Enviar un Pix. Curso con costo.') @> array['pix','con costo']);
+select t_ok('42. Detecta cobros escritos en portugués', job_flag_words('Precisa pagar o curso e a taxa de inscrição') @> array['pagar o curso','taxa de inscrição']);
+
+-- Suspensiones y apelaciones (empresa 3)
+-- Devuelve true si la orden falla
+create or replace function t_fails(q text) returns boolean language plpgsql as $$
+begin execute q; return false; exception when others then return true; end $$;
+grant execute on function t_fails(text) to anon, authenticated;
+
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update companies set status = 'approved' where owner = '00000000-0000-0000-0000-000000000003';
+select t_as('00000000-0000-0000-0000-000000000003');
+insert into jobs (company_id, title, area, city, description, apply_email)
+  select id, 'Repositor de salón', 'Ventas', 'Luque', 'Reponer productos en las góndolas y controlar vencimientos.', 'rrhh@empresa3.com.py' from companies where owner = auth.uid();
+update companies set suspended_until = now() + interval '1 day' where owner = auth.uid();
+select t_ok('43. La empresa no puede tocar su propia suspensión', (select suspended_until is null from companies where owner = auth.uid()));
+select t_ok('44. La empresa no puede llamar las funciones del administrador', t_fails('select admin_suspend((select id from companies where owner = auth.uid()), 3)') and t_fails('select admin_lift_suspension((select id from companies where owner = auth.uid()))') and t_fails('select admin_answer_appeal(1, true)'));
+select t_ok('45. Sin castigo no hay nada que apelar', t_fails($q$select send_appeal(null, 'Quiero apelar sin tener ningún castigo.')$q$));
+
+select t_as('00000000-0000-0000-0000-00000000000a');
+select t_ok('46. Solo se aceptan los plazos 3, 7, 15, 30 o definitiva', t_fails($q$select admin_suspend((select id from companies where owner = '00000000-0000-0000-0000-000000000003'), 5)$q$));
+update jobs set status = 'removed', admin_note = 'Datos falsos' where title = 'Repositor de salón';
+select admin_suspend((select id from companies where owner = '00000000-0000-0000-0000-000000000003'), 7, 'Datos falsos', (select id from jobs where title = 'Repositor de salón'));
+select t_ok('47. El administrador suspende por 7 días', (select suspended_until between now() + interval '6 days 23 hours' and now() + interval '7 days 1 minute' from companies where owner = '00000000-0000-0000-0000-000000000003'));
+
+select t_as('00000000-0000-0000-0000-000000000003');
+select t_ok('48. Suspendida: no puede publicar', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select id, 'Otra vacancia', 'Ventas', 'Luque', 'Atender la caja y cerrar el movimiento diario.', 'rrhh@empresa3.com.py' from companies where owner = auth.uid()$q$));
+select t_ok('49. Suspendida: no puede editar lo publicado', t_fails($q$update jobs set title = 'Texto nuevo' where title = 'Cajero de tienda corregido'$q$));
+select t_ok('50. La suspensión temporal no saca las demás vacancias', (select count(*) = 1 from public_jobs where title = 'Cajero de tienda corregido'));
+update jobs set title = 'Cambiado al cerrar', status = 'closed' where title = 'Cajero de tienda corregido';
+select t_ok('51. Suspendida: puede cerrar, sin cambiar el texto', (select status = 'closed' from jobs where title = 'Cajero de tienda corregido'));
+update jobs set title = 'Texto cambiado', description = 'Texto cambiado mientras se apela la decisión.' where title = 'Repositor de salón';
+select t_ok('52. Una vacancia retirada queda congelada', (select count(*) = 1 from jobs where title = 'Repositor de salón' and status = 'removed'));
+select t_ok('53. Una apelación muy corta se rechaza', t_fails($q$select send_appeal(null, 'no')$q$));
+select send_appeal(null, 'Los datos son verdaderos, puedo enviar los documentos.');
+select t_ok('54. La empresa apela y ve su apelación', (select count(*) = 1 from appeals where status = 'open'));
+select t_ok('55. No puede mandar dos apelaciones iguales', t_fails($q$select send_appeal(null, 'Insisto con la misma apelación otra vez.')$q$));
+select t_ok('56. La empresa no puede escribir directo en las apelaciones', t_fails($q$update appeals set status = 'accepted'$q$) and t_fails('delete from appeals'));
+select t_ok('57. La descarga de datos incluye las apelaciones', (select jsonb_array_length(export_my_data()->'apelaciones') = 1));
+
+select t_as('00000000-0000-0000-0000-000000000001');
+select t_ok('58. Otra empresa no ve la apelación', (select count(*) = 0 from appeals));
+reset role; select t_as('anon'); set role anon;
+select t_ok('59. El público no lee apelaciones ni puede apelar', t_fails('select * from appeals') and t_fails($q$select send_appeal(null, 'Mensaje de alguien sin cuenta en el sitio.')$q$));
+reset role;
+
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_answer_appeal((select id from appeals where status = 'open'), true, 'Tenés razón.');
+select t_ok('60. Aceptar levanta la suspensión', (select suspended_until is null from companies where owner = '00000000-0000-0000-0000-000000000003'));
+select t_ok('61. Aceptar devuelve la vacancia al sitio', (select count(*) = 1 from public_jobs where title = 'Repositor de salón'));
+
+-- Definitiva
+select admin_suspend((select id from companies where owner = '00000000-0000-0000-0000-000000000003'), null, 'Estafa');
+select t_ok('62. Suspensión definitiva: salen todas sus vacancias', (select count(*) = 0 from public_jobs where title = 'Repositor de salón'));
+select t_as('00000000-0000-0000-0000-000000000003');
+select send_appeal(null, 'No es una estafa, pido que revisen de nuevo.');
+select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_answer_appeal((select id from appeals where status = 'open'), false, 'Hay pruebas del cobro.');
+select t_as('00000000-0000-0000-0000-000000000003');
+select t_ok('63. Negada: no puede volver a apelar la misma suspensión', t_fails($q$select send_appeal(null, 'Vuelvo a pedir que lo revisen, por favor.')$q$));
+select t_ok('64. La empresa ve la respuesta', (select count(*) = 1 from appeals where status = 'denied' and response = 'Hay pruebas del cobro.'));
+select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_suspend((select id from companies where owner = '00000000-0000-0000-0000-000000000003'), 3);
+select t_as('00000000-0000-0000-0000-000000000003');
+select send_appeal(null, 'Esta es una suspensión nueva y quiero apelarla.');
+select t_ok('65. Una suspensión nueva sí se puede apelar', (select count(*) = 1 from appeals where status = 'open'));
+
+-- Plazo cumplido
+reset role; select t_as('anon');
+update companies set suspended_until = now() - interval '1 minute' where owner = '00000000-0000-0000-0000-000000000003';
+set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
+insert into jobs (company_id, title, area, city, description, apply_email)
+  select id, 'Chofer de reparto', 'Ventas', 'Luque', 'Repartir pedidos en la ciudad con vehículo de la empresa.', 'rrhh@empresa3.com.py' from companies where owner = auth.uid();
+select t_ok('66. Cumplido el plazo, vuelve a publicar sola', (select status = 'published' from jobs where title = 'Chofer de reparto'));
+
+-- Apelar una vacancia retirada, sin suspensión
+select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'removed' where title = 'Chofer de reparto';
+select t_as('00000000-0000-0000-0000-000000000003');
+select send_appeal((select id from jobs where title = 'Chofer de reparto'), 'La vacancia es real y no cobra nada a nadie.');
+select t_ok('67. No puede apelar la vacancia de otra empresa', t_fails($q$select send_appeal('11111111-1111-1111-1111-111111111111', 'Mensaje suficientemente largo para pasar.')$q$));
+select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_answer_appeal((select id from appeals where status = 'open' and job_id is not null), true);
+select t_ok('68. Aceptar la apelación de una vacancia la publica de nuevo', (select status = 'published' from jobs where title = 'Chofer de reparto'));
+
+-- Cuenta no verificada
+update companies set status = 'rejected' where owner = '00000000-0000-0000-0000-000000000003';
+select admin_lift_suspension((select id from companies where owner = '00000000-0000-0000-0000-000000000003'));
+select t_as('00000000-0000-0000-0000-000000000003');
+select send_appeal(null, 'Envío el RUC correcto para que puedan verificarlo.');
+select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_answer_appeal((select id from appeals where status = 'open' and job_id is null and ref is null), true);
+select t_ok('69. Aceptar la apelación de una cuenta rechazada la aprueba', (select status = 'approved' from companies where owner = '00000000-0000-0000-0000-000000000003'));
+reset role; select t_as('anon');
+
 \pset format aligned
 \pset tuples_only off
 select n as "#", case when ok then 'OK' else 'FALLA' end as resultado, name as prueba, detail as detalle from t_results order by n;

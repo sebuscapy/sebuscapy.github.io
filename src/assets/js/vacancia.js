@@ -55,7 +55,7 @@ if (jobId) {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
       try {
         await report(jobId, +f.motivo.value, f.detalle.value.trim());
-        box.innerHTML = `<div class="status-ok" role="status"><strong style="display:block;font-size:15px">${esc(t('Denuncia enviada'))}</strong>${esc(t('La vamos a revisar. Si se confirma, retiramos la vacancia y bloqueamos a la empresa. Mientras tanto, no pagues nada.'))}</div>`;
+        box.innerHTML = `<div class="status-ok" role="status"><strong style="display:block;font-size:15px">${esc(t('Denuncia enviada'))}</strong>${esc(t('La vamos a revisar. Si se confirma, retiramos la vacancia y podemos suspender a la empresa. Mientras tanto, no pagues nada.'))}</div>`;
       } catch {
         btn.disabled = false; toast(t('No se pudo enviar. Probá de nuevo.'));
       }

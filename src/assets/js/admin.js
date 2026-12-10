@@ -1,9 +1,9 @@
 // Painel do Willian (em português)
-import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminStats } from './api.js';
+import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
-import { $, $$, esc, toast, storage } from './lib.js';
+import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
 document.documentElement.lang = 'pt-BR';
@@ -22,16 +22,52 @@ const highlight = (text, words) => {
   return h;
 };
 
+const when = (d) => (d === 'infinity' ? 'em definitivo' : `até ${new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
+const punish = () => `<span style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
+  <label class="f" style="font-size:13px;flex:0 1 220px">Suspender a empresa<select class="input" data-days><option value="0">Não suspender</option><option value="3">Por 3 dias</option><option value="7">Por 7 dias</option><option value="15">Por 15 dias</option><option value="30">Por 30 dias</option><option value="def">Em definitivo</option></select></label>
+  <label class="f" style="font-size:13px;flex:1 1 260px">Motivo (a empresa vê)<input class="input" data-why maxlength="500" placeholder="Opcional"></label></span>`;
+
+// Tira a vaga do ar e, se escolhido, suspende a empresa. Com suspensão, pede dois toques.
+async function takeDown(button, card, jobId, status) {
+  const days = card.querySelector('[data-days]').value;
+  const why = card.querySelector('[data-why]').value.trim() || null;
+  if (days !== '0' && !button.dataset.sure) {
+    button.dataset.sure = '1'; button.dataset.label = button.textContent;
+    button.textContent = `Toque de novo para suspender ${days === 'def' ? 'em definitivo' : `por ${days} dias`}`;
+    return false;
+  }
+  await adminSetJob(jobId, { status, admin_note: why });
+  const done = status === 'removed' ? 'Vaga retirada' : 'Vaga recusada';
+  if (days === '0') toast(done);
+  else toast((await adminSuspendCompanyOfJob(jobId, days === 'def' ? null : Number(days), why)) ? `${done} e empresa suspensa` : `${done} (não há empresa para suspender)`);
+  return true;
+}
+
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('[data-days]')) return;
+  const b = e.target.closest('[data-j],[data-r]').querySelector('[data-sure]');
+  if (b) { b.textContent = b.dataset.label; delete b.dataset.sure; }
+});
+
 document.addEventListener('click', async (e) => {
-  const card = e.target.closest('[data-c],[data-j],[data-r]'); if (!card) return;
+  const card = e.target.closest('[data-c],[data-j],[data-r],[data-a],[data-s]'); if (!card) return;
+  const b = e.target;
   try {
-    if (e.target.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada'); }
-    else if (e.target.matches('[data-reject]')) { await adminSetCompany(card.dataset.c, { status: 'rejected' }); toast('Empresa recusada'); }
-    else if (e.target.matches('[data-publish]')) { await adminSetJob(card.dataset.j, { status: 'published' }); toast('Vaga publicada'); }
-    else if (e.target.matches('[data-refuse]')) { await adminSetJob(card.dataset.j, { status: 'rejected' }); toast('Vaga recusada'); }
-    else if (e.target.matches('[data-block]')) { await adminSetJob(card.dataset.j, { status: 'rejected' }); if (card.dataset.company) await adminSetCompany(card.dataset.company, { status: 'blocked' }); toast('Vaga recusada e empresa bloqueada'); }
-    else if (e.target.matches('[data-remove]')) { await adminSetJob(card.dataset.r, { status: 'removed' }); await adminArchiveReports(card.dataset.r); toast('Vaga retirada'); }
-    else if (e.target.matches('[data-archive]')) { await adminArchiveReports(card.dataset.r); toast('Denúncia arquivada'); }
+    if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada'); }
+    else if (b.matches('[data-reject]')) { await adminSetCompany(card.dataset.c, { status: 'rejected' }); toast('Empresa recusada'); }
+    else if (b.matches('[data-publish]')) { await adminSetJob(card.dataset.j, { status: 'published' }); toast('Vaga publicada'); }
+    else if (b.matches('[data-refuse]')) { if (!(await takeDown(b, card, card.dataset.j, 'rejected'))) return; }
+    else if (b.matches('[data-remove]')) { if (!(await takeDown(b, card, card.dataset.r, 'removed'))) return; await adminArchiveReports(card.dataset.r); }
+    else if (b.matches('[data-archive]')) { await adminArchiveReports(card.dataset.r); toast('Denúncia arquivada'); }
+    else if (b.matches('[data-accept],[data-deny]')) {
+      const accept = b.matches('[data-accept]');
+      await adminAnswerAppeal(card.dataset.a, accept, card.querySelector('[data-answer]').value.trim() || null);
+      toast(accept ? 'Recurso aceito' : 'Recurso negado');
+    }
+    else if (b.matches('[data-lift]')) {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para encerrar'; return; }
+      await adminLiftSuspension(card.dataset.s); toast('Suspensão encerrada');
+    }
     else return;
     loadAll();
   } catch (err) { toast('Não foi possível salvar: ' + (err.message || 'erro')); }
@@ -84,7 +120,25 @@ if (!(await session())) {
 }
 
 async function loadAll() {
-  const [contas, retidas, den] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports()]);
+  const [contas, retidas, den, recursos, suspensas] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended()]);
+  $('#b-rec').textContent = recursos.length;
+  $('#recursos').innerHTML = recursos.length ? recursos.map((r) => {
+    const c = r.companies || {};
+    const alvo = r.job_id ? `Vaga ${r.jobs?.status === 'rejected' ? 'recusada' : 'retirada'}: ${r.jobs?.title || ''}` : isSuspended(c) ? `Suspensão ${when(c.suspended_until)}` : c.status === 'blocked' ? 'Conta bloqueada' : c.status === 'rejected' ? 'Conta recusada' : 'Suspensão já encerrada';
+    const motivo = r.job_id ? r.jobs?.admin_note : c.suspension_reason;
+    return `<div class="card row" data-a="${r.id}" style="border-left:5px solid #7048E8">
+      <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(c.name || '')}</strong><span class="tag tag-violet" style="align-self:flex-start">${esc(alvo)}</span>
+      ${motivo ? `<span class="muted" style="font-size:13px">Motivo informado: ${esc(motivo)}</span>` : ''}
+      <span style="font-size:14px;line-height:1.55;white-space:pre-line">${esc(r.message)}</span>
+      ${r.jobs ? `<details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(r.jobs.description)}</p></details>` : ''}
+      <span class="muted" style="font-size:13px">Enviado em ${new Date(r.created_at).toLocaleString('pt-BR')}</span></span>
+      <label class="f" style="flex:1 1 100%;font-size:13px">Sua resposta (a empresa vê)<input class="input" data-answer maxlength="1000" placeholder="Opcional"></label>
+      <span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-accept>Aceitar e desfazer</button><button class="btn btn-danger btn-sm" data-deny>Negar</button>
+      <a class="btn btn-wa btn-sm" href="https://wa.me/${String(c.whatsapp || '').replace(/[^0-9]/g, '')}" target="_blank" rel="noopener">Chamar no WhatsApp</a></span></div>`;
+  }).join('') : '<p class="muted">Nenhum recurso esperando resposta.</p>';
+  $('#suspensas').innerHTML = suspensas.length ? suspensas.map((c) => `<div class="card row" data-s="${c.id}">
+      <span style="flex:1 1 320px;display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${esc(c.name)}</strong><span style="font-size:14px">Sem publicar ${when(c.suspended_until)}</span>${c.suspension_reason ? `<span class="muted" style="font-size:13px">${esc(c.suspension_reason)}</span>` : ''}</span>
+      <button class="btn btn-line btn-sm" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
   $('#b-aprov').textContent = contas.length + retidas.length;
   $('#b-den').textContent = den.length;
   $('#contas').innerHTML = contas.length ? contas.map((c) => {
@@ -103,11 +157,11 @@ async function loadAll() {
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
       <span style="font-size:14px;line-height:1.55">${highlight(j.description, j.flags)}</span>
       <span style="font-size:13px;font-weight:600;color:#9A3412">${j.flags?.length ? 'Palavras de risco: ' + esc(j.flags.join(', ')) : 'Empresa ainda não aprovada'}</span></span>
-      <span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button><button class="btn btn-danger btn-sm" data-block>Recusar e bloquear empresa</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
+      ${punish()}<span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
   $('#denuncias').innerHTML = den.length ? den.map((r) => `<div class="card row" data-r="${r.job_id}">
       <span style="flex:0 0 auto;background:${r.total > 1 ? '#9A3412' : '#FFEDD5'};color:${r.total > 1 ? '#fff' : '#9A3412'};font-family:var(--display);font-weight:800;font-size:20px;border-radius:12px;width:52px;height:52px;display:flex;align-items:center;justify-content:center">${r.total}</span>
       <span style="flex:1 1 320px;display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px"><a href="../vacancia/${encodeURIComponent(r.slug)}/" target="_blank">${esc(r.title)}</a>, <span class="muted" style="font-weight:500">${esc(r.company || '')}</span></strong>
       <span style="font-size:14px">Motivo mais citado: ${esc(REASONS[r.top_reason] || '')}</span><span class="muted" style="font-size:13px">Primeira: ${new Date(r.first_at).toLocaleString('pt-BR')}, última: ${new Date(r.last_at).toLocaleString('pt-BR')}</span></span>
-      <span class="row" style="gap:8px"><button class="btn btn-sm" style="background:#9A3412;color:#fff" data-remove>Retirar vaga</button><button class="btn btn-danger btn-sm" data-archive>Arquivar</button></span></div>`).join('') : '<p class="muted">Nenhuma denúncia aberta.</p>';
+      ${punish()}<span class="row" style="gap:8px"><button class="btn btn-sm" style="background:#9A3412;color:#fff" data-remove>Retirar vaga</button><button class="btn btn-line btn-sm" data-archive>Arquivar denúncia</button></span></div>`).join('') : '<p class="muted">Nenhuma denúncia aberta.</p>';
 }
 

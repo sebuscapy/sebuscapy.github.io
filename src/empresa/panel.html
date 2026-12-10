@@ -10,7 +10,7 @@
 <main id="contenido" class="wrap" style="padding-top:28px;padding-bottom:64px;display:flex;flex-direction:column;gap:22px">
   <div class="row" style="justify-content:space-between">
     <div><h1 style="font-weight:800;font-size:clamp(28px,3.4vw,36px)" data-i18n>Mis vacancias</h1><p class="muted" style="margin:4px 0 0" id="empresa-nombre"></p></div>
-    <div class="row" style="gap:10px"><a class="btn btn-orange" href="#nueva" data-i18n>Nueva vacancia</a><button class="btn btn-line" type="button" id="salir" data-i18n>Salir</button></div>
+    <div class="row" style="gap:10px"><a class="btn btn-orange" href="#nueva" id="ir-nueva" data-i18n>Nueva vacancia</a><button class="btn btn-line" type="button" id="salir" data-i18n>Salir</button></div>
   </div>
   <div id="estado"></div>
   <div class="stats" id="stats"></div>
@@ -18,6 +18,7 @@
   <section class="panel table-wrap"><table class="t"><thead><tr><th data-i18n>Vacancia</th><th data-i18n>Estado</th><th data-i18n>Clics en «Postularme»</th><th data-i18n>Vence</th><th><span class="sr-only" data-i18n>Acciones</span></th></tr></thead><tbody id="tabla"></tbody></table></section>
 
   <section id="nueva" class="panel" style="padding:clamp(20px,3vw,32px)">
+    <p id="suspendida" hidden class="muted" style="margin:0" data-i18n>Mientras dure la suspensión no se pueden publicar ni renovar vacancias.</p>
     <form class="form" id="form-vacancia" novalidate>
       <h2 style="font-size:24px;font-weight:800" data-i18n>Nueva vacancia</h2>
       <div class="grid-2">
@@ -57,6 +58,15 @@
     <button class="btn btn-line btn-sm" type="button" id="descargar" data-i18n>Descargar mis datos</button>
     <button class="btn btn-danger btn-sm" type="button" id="eliminar" data-i18n>Eliminar cuenta</button>
   </section>
+  <dialog id="d-apelar" style="width:min(520px,92vw);border:0;border-radius:14px;padding:22px">
+    <form class="form" id="f-apelar" novalidate>
+      <h2 style="font-size:22px;font-weight:800" data-i18n>Apelar esta decisión</h2>
+      <p class="muted" style="margin:0" id="t-apelar"></p>
+      <label class="f"><span data-i18n>Contanos por qué fue un error o qué corregiste</span><textarea name="message" rows="6" required minlength="20" maxlength="2000"></textarea></label>
+      <div id="m-apelar" role="alert"></div>
+      <div class="row" style="gap:10px"><button class="btn btn-dark" type="submit" data-i18n>Enviar apelación</button><button class="btn btn-line" type="button" id="cancelar-apelar" data-i18n>Cancelar</button></div>
+    </form>
+  </dialog>
 </main>
 <!--#footer-->
 <script type="module" src="../assets/js/empresa-panel.js"></script>

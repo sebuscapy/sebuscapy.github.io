@@ -12,6 +12,9 @@ export function toast(msg, ms = 2600) {
   setTimeout(() => t.remove(), ms);
 }
 
+// suspended_until: fecha, o 'infinity' si es definitiva.
+export const isSuspended = (c) => c?.suspended_until === 'infinity' || (!!c?.suspended_until && new Date(c.suspended_until) > Date.now());
+
 export function daysUntil(d) { return Math.ceil((new Date(d) - Date.now()) / 86400000); }
 export function daysSince(d) { return Math.floor((Date.now() - new Date(d)) / 86400000); }
 

@@ -11,6 +11,7 @@
     <a href="../" style="gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px"><img src="../assets/img/favicon.svg" width="34" height="34" alt="">Se Busca PY</a>
     <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="rec">Recursos <span class="tag" id="b-rec" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
     <button type="button" data-tab="sis">Sistema</button>
@@ -31,8 +32,14 @@
     </section>
     <section data-panel="den" hidden>
       <h1 style="font-size:30px">Denúncias</h1>
-      <p class="muted">Feitas pelos candidatos na página da vaga, sem login. Cobrança confirmada: retire a vaga e bloqueie a empresa.</p>
+      <p class="muted">Feitas pelos candidatos na página da vaga, sem login. Uma denúncia sozinha não tira nada do ar: você decide. Cobrança confirmada: retire a vaga e suspenda a empresa.</p>
       <div id="denuncias" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
+    </section>
+    <section data-panel="rec" hidden>
+      <h1 style="font-size:30px">Recursos</h1>
+      <p class="muted">Pedidos das empresas para rever uma decisão. Aceitar devolve a vaga ou encerra a suspensão. A empresa vê a resposta no painel dela; não vai e-mail.</p>
+      <div id="recursos" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
+      <h2 style="font-size:20px;margin:26px 0 10px">Empresas suspensas</h2><div id="suspensas" style="display:flex;flex-direction:column;gap:12px"></div>
     </section>
     <section data-panel="add" hidden>
       <h1 style="font-size:30px">Adicionar vaga da busca diária</h1>

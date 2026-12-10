@@ -159,6 +159,16 @@ export async function answerHire(jobId, answer) {
   const c = await sb();
   must(await c.from('hire_answers').upsert({ job_id: jobId, answer }));
 }
+export async function myAppeals() {
+  if (DEMO) return demoState().myAppeals;
+  const c = await sb();
+  return must(await c.from('appeals').select('*').order('created_at', { ascending: false }));
+}
+export async function sendAppeal(jobId, message) {
+  if (DEMO) { const st = demoState(); st.myAppeals.unshift({ id: Date.now(), job_id: jobId, ref: jobId ? null : st.company.suspended_at || null, message, status: 'open', created_at: new Date().toISOString() }); return; }
+  const c = await sb();
+  must(await c.rpc('send_appeal', { p_job: jobId, p_message: message }));
+}
 export async function exportData() {
   if (DEMO) return { empresa: demoState().company, vacancias: demoState().jobs };
   const c = await sb();
@@ -214,6 +224,34 @@ export async function adminArchiveReports(jobId) {
   const c = await sb();
   must(await c.from('reports').update({ status: 'archived' }).eq('job_id', jobId).eq('status', 'open'));
 }
+export async function adminSuspendCompanyOfJob(jobId, days, reason) {
+  if (DEMO) return true;
+  const c = await sb();
+  const job = must(await c.from('jobs').select('company_id').eq('id', jobId).single());
+  if (!job.company_id) return false; // vacancia de la búsqueda diaria: no hay empresa que suspender
+  must(await c.rpc('admin_suspend', { p_company: job.company_id, p_days: days, p_reason: reason, p_job: jobId }));
+  return true;
+}
+export async function adminSuspended() {
+  if (DEMO) return demoState().suspended;
+  const c = await sb();
+  return must(await c.from('companies').select('id, name, suspended_until, suspension_reason').gt('suspended_until', new Date().toISOString()).order('suspended_until'));
+}
+export async function adminLiftSuspension(companyId) {
+  if (DEMO) { const st = demoState(); st.suspended = st.suspended.filter((x) => x.id !== companyId); return; }
+  const c = await sb();
+  must(await c.rpc('admin_lift_suspension', { p_company: companyId }));
+}
+export async function adminAppeals() {
+  if (DEMO) return demoState().appeals;
+  const c = await sb();
+  return must(await c.from('appeals').select('*, companies(name, status, whatsapp, recruiter_name, suspended_until, suspension_reason), jobs(title, city, description, status, admin_note)').eq('status', 'open').order('created_at'));
+}
+export async function adminAnswerAppeal(id, accept, response) {
+  if (DEMO) { const st = demoState(); st.appeals = st.appeals.filter((x) => String(x.id) !== String(id)); return; }
+  const c = await sb();
+  must(await c.rpc('admin_answer_appeal', { p_id: Number(id), p_accept: accept, p_response: response }));
+}
 export async function adminStats() {
   if (DEMO) return { views: 0, applies: 0, shares: 0, jobs_company: 0, jobs_daily: 0, companies: 1, companies_approved: 0, reports: 1, removed: 0, hires: {}, by_city: [], by_source: [] };
   const c = await sb();
@@ -221,8 +259,11 @@ export async function adminStats() {
 }
 
 // Mismas palabras que la base de datos (supabase/migrations): aviso inmediato en el formulario.
-export const FLAG_WORDS = ['tiene un costo', 'con costo', 'costo de inscripción', 'costo de inscripcion', 'se paga antes', 'se abona', 'abonar', 'pagar un curso', 'pagar el curso', 'pagar la capacitación', 'pagar la capacitacion', 'pagar el uniforme', 'pagar la inscripción', 'pagar la inscripcion', 'depositar', 'depósito previo', 'deposito previo', 'depósito de garantía', 'deposito de garantia', 'inversión inicial', 'inversion inicial', 'transferencia bancaria', 'pix', 'curso obligatorio', 'kit de trabajo', 'kit de inicio', 'alojamiento incluido', 'pasaje incluido', 'pasajes incluidos', 'trabajo en el exterior', 'viaje inmediato'];
-export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => l.includes(w)); }
+export const FLAG_WORDS = ['tiene un costo', 'con costo', 'costo de inscripción', 'costo de inscripcion', 'se paga antes', 'se abona', 'abonar', 'pagar un curso', 'pagar el curso', 'pagar la capacitación', 'pagar la capacitacion', 'pagar el uniforme', 'pagar la inscripción', 'pagar la inscripcion', 'depositar', 'depósito previo', 'deposito previo', 'depósito de garantía', 'deposito de garantia', 'inversión inicial', 'inversion inicial', 'transferencia bancaria', 'pix', 'curso obligatorio', 'kit de trabajo', 'kit de inicio', 'alojamiento incluido', 'pasaje incluido', 'pasajes incluidos', 'trabajo en el exterior', 'viaje inmediato',
+  'pagar um curso', 'pagar o curso', 'pagar pelo curso', 'pagar o treinamento', 'pagar o uniforme', 'pagar a inscrição', 'pagar a inscricao', 'taxa de inscrição', 'taxa de inscricao', 'taxa de cadastro', 'depósito antecipado', 'deposito antecipado', 'pagamento antecipado', 'investimento inicial', 'curso obrigatório', 'curso obrigatorio', 'alojamento incluso', 'alojamento incluído', 'passagem inclusa', 'passagem incluída', 'trabalho no exterior', 'viagem imediata'];
+// Estas solo cuentan como palabra entera («pixel» y «con costos» no son cobros).
+const WHOLE = ['pix', 'con costo'];
+export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => (WHOLE.includes(w) ? new RegExp(`(?<![\\p{L}\\p{N}_])${w}(?![\\p{L}\\p{N}_])`, 'u').test(l) : l.includes(w))); }
 
 // ---------- estado del modo demostración ----------
 let _demo = null;
@@ -235,6 +276,9 @@ function demoState() {
       { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', status: 'published', confidential: false, clicks: 18, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
       { id: 'j2', slug: 'x', title: 'Auxiliar de depósito', city: 'Asunción', status: 'expired', confidential: false, clicks: 9, hire: null, expires_at: new Date(Date.now() - 3 * 86400000).toISOString(), created_at: new Date().toISOString() },
     ],
+    myAppeals: [],
+    suspended: [{ id: 's1', name: '[Empresa de ejemplo D]', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }],
+    appeals: [{ id: 1, company_id: 's1', job_id: null, message: 'Los datos son verdaderos. Podemos enviar los documentos de la empresa.', status: 'open', created_at: new Date().toISOString(), companies: { name: '[Empresa de ejemplo D]', status: 'approved', whatsapp: '+595 981 222222', recruiter_name: 'Diana', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }, jobs: null }],
     pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion.empresab@gmail.com', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
     held: [{ id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' }],
     reports: [{ job_id: 'd6', title: 'Vendedor/a técnico', company: '[Empresa de ejemplo]', slug: 'vendedor-a-tecnico-luque-d6', total: 2, top_reason: 0, first_at: new Date().toISOString(), last_at: new Date().toISOString() }],

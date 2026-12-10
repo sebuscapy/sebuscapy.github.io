@@ -1,33 +1,58 @@
 import { boot } from './app.js';
-import { session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords } from './api.js';
+import { session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
-import { t, applyI18n } from './i18n.js';
-import { $, esc, toast, daysUntil, daysSince } from './lib.js';
+import { t, lang, applyI18n } from './i18n.js';
+import { $, esc, toast, daysUntil, daysSince, isSuspended } from './lib.js';
 
 boot({ page: 'empresas' });
 if (!(await session())) location.replace('ingresar.html?expirada=1');
 const py = await loadCities();
-let company = null, jobs = [];
+let company = null, jobs = [], appeals = [];
 const STATUS = { published: ['Publicada', 'tag-ok'], review: ['En revisión', 'tag-warn'], rejected: ['Rechazada', 'tag-orange'], removed: ['Retirada', 'tag-orange'], expired: ['Vencida', ''], closed: ['Cerrada', ''] };
 
 $('#area').innerHTML = AREAS.map((a) => `<option value="${esc(a)}">${esc(t(a))}</option>`).join('');
 cityCombobox($('#ciudad'), { root: '../' });
+
+const fmtDate = (d) => new Date(d).toLocaleString(lang() === 'pt' ? 'pt-BR' : 'es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const small = (html, extra = '') => `<div class="muted" style="font-size:12px;margin-top:4px;max-width:260px;${extra}">${html}</div>`;
+
+// Estado de la apelación de una vacancia (jobId) o de la cuenta (null), o el botón para apelar.
+function appealState(jobId) {
+  const last = appeals.find((a) => (jobId ? a.job_id === jobId : !a.job_id && (a.ref || null) === (company.suspended_at || null)));
+  const answer = last?.response ? `<div style="margin-top:4px">${esc(t('Respuesta'))}: ${esc(last.response)}</div>` : '';
+  if (last?.status === 'open') return `<div style="margin-top:6px"><span class="tag tag-warn">${esc(t('Apelación en revisión'))}</span></div>`;
+  if (last?.status === 'denied') return `<div style="margin-top:6px"><span class="tag tag-orange">${esc(t('Apelación rechazada'))}</span>${answer}</div>`;
+  return `<div style="margin-top:6px"><button type="button" class="btn btn-line btn-sm" data-appeal="${jobId || ''}">${esc(t('Apelar esta decisión'))}</button></div>`;
+}
 
 async function load() {
   company = await myCompany();
   if (!company && await isAdmin()) { location.replace('../admin/'); return; }
   if (!company) { $('#estado').innerHTML = `<div class="alert alert-warn">${esc(t('Tu cuenta no tiene empresa asociada. Escribinos para revisarlo.'))}</div>`; return; }
   $('#empresa-nombre').textContent = company.name;
+  [jobs, appeals] = await Promise.all([myJobs(), myAppeals()]);
+  const suspended = isSuspended(company);
   const S = {
     pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.')],
     approved: ['alert-ok', t('Tu empresa está verificada: tus vacancias salen al instante. Publicá todas las que tengas.')],
-    rejected: ['alert-err', t('No pudimos verificar tu empresa. Escribinos si creés que es un error.')],
+    rejected: ['alert-err', t('No pudimos verificar tu empresa.')],
     blocked: ['alert-err', t('Tu cuenta está bloqueada por no cumplir las reglas de publicación.')],
   }[company.status];
-  $('#estado').innerHTML = `<div class="alert ${S[0]}">${esc(S[1])}</div>`;
+  const until = company.suspended_until === 'infinity'
+    ? t('Tu empresa no puede publicar vacancias, de forma definitiva.')
+    : `${t('Tu empresa no puede publicar vacancias hasta el')} ${suspended ? fmtDate(company.suspended_until) : ''}`.replace(/\.?$/, '.');
+  const why = company.suspension_reason ? `<div style="margin-top:4px">${esc(t('Motivo'))}: ${esc(company.suspension_reason)}</div>` : '';
+  const punished = suspended || ['rejected', 'blocked'].includes(company.status);
+  const won = appeals.find((x) => x.status === 'accepted' && daysSince(x.answered_at) <= 7);
+  $('#estado').innerHTML = (won ? `<div class="alert alert-ok" style="margin-bottom:12px"><span><strong>${esc(t('Tu apelación fue aceptada.'))}</strong>${won.response ? `<div>${esc(won.response)}</div>` : ''}</span></div>` : '')
+    + (punished
+      ? `<div class="alert alert-err"><span><strong>${esc(suspended ? until : S[1])}</strong>${suspended ? why : ''}${appealState(null)}</span></div>`
+      : `<div class="alert ${S[0]}">${esc(S[1])}</div>`);
+  $('#form-vacancia').hidden = suspended;
+  $('#suspendida').hidden = !suspended;
+  $('#ir-nueva').hidden = suspended;
   $('#nota-publicar').textContent = company.status === 'approved' ? t('Sale al instante. Solo pasan por revisión las que mencionan cobros o trabajo en el exterior.') : t('Queda en revisión hasta que aprobemos tu empresa.');
-  jobs = await myJobs();
   const pub = jobs.filter((j) => j.status === 'published').length;
   const rev = jobs.filter((j) => j.status === 'review').length;
   const clicks = jobs.reduce((a, j) => a + (j.clicks || 0), 0);
@@ -36,9 +61,9 @@ async function load() {
     const [lab, cls] = STATUS[j.status] || [j.status, ''];
     const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
     return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div></td>
-      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}</td>
+      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
       <td>${j.clicks || 0}</td><td>${esc(exp)}</td>
-      <td style="white-space:nowrap">${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}</td></tr>`;
+      <td style="white-space:nowrap">${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}</td></tr>`;
   }).join('') : `<tr><td colspan="5" class="muted">${esc(t('Todavía no publicaste vacancias.'))}</td></tr>`;
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
@@ -46,7 +71,37 @@ async function load() {
       <span class="row" style="gap:8px"><button class="btn btn-bright btn-sm" data-hire="si">${esc(t('Sí, contraté'))}</button><button class="btn btn-sm" style="color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="no">${esc(t('No'))}</button><button class="btn btn-sm" style="color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="aun">${esc(t('Todavía no sé'))}</button></span></section>`).join('');
 }
 
+function punishedJob(j) {
+  const why = j.admin_note ? small(`${esc(t('Motivo'))}: ${esc(j.admin_note)}`) : '';
+  if (isSuspended(company) && company.suspended_job_id === j.id) return why + small(esc(t('Se apela junto con la suspensión, arriba.')));
+  const hint = isSuspended(company) || ['rejected', 'blocked'].includes(company.status) ? '' : small(esc(t('Podés corregirla y publicarla de nuevo como vacancia nueva. Si fue un error, podés apelar.')));
+  return why + hint + small(appealState(j.id));
+}
+
+const dialog = $('#d-apelar');
+$('#f-apelar').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const message = e.target.message.value.trim();
+  if (message.length < 20) { $('#m-apelar').innerHTML = `<div class="alert alert-err">${esc(t('Escribí al menos 20 caracteres.'))}</div>`; return; }
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  try {
+    await sendAppeal(dialog.dataset.job || null, message);
+    dialog.close(); toast(t('Apelación enviada')); load();
+  } catch { $('#m-apelar').innerHTML = `<div class="alert alert-err">${esc(t('No se pudo guardar. Probá de nuevo.'))}</div>`; }
+  finally { btn.disabled = false; }
+});
+$('#f-apelar').addEventListener('input', () => { $('#m-apelar').innerHTML = ''; });
+$('#cancelar-apelar').addEventListener('click', () => dialog.close());
+
 document.addEventListener('click', async (e) => {
+  const ap = e.target.closest('[data-appeal]');
+  if (ap) {
+    dialog.dataset.job = ap.dataset.appeal;
+    $('#t-apelar').textContent = ap.dataset.appeal ? jobs.find((j) => j.id === ap.dataset.appeal)?.title || '' : company.name;
+    $('#f-apelar').reset(); $('#m-apelar').innerHTML = '';
+    dialog.showModal();
+    return;
+  }
   const c = e.target.closest('[data-close]'); const r = e.target.closest('[data-renew]'); const h = e.target.closest('[data-hire]');
   try {
     if (c) { await setMyJobStatus(c.dataset.close, 'closed'); toast(t('Vacancia cerrada')); load(); }
@@ -58,7 +113,7 @@ document.addEventListener('click', async (e) => {
 const form = $('#form-vacancia');
 const checkFlags = () => {
   const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value}`);
-  $('#aviso').innerHTML = hits.length ? `<div class="alert alert-warn"><span><strong style="display:block;color:#9A3412">${esc(t('Esta vacancia va a pasar por revisión manual'))}</strong>${esc(t('El texto menciona'))} ${hits.map((w) => `«${esc(w)}»`).join(', ')}. ${esc(t('Si la vacancia cobra algo a los candidatos, no se publica y la cuenta se bloquea. Si es un error, explicalo en la descripción.'))}</span></div>` : '';
+  $('#aviso').innerHTML = hits.length ? `<div class="alert alert-warn"><span><strong style="display:block;color:#9A3412">${esc(t('Esta vacancia va a pasar por revisión manual'))}</strong>${esc(t('El texto menciona'))} ${hits.map((w) => `«${esc(w)}»`).join(', ')}. ${esc(t('Si la vacancia cobra algo a los candidatos, no se publica y tu empresa puede quedar suspendida. Si es un error, explicalo en la descripción.'))}</span></div>` : '';
 };
 form.addEventListener('input', checkFlags);
 form.addEventListener('submit', async (e) => {
