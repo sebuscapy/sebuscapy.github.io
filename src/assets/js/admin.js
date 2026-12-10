@@ -5,6 +5,7 @@ import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
 import { openStats, mapHTML } from './stats.js';
 import { bindSalary, readSalary } from './salary.js';
+import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
 
@@ -153,10 +154,12 @@ $('#turnstile').textContent = CONFIG.TURNSTILE_SITE_KEY ? 'Ligada no cadastro e 
 if (!(await session())) {
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
   $('#login').hidden = false;
+  const captcha = mountCaptcha($('#captcha'));
   $('#f-login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await signIn(e.target.email.value, e.target.password.value); location.reload(); }
-    catch { $('#m-login').innerHTML = '<div class="alert alert-err">E-mail ou senha incorretos.</div>'; }
+    if (CONFIG.TURNSTILE_SITE_KEY && !captcha.token()) { $('#m-login').innerHTML = '<div class="alert alert-err">Aguarde a verificação de segurança e tente de novo.</div>'; return; }
+    try { await signIn(e.target.email.value, e.target.password.value, captcha.token()); location.reload(); }
+    catch { captcha.reset(); $('#m-login').innerHTML = '<div class="alert alert-err">E-mail ou senha incorretos.</div>'; }
   });
 } else if (!(await isAdmin())) {
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
