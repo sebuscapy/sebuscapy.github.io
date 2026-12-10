@@ -1,5 +1,5 @@
 // Painel do Willian (em português)
-import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, jobTotals, jobStats, siteCountries } from './api.js';
+import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -44,6 +44,38 @@ async function takeDown(button, card, jobId, status) {
   return true;
 }
 
+let taken = [];
+async function loadTaken() {
+  taken = await adminTakenDown();
+  $('#retiradas').innerHTML = taken.length ? taken.map((j) => {
+    const c = j.companies || {};
+    const susp = isSuspended(c);
+    const forever = susp && c.suspended_until === 'infinity';
+    const top = j.reports.length ? REASONS[[...j.reports].sort((x, y) => j.reports.filter((r) => r === y).length - j.reports.filter((r) => r === x).length)[0]] : '';
+    return `<div class="card row" data-t="${j.id}" style="border-left:5px solid ${j.status === 'removed' ? '#9A3412' : '#F76707'}">
+      <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:6px">
+        <strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(c.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
+        <span class="tags"><span class="tag ${j.status === 'removed' ? '' : 'tag-warn'}"${j.status === 'removed' ? ' style="background:#FEE2E2;color:#9A3412"' : ''}>${j.status === 'removed' ? 'Retirada' : 'Recusada'} em ${new Date(j.updated_at).toLocaleDateString('pt-BR')}</span>${susp ? `<span class="tag tag-violet">Empresa suspensa ${when(c.suspended_until)}</span>` : ''}</span>
+        ${j.admin_note ? `<span style="font-size:14px">Motivo informado: ${esc(j.admin_note)}</span>` : ''}
+        ${j.reports.length ? `<span class="muted" style="font-size:13px">Denúncias: ${j.reports.length}. Motivo mais citado: ${esc(top || '')}</span>` : ''}
+        <details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(j.description)}</p></details>
+        ${j.company_id && c.status !== 'approved' ? '<span class="muted" style="font-size:13px">A conta desta empresa não está aprovada: a vaga volta para “Aprovações”, e não direto para o site.</span>' : ''}
+      </span>
+      ${susp ? `<label class="check" style="flex:1 1 100%;font-size:14px"><input type="checkbox" data-lift-too ${forever ? 'checked disabled' : c.suspended_job_id === j.id ? 'checked' : ''}> Encerrar também a suspensão da empresa${forever ? ' (obrigatório: com suspensão definitiva a vaga não aparece)' : ''}</label>` : ''}
+      <button type="button" class="btn btn-dark btn-sm" data-restore>Restaurar vaga</button></div>`;
+  }).join('') : '<p class="muted">Nenhuma vaga recusada ou retirada.</p>';
+}
+// Restaurar pede dois toques.
+async function restore(button, card) {
+  if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Toque de novo para restaurar'; return false; }
+  button.disabled = true;
+  const job = taken.find((j) => j.id === card.dataset.t);
+  const lift = !!card.querySelector('[data-lift-too]')?.checked;
+  await adminRestoreJob(job, { lift });
+  toast(lift ? 'Vaga restaurada e suspensão encerrada' : 'Vaga restaurada');
+  return true;
+}
+
 document.addEventListener('change', (e) => {
   if (!e.target.matches('[data-days]')) return;
   const b = e.target.closest('[data-j],[data-r]').querySelector('[data-sure]');
@@ -58,7 +90,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('click', async (e) => {
-  const card = e.target.closest('[data-c],[data-j],[data-r],[data-a],[data-s]'); if (!card) return;
+  const card = e.target.closest('[data-c],[data-j],[data-r],[data-a],[data-s],[data-t]'); if (!card) return;
   const b = e.target;
   try {
     if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada'); }
@@ -72,13 +104,14 @@ document.addEventListener('click', async (e) => {
       await adminAnswerAppeal(card.dataset.a, accept, card.querySelector('[data-answer]').value.trim() || null);
       toast(accept ? 'Recurso aceito' : 'Recurso negado');
     }
+    else if (b.matches('[data-restore]')) { if (!(await restore(b, card))) return; }
     else if (b.matches('[data-lift]')) {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para encerrar'; return; }
       await adminLiftSuspension(card.dataset.s); toast('Suspensão encerrada');
     }
     else return;
     loadAll();
-  } catch (err) { toast('Não foi possível salvar: ' + (err.message || 'erro')); }
+  } catch (err) { b.disabled = false; toast('Não foi possível salvar: ' + (err.message || 'erro')); }
 });
 
 // Vaga da busca diária
@@ -138,6 +171,7 @@ async function loadVagas() {
 }
 
 async function loadAll() {
+  loadTaken().catch(() => { $('#retiradas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   loadVagas().catch(() => { $('#vagas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   const [contas, retidas, den, recursos, suspensas] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended()]);
   $('#b-rec').textContent = recursos.length;

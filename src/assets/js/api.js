@@ -263,6 +263,34 @@ export async function adminAnswerAppeal(id, accept, response) {
   const c = await sb();
   must(await c.rpc('admin_answer_appeal', { p_id: Number(id), p_accept: accept, p_response: response }));
 }
+// Vacancias que el administrador rechazó o retiró, con lo necesario para decidir si vuelven.
+export async function adminTakenDown() {
+  if (DEMO) return demoTaken();
+  const c = await sb();
+  const jobs = must(await c.from('jobs').select('id, company_id, title, city, description, status, admin_note, updated_at, source_company, companies(name, status, suspended_until, suspended_job_id, suspension_reason)').in('status', ['rejected', 'removed']).order('updated_at', { ascending: false }));
+  if (!jobs.length) return [];
+  const reports = must(await c.from('reports').select('job_id, reason').in('job_id', jobs.map((j) => j.id)));
+  return jobs.map((j) => ({ ...j, reports: reports.filter((r) => r.job_id === j.id).map((r) => r.reason) }));
+}
+// Devuelve la vacancia. Si hay una apelación abierta, se responde como aceptada para que no quede pendiente.
+export async function adminRestoreJob(job, { lift }) {
+  if (DEMO) { demoState().taken = demoTaken().filter((x) => x.id !== job.id); return; }
+  const c = await sb();
+  const open = must(await c.from('appeals').select('id, job_id').eq('status', 'open').eq('company_id', job.company_id || '00000000-0000-0000-0000-000000000000'));
+  const own = open.find((a) => a.job_id === job.id);
+  // Solo vuelve al sitio si la empresa está aprobada; si no, regresa a la fila de revisión.
+  const status = !job.company_id || job.companies?.status === 'approved' ? 'published' : 'review';
+  if (own) await adminAnswerAppeal(own.id, true, null);
+  const week = Date.now() + 7 * 86400000;
+  const expires = must(await c.from('jobs').select('expires_at').eq('id', job.id).single()).expires_at;
+  must(await c.from('jobs').update({ status, admin_note: null, expires_at: new Date(Math.max(week, new Date(expires).getTime())).toISOString() }).eq('id', job.id));
+  if (lift) {
+    // Aceitar o recurso da conta também devolve a vaga que causou a suspensão: só vale se for esta.
+    const account = [null, undefined, job.id].includes(job.companies?.suspended_job_id) && open.find((a) => !a.job_id);
+    if (account) await adminAnswerAppeal(account.id, true, null); else await adminLiftSuspension(job.company_id);
+  }
+  await adminArchiveReports(job.id);
+}
 export async function adminAllJobs() {
   if (DEMO) return demoState().jobs.map((j) => ({ ...j, companies: { name: demoState().company.name } }));
   const c = await sb();
@@ -287,6 +315,14 @@ const WHOLE = ['pix', 'con costo'];
 export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => (WHOLE.includes(w) ? new RegExp(`(?<![\\p{L}\\p{N}_])${w}(?![\\p{L}\\p{N}_])`, 'u').test(l) : l.includes(w))); }
 
 // ---------- estado del modo demostración ----------
+function demoTaken() {
+  const st = demoState();
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  return (st.taken ||= [
+    { id: 't1', company_id: 'c9', title: 'Promotor de ventas', city: 'Luque', status: 'removed', admin_note: 'La vacancia pedía pagar un curso', updated_at: day(1), description: 'Buscamos promotor de ventas para salón.', reports: [0, 0, 2], companies: { name: '[Empresa de ejemplo 2]', status: 'approved', suspended_until: 'infinity', suspended_job_id: 't1', suspension_reason: 'La vacancia pedía pagar un curso' } },
+    { id: 't2', company_id: 'c8', title: 'Cajero de tienda', city: 'Asunción', status: 'rejected', admin_note: 'Salario incorrecto', updated_at: day(3), description: 'Atención en caja, turno tarde.', reports: [], companies: { name: '[Empresa de ejemplo 3]', status: 'approved', suspended_until: null, suspended_job_id: null } },
+  ]);
+}
 function demoStats() {
   return { views: 214, applies: 38, shares: 11, since: new Date(Date.now() - 12 * 86400000).toISOString(),
     countries: [{ country: 'PY', views: 141, applies: 27 }, { country: 'BR', views: 52, applies: 9 }, { country: 'AR', views: 12, applies: 2 }, { country: 'ES', views: 5, applies: 0 }, { country: 'US', views: 3, applies: 0 }, { country: null, views: 1, applies: 0 }] };

@@ -13,6 +13,7 @@
     <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="rec">Recursos <span class="tag" id="b-rec" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="ret">Recusadas e retiradas</button>
     <button type="button" data-tab="vag">Vagas e acessos</button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
@@ -42,6 +43,11 @@
       <p class="muted">Pedidos das empresas para rever uma decisão. Aceitar devolve a vaga ou encerra a suspensão. A empresa vê a resposta no painel dela; não vai e-mail.</p>
       <div id="recursos" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Empresas suspensas</h2><div id="suspensas" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+    <section data-panel="ret" hidden>
+      <h1 style="font-size:30px">Recusadas e retiradas</h1>
+      <p class="muted">Vagas que você tirou do ar. Restaurar devolve a vaga com o mesmo texto e pelo menos 7 dias de prazo, e arquiva as denúncias dela. Não vai e-mail para a empresa.</p>
+      <div id="retiradas" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
     </section>
     <section data-panel="vag" hidden>
       <h1 style="font-size:30px">Vagas e acessos</h1>

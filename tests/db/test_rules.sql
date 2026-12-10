@@ -278,6 +278,18 @@ select t_ok('77. El administrador ve cualquier vacancia y el mapa del sitio', (s
 select t_ok('78. Las lecturas de vacancias no inflan las visitas del sitio', (select (admin_stats()->>'views')::int = 1));
 reset role; select t_as('anon');
 
+-- Restaurar desde el panel: el administrador devuelve una vacancia retirada
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+create temp table vuelve as select id from jobs where title = 'Repositor de salón';
+grant select on vuelve to anon, authenticated;
+update jobs set status = 'removed', admin_note = 'prueba' where id = (select id from vuelve);
+update jobs set status = 'published', admin_note = null, expires_at = greatest(expires_at, now() + interval '7 days') where id = (select id from vuelve);
+select t_ok('79. El administrador restaura una vacancia retirada', (select status = 'published' and admin_note is null from jobs where id = (select id from vuelve)));
+update reports set status = 'archived' where job_id = (select id from vuelve) and status = 'open';
+reset role; set role anon; select t_as('anon');
+select t_ok('80. La vacancia restaurada vuelve a verse en el sitio', (select count(*) = 1 from public_jobs where id = (select id from vuelve)));
+reset role; select t_as('anon');
+
 \pset format aligned
 \pset tuples_only off
 select n as "#", case when ok then 'OK' else 'FALLA' end as resultado, name as prueba, detail as detalle from t_results order by n;
