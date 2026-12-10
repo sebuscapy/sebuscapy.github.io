@@ -2,6 +2,7 @@
 import { CONFIG, DEMO } from './config.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
+import { browserCountry } from './timezones.js';
 
 let _sb = null;
 export async function sb() {
@@ -77,7 +78,7 @@ export async function track(kind, { jobId = null, page = null, source = null } =
   if (DEMO) return;
   try {
     const c = await sb();
-    await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source });
+    await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source, country: browserCountry() });
   } catch { /* las estadísticas nunca rompen la página */ }
 }
 
@@ -134,8 +135,18 @@ export async function myJobs() {
   if (DEMO) return demoState().jobs;
   const c = await sb();
   const rows = must(await c.from('jobs').select('*, hire_answers(answer)').order('created_at', { ascending: false }));
-  const clicks = Object.fromEntries((must(await c.rpc('my_job_clicks')) || []).map((r) => [r.job_id, r.clicks]));
-  return rows.map((j) => ({ ...j, clicks: clicks[j.id] || 0, hire: (Array.isArray(j.hire_answers) ? j.hire_answers[0]?.answer : j.hire_answers?.answer) || null }));
+  const totals = await jobTotals();
+  return rows.map((j) => ({ ...j, views: totals[j.id]?.views || 0, clicks: totals[j.id]?.applies || 0, hire: (Array.isArray(j.hire_answers) ? j.hire_answers[0]?.answer : j.hire_answers?.answer) || null }));
+}
+export async function jobTotals() {
+  if (DEMO) return Object.fromEntries(demoState().jobs.map((j) => [j.id, { views: j.views || 0, applies: j.clicks || 0 }]));
+  const c = await sb();
+  return Object.fromEntries((must(await c.rpc('job_totals')) || []).map((r) => [r.job_id, r]));
+}
+export async function jobStats(id) {
+  if (DEMO) return demoStats();
+  const c = await sb();
+  return must(await c.rpc('job_stats', { p_job: id }));
 }
 export async function saveJob(job) {
   if (DEMO) {
@@ -252,6 +263,16 @@ export async function adminAnswerAppeal(id, accept, response) {
   const c = await sb();
   must(await c.rpc('admin_answer_appeal', { p_id: Number(id), p_accept: accept, p_response: response }));
 }
+export async function adminAllJobs() {
+  if (DEMO) return demoState().jobs.map((j) => ({ ...j, companies: { name: demoState().company.name } }));
+  const c = await sb();
+  return must(await c.from('jobs').select('id, slug, title, city, status, source_company, companies(name)').order('created_at', { ascending: false }));
+}
+export async function siteCountries() {
+  if (DEMO) return demoStats().countries.map(({ country, views }) => ({ country, views }));
+  const c = await sb();
+  return must(await c.rpc('site_countries', { days: 90 }));
+}
 export async function adminStats() {
   if (DEMO) return { views: 0, applies: 0, shares: 0, jobs_company: 0, jobs_daily: 0, companies: 1, companies_approved: 0, reports: 1, removed: 0, hires: {}, by_city: [], by_source: [] };
   const c = await sb();
@@ -266,6 +287,10 @@ const WHOLE = ['pix', 'con costo'];
 export function flagWords(t) { const l = String(t || '').toLowerCase(); return FLAG_WORDS.filter((w) => (WHOLE.includes(w) ? new RegExp(`(?<![\\p{L}\\p{N}_])${w}(?![\\p{L}\\p{N}_])`, 'u').test(l) : l.includes(w))); }
 
 // ---------- estado del modo demostración ----------
+function demoStats() {
+  return { views: 214, applies: 38, shares: 11, since: new Date(Date.now() - 12 * 86400000).toISOString(),
+    countries: [{ country: 'PY', views: 141, applies: 27 }, { country: 'BR', views: 52, applies: 9 }, { country: 'AR', views: 12, applies: 2 }, { country: 'ES', views: 5, applies: 0 }, { country: 'US', views: 3, applies: 0 }, { country: null, views: 1, applies: 0 }] };
+}
 let _demo = null;
 function demoState() {
   if (_demo) return _demo;
@@ -273,7 +298,7 @@ function demoState() {
     session: new URLSearchParams(location.search).has('demo') ? { user: { email: 'demo@ejemplo.com.py' } } : null,
     company: { id: 'c1', name: '[Empresa de ejemplo]', status: 'approved', ruc: '80000000-0', city: 'Ciudad del Este', contact_email: 'rrhh@ejemplo.com.py', whatsapp: '+595 981 000000', recruiter_name: 'Ana' },
     jobs: [
-      { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', status: 'published', confidential: false, clicks: 18, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
+      { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', status: 'published', confidential: false, views: 214, clicks: 38, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
       { id: 'j2', slug: 'x', title: 'Auxiliar de depósito', city: 'Asunción', status: 'expired', confidential: false, clicks: 9, hire: null, expires_at: new Date(Date.now() - 3 * 86400000).toISOString(), created_at: new Date().toISOString() },
     ],
     myAppeals: [],

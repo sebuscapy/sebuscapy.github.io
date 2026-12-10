@@ -1,7 +1,8 @@
 import { boot } from './app.js';
-import { session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal } from './api.js';
+import { session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
+import { openStats } from './stats.js';
 import { t, lang, applyI18n } from './i18n.js';
 import { $, esc, toast, daysUntil, daysSince, isSuspended } from './lib.js';
 
@@ -56,15 +57,16 @@ async function load() {
   const pub = jobs.filter((j) => j.status === 'published').length;
   const rev = jobs.filter((j) => j.status === 'review').length;
   const clicks = jobs.reduce((a, j) => a + (j.clicks || 0), 0);
-  $('#stats').innerHTML = [[t('Publicadas'), pub], [t('En revisión'), rev], [t('Clics en «Postularme»'), clicks]].map(([l, v]) => `<div class="stat"><span>${esc(l)}</span><b>${v}</b></div>`).join('');
+  const views = jobs.reduce((a, j) => a + (j.views || 0), 0);
+  $('#stats').innerHTML = [[t('Publicadas'), pub], [t('En revisión'), rev], [t('Lecturas'), views], [t('Clics en «Postularme»'), clicks]].map(([l, v]) => `<div class="stat"><span>${esc(l)}</span><b>${v}</b></div>`).join('');
   $('#tabla').innerHTML = jobs.length ? jobs.map((j) => {
     const [lab, cls] = STATUS[j.status] || [j.status, ''];
     const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
-    return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div></td>
+    return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
       <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
-      <td>${j.clicks || 0}</td><td>${esc(exp)}</td>
+      <td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
       <td style="white-space:nowrap">${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}</td></tr>`;
-  }).join('') : `<tr><td colspan="5" class="muted">${esc(t('Todavía no publicaste vacancias.'))}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="muted">${esc(t('Todavía no publicaste vacancias.'))}</td></tr>`;
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
       <span style="flex:1 1 320px"><strong style="font-family:var(--display);font-size:19px;display:block">«${esc(j.title)}» ${esc(t(j.status === 'closed' ? 'fue cerrada' : 'venció'))}</strong><span style="font-size:14px;color:#C5CDE2">${esc(t('¿Contrataste a alguien que llegó por Se Busca PY? Tu respuesta es anónima en las estadísticas.'))}</span></span>
@@ -102,6 +104,8 @@ document.addEventListener('click', async (e) => {
     dialog.showModal();
     return;
   }
+  const st = e.target.closest('[data-stats]');
+  if (st) { openStats({ title: jobs.find((j) => j.id === st.dataset.stats)?.title || '', load: () => jobStats(st.dataset.stats), lang: lang() }); return; }
   const c = e.target.closest('[data-close]'); const r = e.target.closest('[data-renew]'); const h = e.target.closest('[data-hire]');
   try {
     if (c) { await setMyJobStatus(c.dataset.close, 'closed'); toast(t('Vacancia cerrada')); load(); }

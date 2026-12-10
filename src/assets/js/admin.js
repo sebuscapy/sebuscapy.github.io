@@ -1,8 +1,9 @@
 // Painel do Willian (em português)
-import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats } from './api.js';
+import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, jobTotals, jobStats, siteCountries } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
+import { openStats, mapHTML } from './stats.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
@@ -49,6 +50,13 @@ document.addEventListener('change', (e) => {
   if (b) { b.textContent = b.dataset.label; delete b.dataset.sure; }
 });
 
+const STATUS = { published: 'Publicada', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
+let allJobs = [];
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stats]'); if (!b) return;
+  openStats({ title: allJobs.find((j) => j.id === b.dataset.stats)?.title || '', load: () => jobStats(b.dataset.stats), lang: 'pt' });
+});
+
 document.addEventListener('click', async (e) => {
   const card = e.target.closest('[data-c],[data-j],[data-r],[data-a],[data-s]'); if (!card) return;
   const b = e.target;
@@ -91,6 +99,7 @@ $('#f-daily').addEventListener('submit', async (e) => {
 
 async function loadStats() {
   const s = await adminStats();
+  siteCountries().then(async (rows) => { $('#mapa').innerHTML = await mapHTML(rows, 'pt', { label: 'Visitas' }); }).catch(() => { $('#mapa').innerHTML = '<p class="muted">Não foi possível carregar o mapa.</p>'; });
   const start = s.first_event ? new Date(s.first_event) : null;
   $('#dia').textContent = start ? `Dia ${Math.min(90, Math.floor((Date.now() - start) / 86400000) + 1)} de 90. Estatísticas sem cookies: ninguém é identificado.` : 'O teste começa com a primeira visita. Estatísticas sem cookies: ninguém é identificado.';
   const k = [['Visitas', s.views, 'acessos vindos de fora do site'], ['Cliques em “Postularme”', s.applies, 'a métrica principal do teste'], ['Vagas publicadas', s.jobs_company + s.jobs_daily, `empresas ${s.jobs_company}, busca diária ${s.jobs_daily}`], ['Empresas cadastradas', s.companies, `aprovadas ${s.companies_approved}`], ['Compartilhamentos', s.shares, 'WhatsApp e link copiado'], ['Denúncias', s.reports, `vagas retiradas ${s.removed}`]];
@@ -119,7 +128,17 @@ if (!(await session())) {
   await loadAll();
 }
 
+async function loadVagas() {
+  const [jobs, totals] = await Promise.all([adminAllJobs(), jobTotals()]);
+  allJobs = jobs;
+  $('#vagas').innerHTML = jobs.length ? jobs.map((j) => `<div class="card row">
+      <span style="flex:1 1 260px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}. ${esc(STATUS[j.status] || j.status)}</span></span>
+      <span style="font-size:14px">Leituras: <b>${Number(totals[j.id]?.views || 0)}</b></span><span style="font-size:14px">Candidatar: <b>${Number(totals[j.id]?.applies || 0)}</b></span>
+      <button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Ver estatísticas</button></div>`).join('') : '<p class="muted">Nenhuma vaga ainda.</p>';
+}
+
 async function loadAll() {
+  loadVagas().catch(() => { $('#vagas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   const [contas, retidas, den, recursos, suspensas] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended()]);
   $('#b-rec').textContent = recursos.length;
   $('#recursos').innerHTML = recursos.length ? recursos.map((r) => {

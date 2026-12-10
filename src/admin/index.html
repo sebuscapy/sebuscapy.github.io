@@ -12,6 +12,7 @@
     <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="rec">Recursos <span class="tag" id="b-rec" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="vag">Vagas e acessos</button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
     <button type="button" data-tab="sis">Sistema</button>
@@ -40,6 +41,11 @@
       <p class="muted">Pedidos das empresas para rever uma decisão. Aceitar devolve a vaga ou encerra a suspensão. A empresa vê a resposta no painel dela; não vai e-mail.</p>
       <div id="recursos" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Empresas suspensas</h2><div id="suspensas" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+    <section data-panel="vag" hidden>
+      <h1 style="font-size:30px">Vagas e acessos</h1>
+      <p class="muted">Leituras, toques em “Candidatar-me” e país de cada vaga. Suas visitas, logado, não entram na conta.</p>
+      <div id="vagas" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
     </section>
     <section data-panel="add" hidden>
       <h1 style="font-size:30px">Adicionar vaga da busca diária</h1>
@@ -71,6 +77,7 @@
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">Cliques em “Postularme” por cidade</h2><div id="por-cidade" style="display:flex;flex-direction:column;gap:10px"></div></div>
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm as visitas</h2><div id="por-fonte" style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
+      <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm os acessos ao site (últimos 90 dias)</h2><div id="mapa"></div></div>
       <div class="card row" style="margin-top:16px"><span style="flex:1 1 320px"><h2 style="font-size:18px">Respostas das empresas: “Contratou alguém por Se Busca PY?”</h2><span class="muted" style="font-size:14px">Perguntado quando a vaga vence.</span></span><span class="row" id="contratou"></span></div>
     </section>
     <section data-panel="sis" hidden>

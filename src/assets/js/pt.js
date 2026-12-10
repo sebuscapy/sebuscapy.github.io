@@ -368,5 +368,7 @@ export default {
 "Abrir en Yahoo Mail": "Abrir no Yahoo Mail",
 "«Mi app de correo» abre el programa de correo de tu computadora, como Outlook.": "«Meu aplicativo de e-mail» abre o programa de e-mail do seu computador, como o Outlook.",
 "En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.": "No celular, prefira seu aplicativo de e-mail: as outras opções podem abrir só a caixa de entrada.",
+"Lecturas": "Leituras",
+"Estadísticas": "Estatísticas",
 "Región": "Região"
 };

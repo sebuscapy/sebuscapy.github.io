@@ -1,9 +1,9 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
-import { boot } from './app.js';
+import { boot, loggedIn } from './app.js';
 import { getJob, report, track } from './api.js';
 import { jobPageBody, expiresLabel, esc } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
-import { toast } from './lib.js';
+import { toast, storage } from './lib.js';
 
 const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
 
@@ -24,14 +24,25 @@ async function ensureRendered() {
   return job.id;
 }
 
+// Cada persona cuenta una vez por día en este navegador (sin cookies ni identificadores).
+// No cuentan quien tiene la sesión abierta (empresa o administrador) ni los robots de buscadores.
+function countOnce(kind, jobId) {
+  if (loggedIn() || /bot|crawl|spider|lighthouse/i.test(navigator.userAgent)) return;
+  const key = `sbpy-${kind}-${jobId}`, today = new Date().toISOString().slice(0, 10);
+  if (storage(key) === today) return;
+  storage(key, today);
+  track(kind, { jobId });
+}
+
 boot({ page: 'vacancias' });
 const jobId = await ensureRendered();
 if (jobId) {
   const url = location.origin + location.pathname;
+  countOnce('job_view', jobId);
   document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
   const dialog = document.getElementById('d-postular');
   document.getElementById('postular').addEventListener('click', (e) => {
-    track('apply', { jobId });
+    countOnce('apply', jobId);
     if (!dialog?.showModal) return;
     e.preventDefault();
     dialog.showModal();

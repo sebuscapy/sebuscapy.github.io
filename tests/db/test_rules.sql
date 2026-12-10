@@ -252,6 +252,32 @@ select admin_answer_appeal((select id from appeals where status = 'open' and job
 select t_ok('69. Aceptar la apelación de una cuenta rechazada la aprueba', (select status = 'approved' from companies where owner = '00000000-0000-0000-0000-000000000003'));
 reset role; select t_as('anon');
 
+-- Estadísticas por vacancia (empresa 3 y empresa 1)
+set role anon; select t_as('anon');
+insert into events (kind, job_id, country) select 'job_view', id, 'PY' from public_jobs where title = 'Repositor de salón';
+select set_config('request.headers', '{"cf-ipcountry":"BR"}', false);
+insert into events (kind, job_id, country) select 'job_view', id, 'PY' from public_jobs where title = 'Repositor de salón';
+insert into events (kind, job_id) select 'apply', id from public_jobs where title = 'Repositor de salón';
+select set_config('request.headers', '{"cf-ipcountry":"XX"}', false);
+insert into events (kind, job_id, country) select 'job_view', id, 'AR' from public_jobs where title = 'Repositor de salón';
+select set_config('request.headers', '', false);
+select t_ok('70. Un país inventado se rechaza', t_fails($q$insert into events (kind, country) values ('view', 'Marte')$q$));
+select t_ok('71. El público no puede leer estadísticas', t_fails($q$select job_stats(gen_random_uuid())$q$) and t_fails('select * from job_totals()') and t_fails('select site_countries()') and t_fails('select * from events'));
+reset role;
+set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
+select t_ok('72. La empresa ve lecturas y postulaciones de su vacancia', (select (s->>'views')::int = 3 and (s->>'applies')::int = 1 from job_stats((select id from jobs where title = 'Repositor de salón')) s), (select job_stats((select id from jobs where title = 'Repositor de salón'))::text));
+select t_ok('73. El país de la red manda; si no viene, vale el del navegador', (select count(*) = 3 from jsonb_array_elements(job_stats((select id from jobs where title = 'Repositor de salón'))->'countries') c where c->>'country' in ('PY', 'BR', 'AR')));
+select t_ok('74. Totales: solo de sus propias vacancias', (select count(*) > 0 and bool_and(job_id in (select id from jobs)) from job_totals()));
+select t_ok('75. Una empresa no ve el mapa de todo el sitio', t_fails('select site_countries()'));
+create temp table ajeno as select id from jobs where title = 'Repositor de salón';
+grant select on ajeno to authenticated;
+select t_as('00000000-0000-0000-0000-000000000001');
+select t_ok('76. Otra empresa no ve esas estadísticas', t_fails('select job_stats((select id from ajeno))') and (select count(*) = 0 from job_totals() t where t.job_id in (select id from ajeno)));
+select t_as('00000000-0000-0000-0000-00000000000a');
+select t_ok('77. El administrador ve cualquier vacancia y el mapa del sitio', (select (job_stats((select id from ajeno))->>'views')::int = 3 and jsonb_typeof(site_countries()) = 'array' and (select count(*) from job_totals()) >= 1));
+select t_ok('78. Las lecturas de vacancias no inflan las visitas del sitio', (select (admin_stats()->>'views')::int = 1));
+reset role; select t_as('anon');
+
 \pset format aligned
 \pset tuples_only off
 select n as "#", case when ok then 'OK' else 'FALLA' end as resultado, name as prueba, detail as detalle from t_results order by n;
