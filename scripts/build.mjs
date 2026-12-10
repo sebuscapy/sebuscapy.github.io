@@ -23,7 +23,7 @@ const P = { head: await partial('head.html'), header: await partial('header.html
 function fill(html, root) {
   return html
     .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
-    .replaceAll('<!--#flower-->', P.flower)
+    .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE);
 }
 
