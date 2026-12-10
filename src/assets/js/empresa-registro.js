@@ -1,4 +1,5 @@
-import { boot } from './app.js';
+import { boot, loggedIn } from './app.js';
+if (loggedIn()) location.replace('panel.html');
 import { signUp } from './api.js';
 import { cityCombobox } from './cities.js';
 import { mountCaptcha } from './captcha.js';
