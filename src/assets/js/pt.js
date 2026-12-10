@@ -156,6 +156,8 @@ export default {
 "Mostrar ciudades de": "Mostrar cidades de",
 "Muy buscadas:": "Mais buscadas:",
 "Mínimo 8 caracteres.": "Mínimo 8 caracteres.",
+"Mi panel": "Meu painel",
+"Panel de administración": "Painel de administração",
 "Mínimo 8 caracteres, con letras y números.": "Mínimo 8 caracteres, com letras e números.",
 "Nada de cobros a candidatos: postulación, entrevista, cursos, uniformes ni «inversión inicial».": "Nada de cobranças aos candidatos: candidatura, entrevista, cursos, uniformes nem «investimento inicial».",
 "Ninguna ciudad coincide. Revisá cómo se escribe.": "Nenhuma cidade encontrada. Confira como se escreve.",
