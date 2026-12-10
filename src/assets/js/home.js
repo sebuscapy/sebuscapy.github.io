@@ -15,10 +15,22 @@ const AREA_ICONS = {
   'Producción y maquila': ['#FFF1CC', '#8F5A00', 'M3 21V10l6 4v-4l6 4V5h6v16z M7 17h2 M12 17h2 M17 17h2'],
 };
 
+// La tarjeta sobre el dibujo muestra la vacancia más nueva de verdad; sin vacancias, no aparece.
+function showNewest(j) {
+  const card = document.getElementById('ticket-vacancia');
+  card.hidden = !j;
+  if (!j) return;
+  card.href = `vacancia/${encodeURIComponent(j.slug)}/`;
+  card.querySelector('.avatar').textContent = ((j.company_name || j.title).replace(/[^\p{L}]/gu, '')[0] || '?').toUpperCase();
+  card.querySelector('strong').textContent = j.title;
+  card.querySelector('small').textContent = `${j.city}, ${j.company_name || t('Empresa confidencial')}`;
+}
+
 async function render() {
   const box = document.getElementById('recientes');
   try {
     const { rows } = await listJobs({ limit: 6 });
+    showNewest(rows[0]);
     box.innerHTML = rows.length ? rows.map((j) => jobRow(j, '', t)).join('') : `<p class="muted" style="padding:22px">${esc(t('Todavía no hay vacancias publicadas. Volvé pronto.'))}</p>`;
   } catch (e) {
     box.innerHTML = `<p class="muted" style="padding:22px">${esc(t('No pudimos cargar las vacancias. Probá de nuevo en un momento.'))}</p>`;

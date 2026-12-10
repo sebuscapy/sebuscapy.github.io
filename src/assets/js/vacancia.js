@@ -60,8 +60,9 @@ if (jobId) {
   wa.href = `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}?utm_source=whatsapp`)}`;
   wa.addEventListener('click', () => track('share_whatsapp', { jobId }));
   document.getElementById('copiar').addEventListener('click', async (e) => {
+    const btn = e.currentTarget; // después del await, e.currentTarget ya es null
     try { await navigator.clipboard.writeText(url); } catch { /* sin permiso: igual mostramos el enlace */ }
-    e.currentTarget.textContent = t('Enlace copiado');
+    btn.textContent = t('Enlace copiado');
     toast(t('Enlace copiado'));
     track('copy_link', { jobId });
   });

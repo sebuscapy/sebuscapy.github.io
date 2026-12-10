@@ -151,6 +151,8 @@ export async function jobStats(id) {
 export async function saveJob(job) {
   if (DEMO) {
     const st = demoState(); const flags = flagWords(`${job.title} ${job.description} ${job.requirements || ''}`);
+    const old = job.id && st.jobs.find((x) => x.id === job.id);
+    if (old) return Object.assign(old, job, { flags, status: flags.length ? 'review' : 'published' });
     const row = { id: 'n' + Date.now(), slug: 'nueva', ...job, flags, status: flags.length ? 'review' : 'published', clicks: 0, created_at: new Date().toISOString() };
     st.jobs.unshift(row); return row;
   }
@@ -334,7 +336,7 @@ function demoState() {
     session: new URLSearchParams(location.search).has('demo') ? { user: { email: 'demo@ejemplo.com.py' } } : null,
     company: { id: 'c1', name: '[Empresa de ejemplo]', status: 'approved', ruc: '80000000-0', city: 'Ciudad del Este', contact_email: 'rrhh@ejemplo.com.py', whatsapp: '+595 981 000000', recruiter_name: 'Ana' },
     jobs: [
-      { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', status: 'published', confidential: false, views: 214, clicks: 38, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
+      { id: 'j1', slug: 'analista-de-compras-bilingue-ciudad-del-este-d2', title: 'Analista de compras bilingüe', city: 'Ciudad del Este', area: 'Compras y logística', modality: 'hibrido', documents: 'acepta_extranjeros', wants_portuguese: true, apply_email: 'rrhh@ejemplo.com.py', description: 'Compras nacionales e importaciones, negociación con proveedores.', status: 'published', confidential: false, views: 214, clicks: 38, expires_at: new Date(Date.now() + 12 * 86400000).toISOString(), created_at: new Date().toISOString() },
       { id: 'j2', slug: 'x', title: 'Auxiliar de depósito', city: 'Asunción', status: 'expired', confidential: false, clicks: 9, hire: null, expires_at: new Date(Date.now() - 3 * 86400000).toISOString(), created_at: new Date().toISOString() },
     ],
     myAppeals: [],

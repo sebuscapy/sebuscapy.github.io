@@ -20,7 +20,7 @@
   <section id="nueva" class="panel" style="padding:clamp(20px,3vw,32px)">
     <p id="suspendida" hidden class="muted" style="margin:0" data-i18n>Mientras dure la suspensión no se pueden publicar ni renovar vacancias.</p>
     <form class="form" id="form-vacancia" novalidate>
-      <h2 style="font-size:24px;font-weight:800" data-i18n>Nueva vacancia</h2>
+      <h2 style="font-size:24px;font-weight:800"><span class="al-crear" data-i18n>Nueva vacancia</span><span class="al-editar" data-i18n hidden>Editar vacancia</span></h2>
       <div class="grid-2">
         <label class="f"><span data-i18n>Cargo</span><input class="input" name="title" required minlength="3" maxlength="120" placeholder="Ej.: Analista de compras" data-i18n-ph></label>
         <label class="f"><span data-i18n>Área</span><select class="input" name="area" id="area" required></select></label>
@@ -49,7 +49,7 @@
         </ul>
       </details>
       <div id="msg" role="alert"></div>
-      <div class="row"><button class="btn btn-orange" type="submit" data-i18n>Publicar vacancia</button><span class="muted" style="font-size:13px;max-width:560px" id="nota-publicar"></span></div>
+      <div class="row"><button class="btn btn-orange" type="submit"><span class="al-crear" data-i18n>Publicar vacancia</span><span class="al-editar" data-i18n hidden>Guardar cambios</span></button><button class="btn btn-line al-editar" type="button" id="cancelar-edicion" data-i18n hidden>Cancelar</button><span class="muted" style="font-size:13px;max-width:560px" id="nota-publicar"></span></div>
     </form>
   </section>
 

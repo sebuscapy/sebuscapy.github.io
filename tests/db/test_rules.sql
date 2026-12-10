@@ -290,6 +290,18 @@ reset role; set role anon; select t_as('anon');
 select t_ok('80. La vacancia restaurada vuelve a verse en el sitio', (select count(*) = 1 from public_jobs where id = (select id from vuelve)));
 reset role; select t_as('anon');
 
+-- Edición de una vacancia por la propia empresa
+create temp table antes as select id, slug, expires_at from jobs where title = 'Repositor de salón';
+grant select on antes to anon, authenticated;
+set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
+update jobs set description = 'Reposición de productos en salón, turno mañana y tarde.', status = 'published' where id = (select id from antes);
+select t_ok('81. La empresa edita su vacancia: sigue publicada, con el mismo enlace y vencimiento', (select j.status = 'published' and j.slug = a.slug and j.expires_at = a.expires_at and j.description like 'Reposición%' from jobs j, antes a where j.id = a.id), (select status::text from jobs where id = (select id from antes)));
+update jobs set description = 'Para empezar hay que pagar un curso de capacitación obligatorio.' where id = (select id from antes);
+select t_ok('82. Si la edición agrega un cobro, vuelve a revisión', (select status = 'review' from jobs where id = (select id from antes)));
+reset role; set role anon; select t_as('anon');
+select t_ok('83. Mientras está en revisión no se ve en el sitio', (select count(*) = 0 from public_jobs where id = (select id from antes)));
+reset role; select t_as('anon');
+
 \pset format aligned
 \pset tuples_only off
 select n as "#", case when ok then 'OK' else 'FALLA' end as resultado, name as prueba, detail as detalle from t_results order by n;

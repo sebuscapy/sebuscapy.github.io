@@ -370,5 +370,11 @@ export default {
 "En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.": "No celular, prefira seu aplicativo de e-mail: as outras opções podem abrir só a caixa de entrada.",
 "Lecturas": "Leituras",
 "Estadísticas": "Estatísticas",
+"Editar": "Editar",
+"Editar vacancia": "Editar vaga",
+"Guardar cambios": "Salvar alterações",
+"Mantener la fecha actual": "Manter a data atual",
+"Cambios guardados. La página de la vacancia se actualiza en hasta 30 minutos.": "Alterações salvas. A página da vaga é atualizada em até 30 minutos.",
+"Cambios guardados. La vacancia queda en revisión antes de aparecer en el sitio.": "Alterações salvas. A vaga fica em revisão antes de aparecer no site.",
 "Región": "Região"
 };

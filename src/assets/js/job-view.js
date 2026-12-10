@@ -130,7 +130,7 @@ export function jobPageBody(j, root, rosette = '') {
   <div class="glow" aria-hidden="true" style="width:520px;height:520px;right:-80px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.22),transparent 70%)"></div>
   ${rosette ? `<svg viewBox="0 0 600 600" width="460" aria-hidden="true" style="position:absolute;right:-140px;top:-120px;opacity:.16">${rosette}</svg>` : ''}
   <div style="max-width:1200px;margin:0 auto;position:relative">
-    <nav class="crumbs" aria-label="Ruta"><a href="${root}">${I('Inicio')}</a> / <a href="${root}vacancias.html?area=${encodeURIComponent(j.area)}">${esc(j.area)}</a> / <span>${esc(j.title)}</span></nav>
+    <nav class="crumbs" aria-label="Ruta"><a href="${root}">${I('Inicio')}</a> / <a href="${root}vacancias.html?area=${encodeURIComponent(j.area)}">${I(j.area)}</a> / <span>${esc(j.title)}</span></nav>
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       ${avatar(j).replace('class="avatar"', 'class="avatar" style="flex-basis:64px;height:64px;font-size:28px;border-radius:18px"').replace(/style="([^"]*)" style="/, 'style="$1;')}
       <div style="flex:1;min-width:240px"><h1>${esc(j.title)}</h1>
@@ -147,7 +147,7 @@ export function jobPageBody(j, root, rosette = '') {
 </section>
 <div class="job-body">
   <article class="panel">
-    <div class="tags"><span class="tag">${esc(j.area)}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${I('Pide portugués')}</span>` : ''}${j.verified ? `<span class="tag tag-ok">✓ ${I('Publicada por la empresa')}</span>` : `<span class="tag tag-orange">${I('Vacancia pública reunida por Se Busca PY')}</span>`}</div>
+    <div class="tags"><span class="tag">${I(j.area)}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${I('Pide portugués')}</span>` : ''}${j.verified ? `<span class="tag tag-ok">✓ ${I('Publicada por la empresa')}</span>` : `<span class="tag tag-orange">${I('Vacancia pública reunida por Se Busca PY')}</span>`}</div>
     <h2>${I('Sobre el puesto')}</h2>
     <div class="prose">${esc(j.description)}</div>
     ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}

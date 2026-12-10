@@ -83,7 +83,9 @@ html[data-lang="es"] [data-only="pt"], html[data-lang="pt"] [data-only="es"]{dis
 .ticket{position:absolute;border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center}
 .ticket-a{left:-40px;bottom:70px;background:#fff;border:1.5px solid var(--ink);box-shadow:0 5px 0 var(--ink);transform:rotate(-3deg)}
 .ticket-b{right:150px;top:54px;background:var(--navy);color:#fff;transform:rotate(4deg)}
-.ticket strong{display:block;font-size:15px}.ticket small{font-size:13px;color:var(--muted)}.ticket-b small{color:#C5CDE2}
+@media (min-width:901px) and (max-width:1199px){.hero-art{width:430px;right:-120px}.ticket{display:none}} /* que el dibujo no tape el título */
+.ticket strong{display:block;font-size:15px}.ticket[hidden]{display:none}a.ticket{text-decoration:none;color:var(--ink);z-index:2}
+.ticket small{display:block}.ticket small{font-size:13px;color:var(--muted)}.ticket-b small{color:#C5CDE2}
 @media (max-width:900px){.hero-art{position:relative;right:auto;top:auto;transform:none;width:min(340px,90%);margin:8px auto 0}.ticket{display:none}}
 .search{background:#fff;border:1.5px solid var(--ink);border-radius:18px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;box-shadow:0 6px 0 var(--ink);position:relative;z-index:3}
 .search .field{flex:2 1 190px;display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:52px}
@@ -115,6 +117,7 @@ html[data-lang="es"] [data-only="pt"], html[data-lang="pt"] [data-only="es"]{dis
 
 /* listas de vacancias */
 .section{padding:clamp(40px,6vw,72px) 0}
+.wrap.section{padding-left:24px;padding-right:24px} /* .section no debe quitar el margen lateral */
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
 .sec-title{display:flex;align-items:center;gap:10px;font-weight:800;font-size:clamp(28px,3.2vw,38px)}
 .panel{background:#fff;border:1px solid var(--line);border-radius:20px}
@@ -275,3 +278,6 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
   .mail-options .mail-app{order:-1;background:var(--orange-btn);border-color:var(--orange-btn);color:#fff}
   .mail-options .mail-gmail,.mail-options .mail-gmail:hover{background:#fff;border-color:var(--line-2);color:var(--ink)}
 }
+
+#form-vacancia{scroll-margin-top:90px}
+#ticket-vacancia{left:0}#ticket-vacancia small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
