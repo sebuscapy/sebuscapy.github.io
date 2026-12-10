@@ -1,4 +1,4 @@
-import { boot } from './app.js';
+import { boot, loggedIn } from './app.js';
 import { signIn, resetPassword, updatePassword, session } from './api.js';
 import { mountCaptcha } from './captcha.js';
 import { t } from './i18n.js';
@@ -11,6 +11,8 @@ const say = (id, cls, txt) => { $(id).innerHTML = txt ? `<div class="alert ${cls
 
 if (new URLSearchParams(location.search).has('nueva') || location.hash.includes('type=recovery')) {
   f.hidden = true; $('#nueva').hidden = false;
+} else if (loggedIn() && !new URLSearchParams(location.search).has('expirada')) {
+  location.replace('panel.html');
 }
 f.addEventListener('submit', async (e) => {
   e.preventDefault();
