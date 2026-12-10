@@ -3,7 +3,7 @@ import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adm
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
-import { $, $$, esc, toast } from './lib.js';
+import { $, $$, esc, toast, storage } from './lib.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
 document.documentElement.lang = 'pt-BR';
@@ -79,6 +79,7 @@ if (!(await session())) {
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
   $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é de administrador.</div>');
 } else {
+  storage('sebuscapy-admin', '1');
   await loadAll();
 }
 
