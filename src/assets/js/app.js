@@ -1,10 +1,31 @@
 // Arranque común de todas las páginas públicas
 import { initLang, applyI18n } from './i18n.js';
-import { trafficSource } from './lib.js';
+import { trafficSource, storage } from './lib.js';
 import { track } from './api.js';
-import { DEMO } from './config.js';
+import { DEMO, CONFIG } from './config.js';
+
+// La sesión de la empresa queda guardada en este navegador hasta que toque «Salir».
+export function loggedIn() {
+  try {
+    const ref = new URL(CONFIG.SUPABASE_URL).hostname.split('.')[0];
+    const v = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) || 'null');
+    return !!(v && v.refresh_token);
+  } catch { return false; }
+}
+// Con la sesión abierta, «Ingresar» y «Publicar vacancia» llevan al panel en vez de al formulario.
+function sessionLinks() {
+  if (!loggedIn()) { storage('sebuscapy-admin', ''); return; }
+  const admin = storage('sebuscapy-admin') === '1';
+  const label = admin ? 'Panel de administración' : 'Mi panel';
+  document.querySelectorAll('a[href$="empresa/ingresar.html"], a[href$="empresa/registro.html"]').forEach((a) => {
+    const login = a.getAttribute('href').endsWith('ingresar.html');
+    a.setAttribute('href', a.getAttribute('href').replace(/empresa\/(ingresar|registro)\.html$/, admin ? 'admin/' : 'empresa/panel.html'));
+    if (login) { a.textContent = label; a.dataset.es = label; a.setAttribute('data-i18n', ''); }
+  });
+}
 
 export function boot({ page } = {}) {
+  sessionLinks();
   initLang();
   const btn = document.querySelector('.menu-btn');
   const menu = document.getElementById('menu-movil');
