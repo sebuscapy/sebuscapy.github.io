@@ -34,7 +34,7 @@ $('#olvide').addEventListener('click', async () => {
 $('#nueva').addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = e.target.password.value;
-  if (p.length < 8) { say('#msg2', 'alert-err', t('Mínimo 8 caracteres.')); return; }
+  if (p.length < 8 || !/[A-Za-zÀ-ÿ]/.test(p) || !/[0-9]/.test(p)) { say('#msg2', 'alert-err', t('Mínimo 8 caracteres, con letras y números.')); return; }
   try { await session(); await updatePassword(p); location.href = 'panel.html'; }
   catch { say('#msg2', 'alert-err', t('El enlace venció. Pedí uno nuevo desde «Olvidé mi contraseña».')); }
 });
