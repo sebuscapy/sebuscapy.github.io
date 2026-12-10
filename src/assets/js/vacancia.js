@@ -7,17 +7,30 @@ import { toast, storage } from './lib.js';
 
 const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
 
-async function ensureRendered() {
-  // Si la página aún no fue generada (vacancia recién publicada), la armamos en el navegador.
-  if (document.getElementById('postular')) return document.getElementById('postular').dataset.job;
+// La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse.
+function showUnavailable() {
+  document.title = `${t('Esta vacancia ya no está disponible')} | Se Busca PY`;
+  document.getElementById('vacancia').innerHTML = `<div class="wrap section"><div class="empty"><strong>${esc(t('Esta vacancia ya no está disponible'))}</strong><span>${esc(t('Puede haber vencido o la empresa la cerró.'))}</span><a class="btn btn-dark" href="${document.documentElement.dataset.root || '/'}vacancias.html">${esc(t('Ver vacancias abiertas'))}</a></div></div>`;
+}
+
+const slugFromAddress = () => {
   const m = location.pathname.match(/vacancia\/([^/]+)\/?$/) || [null, new URLSearchParams(location.search).get('v')];
-  const slug = m[1] && decodeURIComponent(m[1]);
-  const box = document.getElementById('vacancia');
-  const job = slug ? await getJob(slug).catch(() => null) : null;
-  if (!job) {
-    box.innerHTML = `<div class="wrap section"><div class="empty"><strong>${esc(t('Esta vacancia ya no está disponible'))}</strong><span>${esc(t('Puede haber vencido o la empresa la cerró.'))}</span><a class="btn btn-dark" href="${document.documentElement.dataset.root || '/'}vacancias.html">${esc(t('Ver vacancias abiertas'))}</a></div></div>`;
-    return null;
+  return m[1] && decodeURIComponent(m[1]);
+};
+
+async function ensureRendered() {
+  const slug = slugFromAddress();
+  const shown = document.getElementById('postular');
+  if (shown) {
+    // La página ya generada puede estar atrasada: se confirma en la base.
+    // Si la base no responde, la página se deja como está.
+    if (slug) getJob(slug).then((job) => { if (!job) showUnavailable(); }).catch(() => {});
+    return shown.dataset.job;
   }
+  // Si la página aún no fue generada (vacancia recién publicada), la armamos en el navegador.
+  const job = slug ? await getJob(slug).catch(() => null) : null;
+  if (!job) { showUnavailable(); return null; }
+  const box = document.getElementById('vacancia');
   document.title = `${job.title} en ${job.city} | Se Busca PY`;
   box.innerHTML = jobPageBody(job, document.documentElement.dataset.root || '/');
   applyI18n(box);
