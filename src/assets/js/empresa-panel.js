@@ -111,6 +111,11 @@ document.addEventListener('click', async (e) => {
 });
 
 const form = $('#form-vacancia');
+// «linkedin.com/jobs/…» sin https:// también vale.
+form.apply_url.addEventListener('change', () => {
+  const v = form.apply_url.value.trim();
+  form.apply_url.value = v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
+});
 const checkFlags = () => {
   const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value}`);
   $('#aviso').innerHTML = hits.length ? `<div class="alert alert-warn"><span><strong style="display:block;color:#9A3412">${esc(t('Esta vacancia va a pasar por revisión manual'))}</strong>${esc(t('El texto menciona'))} ${hits.map((w) => `«${esc(w)}»`).join(', ')}. ${esc(t('Si la vacancia cobra algo a los candidatos, no se publica y tu empresa puede quedar suspendida. Si es un error, explicalo en la descripción.'))}</span></div>` : '';

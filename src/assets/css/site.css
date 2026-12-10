@@ -264,3 +264,13 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 .step li{display:flex;gap:12px;align-items:flex-start}
 .step li::before{content:"✓";font-weight:800;color:var(--c,#0C8599);flex:0 0 16px}
 @media (max-width:560px){.step{flex-direction:column;gap:12px;padding:20px}}
+
+/* Opciones de correo en «Postularme»: en el celular va primero la app de correo. */
+.mail-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.mail-options .mail-gmail,.mail-options .mail-gmail:hover{background:var(--orange-btn);border-color:var(--orange-btn);color:#fff}
+.solo-cel{display:none}
+@media (pointer:coarse){
+  .solo-pc{display:none}.solo-cel{display:block}
+  .mail-options .mail-app{order:-1;background:var(--orange-btn);border-color:var(--orange-btn);color:#fff}
+  .mail-options .mail-gmail,.mail-options .mail-gmail:hover{background:#fff;border-color:var(--line-2);color:var(--ink)}
+}

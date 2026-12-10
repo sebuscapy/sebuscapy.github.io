@@ -55,9 +55,40 @@ export function jobCard(j, root = '', t = id) {
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
 
-export function applyHref(j) {
-  if (j.apply_url) return j.apply_url;
-  return `mailto:${j.apply_email}?subject=${encodeURIComponent('Postulación: ' + j.title + ' (vía Se Busca PY)')}`;
+const subjectOf = (j) => `Postulación: ${j.title} (vía Se Busca PY)`;
+const mailHref = (j) => `mailto:${encodeURIComponent(j.apply_email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subjectOf(j))}`;
+export function isLinkedIn(url) {
+  try { return /(^|\.)linkedin\.com$/i.test(new URL(url).hostname); } catch { return false; }
+}
+// Sin JavaScript el botón sigue funcionando: abre el correo o, si no hay, el enlace.
+export function applyHref(j) { return j.apply_email ? mailHref(j) : j.apply_url; }
+
+// Ventana «Postularme»: muestra el correo de la empresa y, si lo hay, el enlace de LinkedIn o de su sitio.
+function applyDialog(j, company) {
+  if (!j.apply_email) return '';
+  const to = encodeURIComponent(j.apply_email), su = encodeURIComponent(subjectOf(j));
+  const webmail = [
+    ['mail-gmail', 'Abrir en Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${su}`],
+    ['', 'Abrir en Outlook.com', `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${su}`],
+    ['', 'Abrir en Yahoo Mail', `https://compose.mail.yahoo.com/?to=${to}&subject=${su}`],
+  ];
+  return `<dialog id="d-postular" aria-labelledby="t-postular" style="width:min(520px,92vw);border:0;border-radius:18px;padding:24px;color:#10204A">
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div><h2 id="t-postular" style="margin:0;font-size:22px;font-weight:800">${esc(j.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(company)}, ${esc(j.city)}</p></div>
+    <div style="background:#FFF1E6;border:1px solid #FDBA74;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:14px;font-weight:600">${I('Enviá tu currículum a este correo')}</span>
+      <strong id="correo" style="font-size:18px;overflow-wrap:anywhere;user-select:all">${esc(j.apply_email)}</strong>
+      <button class="btn btn-dark btn-sm" type="button" id="copiar-correo" style="align-self:flex-start">${I('Copiar correo')}</button>
+      <span style="font-size:13px;color:#7C2D12">${I('Asunto sugerido')}: ${esc(subjectOf(j))}</span>
+    </div>
+    <div class="mail-options">${webmail.map(([cls, label, href]) => `<a class="btn btn-line ${cls}" href="${esc(href)}" target="_blank" rel="noopener nofollow">${I(label)}</a>`).join('')}<a class="btn btn-line mail-app" href="${esc(mailHref(j))}">${I('Abrir mi app de correo')}</a></div>
+    <p class="muted solo-pc" style="margin:0;font-size:13px">${I('«Mi app de correo» abre el programa de correo de tu computadora, como Outlook.')}</p>
+    <p class="muted solo-cel" style="margin:0;font-size:13px">${I('En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.')}</p>
+    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(j.apply_url)}" target="_blank" rel="noopener nofollow">${I(isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
+    <p style="margin:0;font-size:13px;font-weight:600;color:#9A3412">${I('Nunca pagues para postularte.')}</p>
+    <form method="dialog"><button class="btn btn-line btn-sm">${I('Volver a la vacancia')}</button></form>
+  </div>
+</dialog>`;
 }
 
 // Datos estructurados para Google (JobPosting)
@@ -124,7 +155,7 @@ export function jobPageBody(j, root, rosette = '') {
     <h2>${I('Cómo postularse')}</h2>
     <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
     <div class="apply-bar">
-      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${j.apply_url ? I('Postularme en el sitio de la empresa') : I('Postularme por correo')}</a>
+      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : isLinkedIn(j.apply_url) ? 'Postularme en LinkedIn' : 'Postularme en el sitio de la empresa')}</a>
     </div>
     ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(j.source_url)}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
     <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
@@ -150,5 +181,6 @@ export function jobPageBody(j, root, rosette = '') {
       <a href="${root}guia.html?situacion=ext" style="color:#FFA94D;font-weight:700;font-size:14px" data-i18n>Leer la guía</a>
     </div>
   </aside>
-</div>`;
+</div>
+${applyDialog(j, company)}`;
 }

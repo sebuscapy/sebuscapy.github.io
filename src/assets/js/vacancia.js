@@ -29,7 +29,21 @@ const jobId = await ensureRendered();
 if (jobId) {
   const url = location.origin + location.pathname;
   document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
-  document.getElementById('postular').addEventListener('click', () => track('apply', { jobId }));
+  const dialog = document.getElementById('d-postular');
+  document.getElementById('postular').addEventListener('click', (e) => {
+    track('apply', { jobId });
+    if (!dialog?.showModal) return;
+    e.preventDefault();
+    dialog.showModal();
+  });
+  dialog?.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  document.getElementById('copiar-correo')?.addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(document.getElementById('correo').textContent);
+      button.textContent = t('Correo copiado');
+    } catch { getSelection().selectAllChildren(document.getElementById('correo')); } // sin permiso: queda seleccionado
+  });
   const title = document.querySelector('.job-hero h1').textContent;
   const wa = document.getElementById('compartir-wa');
   wa.href = `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}?utm_source=whatsapp`)}`;
