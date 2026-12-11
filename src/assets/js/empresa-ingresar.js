@@ -1,3 +1,4 @@
+import './noframe.js';
 import { boot, loggedIn } from './app.js';
 import { signIn, resetPassword, updatePassword, session } from './api.js';
 import { mountCaptcha } from './captcha.js';

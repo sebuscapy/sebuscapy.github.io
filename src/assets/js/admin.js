@@ -1,5 +1,6 @@
 // Painel do Willian (em português)
-import { session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries } from './api.js';
+import './noframe.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -25,6 +26,28 @@ const highlight = (text, words) => {
   (words || []).forEach((w) => { h = h.replace(new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark class="flag">${m}</mark>`); });
   return h;
 };
+
+const CONTA = { pending: 'aguardando', approved: 'aprovada', rejected: 'recusada', blocked: 'bloqueada' };
+
+// «Domínio igual ao site» só vale para um domínio próprio da empresa, comparado por inteiro.
+const GRATIS = /^(gmail|hotmail|outlook|yahoo|live|msn|aol|icloud|proton|protonmail|ymail)\./;
+const PUBLICO = /^((com|net|org|gov|edu|mil)\.)?[a-z]{2,3}$/;
+function sameDomain(site, email) {
+  try {
+    const host = new URL(site).hostname.toLowerCase().replace(/^www\./, '');
+    const mail = String(email).split('@')[1].toLowerCase();
+    if (GRATIS.test(mail) || PUBLICO.test(mail) || PUBLICO.test(host)) return false;
+    return host === mail || host.endsWith('.' + mail) || mail.endsWith('.' + host);
+  } catch { return false; }
+}
+
+// Por que a vaga está esperando.
+const motivos = (j) => [
+  j.companies && j.companies.status !== 'approved' ? 'Empresa ainda não aprovada' : '',
+  j.review_reason === 'edit' ? 'Alterada depois de publicada: confira o texto e o link' : '',
+  j.review_reason === 'link' ? 'Primeiras vagas desta empresa com link externo: abra com cuidado e confira' : '',
+  j.flags?.length ? 'Palavras de risco: ' + j.flags.join(', ') : '',
+].filter(Boolean);
 
 const when = (d) => (d === 'infinity' ? 'em definitivo' : `até ${new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
 const punish = () => `<span style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
@@ -149,6 +172,30 @@ async function loadStats() {
   const h = s.hires || {};
   $('#contratou').innerHTML = [['Sim', h.si || 0, 'tag-ok'], ['Não', h.no || 0, ''], ['Não sei', h.aun || 0, 'tag-warn']].map(([l, v, c]) => `<span class="tag ${c}" style="padding:10px 16px;font-size:15px">${l}: <b>${v}</b></span>`).join('');
 }
+// Segundo fator: pedir o código de quem já ativou; oferecer a ativação a quem ainda não ativou.
+let novoFator = null;
+function showMfa() {
+  $$('[data-panel]').forEach((p) => { p.hidden = true; });
+  $('#mfa-aviso').hidden = true;
+  $('#mfa').hidden = false;
+  $('#mfa-novo').hidden = !novoFator;
+  if (novoFator) { $('#mfa-qr').src = novoFator.qr; $('#mfa-chave').textContent = novoFator.secret; }
+  $('#f-mfa').code.focus();
+}
+$('#f-mfa').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button.btn-dark'); btn.disabled = true;
+  try { await mfaVerify(e.target.code.value.trim(), novoFator?.id); location.reload(); }
+  catch (err) { btn.disabled = false; $('#m-mfa').innerHTML = '<div class="alert alert-err">Código não aceito. Confira o relógio do celular e digite o código atual.</div>'; e.target.code.select(); }
+});
+$('#mfa-voltar').addEventListener('click', () => location.reload());
+$$('[data-mfa-ativar]').forEach((b) => b.addEventListener('click', async () => {
+  b.disabled = true;
+  try { novoFator = await mfaEnroll(); showMfa(); }
+  catch (err) { toast('Não foi possível iniciar: ' + (err.message || 'erro')); }
+  finally { b.disabled = false; }
+}));
+
 $('#turnstile').textContent = CONFIG.TURNSTILE_SITE_KEY ? 'Ligada no cadastro, no login das empresas e neste painel.' : 'Ainda não configurada (falta a chave do Cloudflare Turnstile).';
 
 if (!(await session())) {
@@ -169,6 +216,9 @@ if (!(await session())) {
     try { await signIn(e.target.email.value, e.target.password.value, captcha.token()); location.reload(); }
     catch (err) { captcha.reset(); erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'E-mail ou senha incorretos.'); }
   });
+} else if ((await mfaState()).askCode) {
+  $('#contenido').closest('.app').classList.add('com-sessao');
+  showMfa();
 } else if (!(await isAdmin())) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
@@ -176,6 +226,10 @@ if (!(await session())) {
 } else {
   $('#contenido').closest('.app').classList.remove('sem-acesso');
   storage('sebuscapy-admin', '1');
+  const { hasFactor } = await mfaState();
+  $('#mfa-aviso').hidden = hasFactor;
+  $('#mfa-estado').textContent = hasFactor ? 'Ativo: além da senha, o painel pede o código do celular.' : 'Desativado: só a senha protege o painel.';
+  $('#mfa-botao').hidden = hasFactor;
   await loadAll();
 }
 
@@ -212,22 +266,26 @@ async function loadAll() {
       <button class="btn btn-line btn-sm" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
   $('#b-aprov').textContent = contas.length + retidas.length;
   $('#b-den').textContent = den.length;
+  const mesmoRuc = await adminByRuc(contas.map((c) => c.ruc)).catch(() => []);
   $('#contas').innerHTML = contas.length ? contas.map((c) => {
-    const corp = c.website && c.contact_email.split('@')[1] && c.website.includes(c.contact_email.split('@')[1]);
+    const corp = sameDomain(c.website, c.contact_email);
+    const outras = mesmoRuc.filter((x) => x.ruc === c.ruc && x.id !== c.id);
     const wa = String(c.whatsapp).replace(/[^0-9]/g, '');
     return `<div class="card row" data-c="${c.id}"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
-      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span><label class="check" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
+      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-reject>Recusar</button></span></div>`;
   }).join('') : '<p class="muted">Nenhuma conta esperando aprovação.</p>';
   $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" data-company="${j.company_id || ''}">
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
-      <span style="font-size:14px;line-height:1.55">${highlight(j.description, j.flags)}</span>
-      <span style="font-size:13px;font-weight:600;color:#9A3412">${j.flags?.length ? 'Palavras de risco: ' + esc(j.flags.join(', ')) : 'Empresa ainda não aprovada'}</span></span>
+      <span style="font-size:14px;line-height:1.55;white-space:pre-line">${highlight(j.description, j.flags)}</span>
+      ${j.requirements ? `<span style="font-size:14px;line-height:1.55;white-space:pre-line"><strong>Requisitos:</strong> ${highlight(j.requirements, j.flags)}</span>` : ''}
+      <span style="font-size:13px;word-break:break-all">Candidatura: ${[j.apply_url ? `<a href="${esc(j.apply_url)}" target="_blank" rel="noopener noreferrer">${esc(j.apply_url)}</a>` : '', esc(j.apply_email || '')].filter(Boolean).join(' · ')}</span>
+      <span style="font-size:13px;font-weight:600;color:#9A3412">${esc(motivos(j).join('. '))}</span></span>
       ${punish()}<span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
   $('#denuncias').innerHTML = den.length ? den.map((r) => `<div class="card row" data-r="${r.job_id}">
       <span style="flex:0 0 auto;background:${r.total > 1 ? '#9A3412' : '#FFEDD5'};color:${r.total > 1 ? '#fff' : '#9A3412'};font-family:var(--display);font-weight:800;font-size:20px;border-radius:12px;width:52px;height:52px;display:flex;align-items:center;justify-content:center">${r.total}</span>

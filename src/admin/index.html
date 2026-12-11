@@ -28,9 +28,22 @@
         <div id="captcha"></div>
         <div id="m-login" role="alert"></div><button class="btn btn-dark">Entrar</button></form>
     </div>
+    <div id="mfa" hidden class="card" style="max-width:420px">
+      <form class="form" id="f-mfa"><h1 style="font-size:26px">Código do celular</h1>
+        <div id="mfa-novo" hidden style="display:flex;flex-direction:column;gap:10px">
+          <p class="muted">1. Instale no celular um aplicativo autenticador (Google Authenticator ou Microsoft Authenticator). 2. No aplicativo, leia este QR. 3. Digite aqui o código de 6 números.</p>
+          <img id="mfa-qr" alt="QR para o aplicativo autenticador" width="200" height="200" style="align-self:center;background:#fff;padding:8px">
+          <p class="muted" style="font-size:13px;word-break:break-all">Não consegue ler o QR? Digite esta chave no aplicativo: <code id="mfa-chave"></code></p>
+        </div>
+        <label class="f">Código de 6 números<input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <div id="m-mfa" role="alert"></div>
+        <button class="btn btn-dark">Confirmar</button>
+        <button type="button" class="btn btn-line" id="mfa-voltar">Voltar</button></form>
+    </div>
+    <div id="mfa-aviso" hidden class="alert alert-warn" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span style="flex:1 1 260px"><strong>Proteja o painel com o seu celular.</strong> Hoje só a senha separa qualquer pessoa das suas aprovações.</span><button type="button" class="btn btn-dark btn-sm" data-mfa-ativar>Ativar agora</button></div>
     <section data-panel="aprov">
       <h1 style="font-size:30px">Aprovações</h1>
-      <p class="muted">Empresas verificadas publicam na hora, quantas vagas tiverem. Aqui chegam só as contas novas e as vagas retidas pela revisão automática.</p>
+      <p class="muted">Empresas verificadas publicam na hora, quantas vagas tiverem. Aqui chegam as contas novas e as vagas retidas pela revisão automática: palavras de risco, as primeiras com link externo e as alteradas depois de publicadas.</p>
       <h2 style="font-size:20px;margin:22px 0 10px">Contas de empresas</h2><div id="contas" style="display:flex;flex-direction:column;gap:12px"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Vagas retidas para revisão</h2><div id="retidas" style="display:flex;flex-direction:column;gap:12px"></div>
     </section>
@@ -103,9 +116,10 @@
       <h1 style="font-size:30px">Sistema</h1>
       <p class="muted">O que roda sozinho. Os detalhes de cada execução ficam na aba “Actions” do repositório no GitHub.</p>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
-        <div class="card"><strong>Cópia de segurança do banco</strong><br><span class="muted">Todo dia às 03:00 (Paraguai), criptografada, guardada por 30 dias no GitHub.</span></div>
+        <div class="card"><strong>Cópia de segurança do banco</strong><br><span class="muted">Todo dia às 03:00 (Paraguai), criptografada, guardada por 30 dias no GitHub. Cada cópia é restaurada num banco descartável para conferir que abre.</span></div>
         <div class="card"><strong>Banco ativo</strong><br><span class="muted">A atualização a cada 30 minutos consulta o banco e evita que o plano grátis do Supabase pause o projeto.</span></div>
         <div class="card"><strong>Páginas das vagas para o Google</strong><br><span class="muted">Geradas a cada 30 minutos, com dados para o Google Vagas e imagem para o WhatsApp. Vagas vencidas saem do site e do Google.</span></div>
+        <div class="card"><strong>Código do celular no painel</strong><br><span class="muted" id="mfa-estado"></span><br><button type="button" class="btn btn-line btn-sm" id="mfa-botao" data-mfa-ativar hidden style="margin-top:8px">Ativar</button></div>
         <div class="card"><strong>Proteção contra robôs</strong><br><span class="muted" id="turnstile"></span></div>
       </div>
     </section>

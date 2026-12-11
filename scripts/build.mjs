@@ -5,6 +5,8 @@
 import { readFile, writeFile, mkdir, cp, rm, readdir, stat } from 'node:fs/promises';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { build } from 'esbuild';
 import { jobPageBody, jobJsonLd, esc } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
 
@@ -26,6 +28,27 @@ function fill(html, root) {
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE);
+}
+
+// Política de contenido (CSP): el navegador solo ejecuta los archivos del sitio, el control contra robots de
+// Cloudflare y los pocos scripts escritos en las propias plantillas. GitHub Pages no permite cabeceras, así que va
+// en la página. Las huellas salen de la plantilla, antes de insertar texto escrito por las empresas.
+function withCsp(html) {
+  const hashes = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(([, attrs]) => !/\bsrc=|ld\+json/.test(attrs))
+    .map(([, , code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
+  const csp = [
+    "default-src 'self'",
+    ["script-src 'self' https://challenges.cloudflare.com", ...hashes].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    `connect-src 'self'${SB_URL ? ' ' + new URL(SB_URL).origin : ''}`,
+    'frame-src https://challenges.cloudflare.com',
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+  return html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 }
 
 async function walk(dir) {
@@ -61,16 +84,24 @@ for (const f of await walk(SRC)) {
   if (f.endsWith('.html')) {
     const depth = rel.split('/').length - 1;
     const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
-    await writeFile(dest, fill(await readFile(f, 'utf8'), root));
+    await writeFile(dest, withCsp(fill(await readFile(f, 'utf8'), root)));
     if (!/^(404|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
   } else {
     await cp(f, dest);
   }
 }
 
+// La biblioteca de Supabase se sirve desde el propio sitio, en la versión fijada en package.json.
+await build({
+  stdin: { contents: "export { createClient } from '@supabase/supabase-js';", resolveDir: ROOT },
+  bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, logLevel: 'warning',
+  banner: { js: '/* @supabase/supabase-js, licencia MIT, https://github.com/supabase/supabase-js */' },
+  outfile: join(OUT, 'assets/js/vendor/supabase-js.js'),
+});
+
 // Una página por vacancia
 const jobs = await fetchJobs();
-const tpl = await readFile(join(SRC, '_vacancia.html'), 'utf8');
+const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
 for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
@@ -87,7 +118,7 @@ for (const j of jobs) {
     jsonld: jobJsonLd(j, SITE),
     body: jobPageBody(j, '../../', P.rosette),
   };
-  const html = fill(tpl, '../../').replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
+  const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
   await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
   await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html);
 }

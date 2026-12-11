@@ -1,3 +1,4 @@
+import './noframe.js';
 import { boot, loggedIn } from './app.js';
 if (loggedIn()) location.replace('panel.html');
 import { signUp } from './api.js';

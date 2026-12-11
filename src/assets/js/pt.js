@@ -242,7 +242,6 @@ export default {
 "Así va a aparecer:": "Vai aparecer assim:",
 "Usá punto para los miles y coma para los decimales (ej.: 4.500.000).": "Use ponto para os milhares e vírgula para os decimais (ex.: 4.500.000).",
 "El «Hasta» tiene que ser igual o mayor que el «Desde».": "O «Até» precisa ser igual ou maior que o «Desde».",
-"Sale al instante. Solo pasan por revisión las que mencionan cobros o trabajo en el exterior.": "Sai na hora. Só passam por revisão as que mencionam cobranças ou trabalho no exterior.",
 "Salir": "Sair",
 "Salud": "Saúde",
 "Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva.": "Se o e-mail estiver cadastrado, enviamos um link para escolher uma nova senha.",
@@ -386,5 +385,12 @@ export default {
 "Mantener la fecha actual": "Manter a data atual",
 "Cambios guardados. La página de la vacancia se actualiza en hasta 30 minutos.": "Alterações salvas. A página da vaga é atualizada em até 30 minutos.",
 "Cambios guardados. La vacancia queda en revisión antes de aparecer en el sitio.": "Alterações salvas. A vaga fica em revisão antes de aparecer no site.",
-"Región": "Região"
+"Región": "Região",
+"Sale al instante. Pasan por revisión las que mencionan cobros o trabajo en el exterior, las primeras con link externo y los cambios en vacancias ya publicadas.": "Sai na hora. Passam por revisão as que mencionam cobranças ou trabalho no exterior, as primeiras com link externo e as alterações em vagas já publicadas.",
+"Estamos revisando los cambios": "Estamos revisando as alterações",
+"Estamos revisando el link externo": "Estamos revisando o link externo",
+"Recibida. Las primeras vacancias con link externo se revisan antes de salir.": "Recebida. As primeiras vagas com link externo são revisadas antes de sair.",
+"Llegaste al límite de 30 vacancias por día. Probá de nuevo mañana.": "Você chegou ao limite de 30 vagas por dia. Tente de novo amanhã.",
+"En una vacancia confidencial, el dominio del correo o del link de postulación puede mostrar qué empresa es.": "Em uma vaga confidencial, o domínio do e-mail ou do link de candidatura pode revelar qual é a empresa.",
+"Los cambios en una vacancia publicada se revisan antes de volver a salir. Máximo 30 vacancias nuevas por día.": "Alterações em uma vaga publicada são revisadas antes de voltar ao ar. No máximo 30 vagas novas por dia.",
 };

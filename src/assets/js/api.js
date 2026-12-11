@@ -9,7 +9,7 @@ let _sb = null;
 export async function sb() {
   if (DEMO) return null;
   if (!_sb) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    const { createClient } = await import('./vendor/supabase-js.js') /* la arma scripts/build.mjs */;
     _sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   }
   return _sb;
@@ -98,7 +98,7 @@ export async function signUp(f, captchaToken) {
     options: {
       emailRedirectTo: new URL('empresa/panel.html', document.baseURI).href,
       captchaToken: captchaToken || undefined,
-      data: { company_name: f.company_name, ruc: f.ruc, city: f.city, website: f.website, industry: f.industry, recruiter_name: f.recruiter_name, whatsapp: f.whatsapp, consent_version: '2026-12-09' },
+      data: { company_name: f.company_name, ruc: f.ruc, city: f.city, website: f.website, industry: f.industry, recruiter_name: f.recruiter_name, whatsapp: f.whatsapp, consent_version: '2026-12-10' },
     },
   });
   if (error) throw error;
@@ -196,6 +196,27 @@ export async function deleteAccount() {
   await c.auth.signOut();
 }
 
+// ---------- segundo factor (código del celular) ----------
+export async function mfaState() {
+  if (DEMO) return { askCode: false, hasFactor: true };
+  const c = await sb();
+  const { currentLevel, nextLevel } = must(await c.auth.mfa.getAuthenticatorAssuranceLevel());
+  return { askCode: nextLevel === 'aal2' && currentLevel !== 'aal2', hasFactor: nextLevel === 'aal2' };
+}
+export async function mfaEnroll() {
+  const c = await sb();
+  // Un intento anterior sin terminar impide crear otro: se borra.
+  const { all } = must(await c.auth.mfa.listFactors());
+  for (const f of all.filter((x) => x.status !== 'verified')) must(await c.auth.mfa.unenroll({ factorId: f.id }));
+  const data = must(await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Celular ${new Date().toISOString().slice(0, 16)}` }));
+  return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+export async function mfaVerify(code, factorId) {
+  const c = await sb();
+  const id = factorId || must(await c.auth.mfa.listFactors()).totp[0]?.id;
+  must(await c.auth.mfa.challengeAndVerify({ factorId: id, code }));
+}
+
 // ---------- administración ----------
 export async function isAdmin() {
   if (DEMO) return true;
@@ -208,6 +229,11 @@ export async function adminCompanies(status = 'pending') {
   const c = await sb();
   return must(await c.from('companies').select('*').eq('status', status).order('created_at'));
 }
+export async function adminByRuc(rucs) {
+  if (DEMO || !rucs.length) return [];
+  const c = await sb();
+  return must(await c.from('companies').select('id, ruc, name, status').in('ruc', rucs));
+}
 export async function adminSetCompany(id, patch) {
   if (DEMO) { const st = demoState(); st.pendingCompanies = st.pendingCompanies.filter((x) => x.id !== id); return; }
   const c = await sb();
@@ -216,7 +242,7 @@ export async function adminSetCompany(id, patch) {
 export async function adminJobs(status = 'review') {
   if (DEMO) return demoState().held;
   const c = await sb();
-  return must(await c.from('jobs').select('*, companies(name)').eq('status', status).order('created_at'));
+  return must(await c.from('jobs').select('*, companies(name, status)').eq('status', status).order('created_at'));
 }
 export async function adminSetJob(id, patch) {
   if (DEMO) { const st = demoState(); st.held = st.held.filter((x) => x.id !== id); return; }

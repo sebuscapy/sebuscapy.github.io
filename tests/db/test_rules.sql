@@ -35,7 +35,7 @@ select t_ok('2. Una empresa no puede aprobarse sola', (select status = 'pending'
 -- Vacancia de empresa pendiente: va a revisión
 set role authenticated; select t_as('00000000-0000-0000-0000-000000000001');
 insert into jobs (company_id, title, area, city, description, apply_email, status)
-  select id, 'Analista de compras', 'Compras', 'Ciudad del Este', 'Buscamos analista de compras con experiencia en importación y manejo de proveedores.', 'rrhh@empresa1.com.py', 'published' from companies where owner = auth.uid();
+  select id, 'Analista de compras', 'Compras y logística', 'Ciudad del Este', 'Buscamos analista de compras con experiencia en importación y manejo de proveedores.', 'rrhh@empresa1.com.py', 'published' from companies where owner = auth.uid();
 reset role; select t_as('anon');
 select t_ok('3. Empresa sin aprobar: la vacancia queda en revisión aunque pida publicarse', (select status = 'review' from jobs where title = 'Analista de compras'));
 
@@ -48,16 +48,21 @@ select t_ok('4. El administrador aprueba la empresa', (select status = 'approved
 -- Empresa aprobada publica: limpia sale al instante; con palabras de riesgo va a revisión
 set role authenticated; select t_as('00000000-0000-0000-0000-000000000001');
 insert into jobs (company_id, title, area, city, description, apply_email, salary, documents, expires_at)
-  select id, 'Asistente de logística', 'Logística', 'Hernandarias', 'Coordinar despachos, controlar stock y atender a transportistas en el depósito central.', 'rrhh@empresa1.com.py', 'Gs. 4.000.000', 'acepta_extranjeros', now() + interval '200 days' from companies where owner = auth.uid();
+  select id, 'Asistente de logística', 'Compras y logística', 'Hernandarias', 'Coordinar despachos, controlar stock y atender a transportistas en el depósito central.', 'rrhh@empresa1.com.py', 'Gs. 4.000.000', 'acepta_extranjeros', now() + interval '200 days' from companies where owner = auth.uid();
 insert into jobs (company_id, title, area, city, description, apply_email)
   select id, 'Promotor de ventas', 'Ventas', 'Luque', 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', 'rrhh@empresa1.com.py' from companies where owner = auth.uid();
 insert into jobs (company_id, title, area, city, description, apply_url, confidential)
-  select id, 'Encargado de suministros', 'Compras', 'Ciudad del Este', 'Planificar compras de insumos industriales y negociar con proveedores locales y del exterior.', 'https://empresa1.com.py/empleos', true from companies where owner = auth.uid();
+  select id, 'Encargado de suministros', 'Compras y logística', 'Ciudad del Este', 'Planificar compras de insumos industriales y negociar con proveedores locales y del exterior.', 'https://empresa1.com.py/empleos', true from companies where owner = auth.uid();
 reset role; select t_as('anon');
 select t_ok('5. Empresa aprobada: vacancia sin riesgo se publica al instante', (select status = 'published' and published_at is not null from jobs where title = 'Asistente de logística'));
 select t_ok('6. Vacancia que menciona cobro queda retenida con la palabra marcada', (select status = 'review' and flags @> array['con costo','se paga antes'] from jobs where title = 'Promotor de ventas'), (select array_to_string(flags, ',') from jobs where title = 'Promotor de ventas'));
 select t_ok('7. El vencimiento nunca pasa de 60 días', (select expires_at <= now() + interval '60 days 1 minute' from jobs where title = 'Asistente de logística'));
 select t_ok('8. El enlace (slug) se genera sin acentos', (select slug ~ '^asistente-de-logistica-hernandarias-[0-9a-f]{6}$' from jobs where title = 'Asistente de logística'), (select slug from jobs where title = 'Asistente de logística'));
+
+select t_ok('9a. Empresa nueva: la vacancia con link externo pasa por revisión', (select status = 'review' and review_reason = 'link' from jobs where title = 'Encargado de suministros'));
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'published' where title = 'Encargado de suministros';
+reset role; select t_as('anon');
 
 -- Público (anon)
 set role anon; select t_as('anon');
@@ -102,7 +107,7 @@ select t_ok('26. El administrador ve las denuncias agrupadas', (select count(*) 
 update jobs set status = 'published' where title = 'Promotor de ventas';
 select t_ok('27. El administrador puede publicar una vacancia retenida', (select status = 'published' from jobs where title = 'Promotor de ventas'));
 insert into jobs (source, source_name, source_url, source_company, title, area, city, description, apply_url, status)
-  values ('daily', 'EmpleaPy', 'https://www.empleapy.com/ejemplo', 'Empresa Tres', 'Comprador junior', 'Compras', 'Asunción', 'Resumen propio de una vacancia pública encontrada en la búsqueda diaria.', 'https://www.empleapy.com/ejemplo', 'published');
+  values ('daily', 'EmpleaPy', 'https://www.empleapy.com/ejemplo', 'Empresa Tres', 'Comprador junior', 'Compras y logística', 'Asunción', 'Resumen propio de una vacancia pública encontrada en la búsqueda diaria.', 'https://www.empleapy.com/ejemplo', 'published');
 select t_ok('28. El administrador publica vacancias de la búsqueda diaria con la fuente', (select company_name = 'Empresa Tres' and not verified from public_jobs where title = 'Comprador junior'));
 update jobs set expires_at = now() - interval '1 day' where title = 'Comprador junior';
 reset role; select t_as('anon');
@@ -295,7 +300,23 @@ create temp table antes as select id, slug, expires_at from jobs where title = '
 grant select on antes to anon, authenticated;
 set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
 update jobs set description = 'Reposición de productos en salón, turno mañana y tarde.', status = 'published' where id = (select id from antes);
-select t_ok('81. La empresa edita su vacancia: sigue publicada, con el mismo enlace y vencimiento', (select j.status = 'published' and j.slug = a.slug and j.expires_at = a.expires_at and j.description like 'Reposición%' from jobs j, antes a where j.id = a.id), (select status::text from jobs where id = (select id from antes)));
+select t_ok('81. Al editar el texto de una vacancia publicada vuelve a revisión, con el mismo enlace y vencimiento', (select j.status = 'review' and j.review_reason = 'edit' and j.slug = a.slug and j.expires_at = a.expires_at and j.description like 'Reposición%' from jobs j, antes a where j.id = a.id));
+update jobs set review_reason = null, status = 'published' where id = (select id from antes);
+select t_ok('99. La empresa no puede saltarse la revisión guardando de nuevo', (select status = 'review' and review_reason = 'edit' from jobs where id = (select id from antes)));
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'published' where id = (select id from antes);
+select t_ok('101. Cuando el administrador publica, se limpia el motivo', (select status = 'published' and review_reason is null from jobs where id = (select id from antes)));
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
+update jobs set modality = 'hibrido', salary_min = 3000000 where id = (select id from antes);
+select t_ok('102. Cambiar solo salario o modalidad no pide revisión', (select status = 'published' from jobs where id = (select id from antes)));
+update jobs set status = 'closed' where id = (select id from antes);
+update jobs set description = 'Texto distinto escrito con la vacancia cerrada.' where id = (select id from antes);
+update jobs set status = 'closed' where id = (select id from antes);
+update jobs set status = 'review', expires_at = now() + interval '30 days' where id = (select id from antes);
+select t_ok('100. Cerrar, cambiar el texto y renovar no se salta la revisión', (select status = 'review' and review_reason = 'edit' from jobs where id = (select id from antes)));
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'published' where id = (select id from antes);
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000003');
 update jobs set description = 'Para empezar hay que pagar un curso de capacitación obligatorio.' where id = (select id from antes);
 select t_ok('82. Si la edición agrega un cobro, vuelve a revisión', (select status = 'review' from jobs where id = (select id from antes)));
 reset role; set role anon; select t_as('anon');
@@ -347,6 +368,62 @@ set role anon; select t_as('anon');
 insert into events (kind, page) values ('view', '/tope');
 reset role; select t_as('anon');
 select t_ok('98. Tope general de visitas por hora', (select count(*) = 0 from events where page = '/tope'));
+
+
+-- ===== Endurecimiento 10/12/2026 =====
+reset role; select t_as('anon');
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000007', 'rrhh@nueva.com.py', '{"company_name":"Empresa Nueva","ruc":"80077777-7","city":"Luque","recruiter_name":"Eva","whatsapp":"+595 981 777777","consent_version":"2026-12-10"}');
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update companies set status = 'approved' where owner = '00000000-0000-0000-0000-000000000007';
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000007');
+select t_ok('103. Área inventada se rechaza', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select id, 'Prueba', 'Inventada', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies where owner = auth.uid()$q$));
+select t_ok('104. Ciudad inventada se rechaza', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select id, 'Prueba', 'Ventas', 'Narnia', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies where owner = auth.uid()$q$));
+select t_ok('105. Título solo con espacios se rechaza', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select id, '      ', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies where owner = auth.uid()$q$));
+insert into jobs (company_id, title, area, city, description, apply_url) select c.id, 'Link ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'https://nueva.com.py/' || g from companies c, generate_series(1, 4) g where c.owner = auth.uid();
+select t_ok('106. Las primeras vacancias con link quedan en revisión', (select count(*) = 4 from jobs where title like 'Link %' and status = 'review' and review_reason = 'link'));
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+update jobs set status = 'published' where title in ('Link 1', 'Link 2', 'Link 3');
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000007');
+insert into jobs (company_id, title, area, city, description, apply_url) select id, 'Link 5', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'https://nueva.com.py/5' from companies where owner = auth.uid();
+select t_ok('107. Con 3 vacancias publicadas, la siguiente con link sale al instante', (select status = 'published' from jobs where title = 'Link 5'));
+select t_ok('108. No entran más de 30 vacancias por día, ni en un solo envío', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select c.id, 'Masiva ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies c, generate_series(1, 26) g where c.owner = auth.uid()$q$));
+insert into jobs (company_id, title, area, city, description, apply_email) select c.id, 'Tanda ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies c, generate_series(1, 25) g where c.owner = auth.uid();
+select t_ok('109. Hasta 30 en el día sí entran', (select count(*) = 30 from jobs where company_id in (select id from companies where owner = auth.uid())));
+update companies set created_at = '2000-01-01', consent_version = 'falsa', contact_email = 'otro@x.com' where owner = auth.uid();
+select t_ok('110. La empresa no cambia fecha de registro, consentimiento ni correo', (select created_at > now() - interval '1 hour' and consent_version = '2026-12-10' and contact_email = 'rrhh@nueva.com.py' from companies where owner = auth.uid()));
+select t_ok('111. La empresa no lee la lista de RUC sancionados', t_fails($q$select * from ruc_blocks$q$));
+reset role; select t_as('anon');
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000008', 'rrhh@copia.com.py', '{"company_name":"Copia","ruc":"80077777-7","city":"Luque","recruiter_name":"Eva","whatsapp":"+595 981 888888"}');
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+select t_ok('112. Dos cuentas con el mismo RUC no pueden estar aprobadas', t_fails($q$update companies set status = 'approved' where owner = '00000000-0000-0000-0000-000000000008'$q$));
+select admin_suspend((select id from companies where owner = '00000000-0000-0000-0000-000000000007'), 15, 'Cobro a candidatos');
+reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000007');
+select delete_my_account();
+reset role; select t_as('anon');
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000009', 'rrhh@vuelta.com.py', '{"company_name":"Otra Vez","ruc":"80077777-7","city":"Luque","recruiter_name":"Eva","whatsapp":"+595 981 999999"}');
+select t_ok('113. Una empresa suspendida que borra la cuenta y vuelve sigue suspendida', (select suspended_until > now() + interval '14 days' and suspension_reason = 'Cobro a candidatos' from companies where owner = '00000000-0000-0000-0000-000000000009'));
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+select admin_lift_suspension((select id from companies where owner = '00000000-0000-0000-0000-000000000009'));
+reset role; select t_as('anon');
+select t_ok('114. Si el administrador levanta la suspensión, se olvida el RUC', (select count(*) = 0 from ruc_blocks where ruc = '80077777-7'));
+
+-- Segundo factor del administrador
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-00000000000a', 'unverified');
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+select t_ok('115. Sin factor verificado el administrador sigue entrando', is_admin());
+reset role; select t_as('anon');
+update auth.mfa_factors set status = 'verified';
+set role authenticated; select t_as('00000000-0000-0000-0000-00000000000a');
+select t_ok('116. Con segundo factor, la contraseña sola ya no es administrador', not is_admin());
+select t_ok('117. Y no lee las empresas ajenas', (select count(*) = 0 from companies));
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","aal":"aal2"}', false);
+select t_ok('118. Con el código del celular vuelve a ser administrador', is_admin() and (select count(*) > 0 from companies));
+reset role; select t_as('anon');
+delete from auth.mfa_factors;
+select t_ok('119. La API no conserva permisos de vaciar tablas', (select count(*) = 0 from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER') and table_name in ('admins', 'companies', 'jobs', 'reports', 'events', 'hire_answers', 'appeals', 'cities', 'ruc_blocks', 'public_jobs')));
 
 \pset format aligned
 \pset tuples_only off
