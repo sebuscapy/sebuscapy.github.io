@@ -109,6 +109,7 @@ export default {
 "Escribí cualquier ciudad del Paraguay o elegí una opción": "Digite qualquer cidade do Paraguai ou escolha uma opção",
 "Escribí tu correo y tocá de nuevo «Olvidé mi contraseña».": "Digite seu e-mail e toque de novo em «Esqueci minha senha».",
 "Esperá la verificación de seguridad y probá de nuevo.": "Espere a verificação de segurança e tente de novo.",
+"No pudimos completar la verificación de seguridad. Recargá la página o probá con Chrome o Edge.": "Não conseguimos completar a verificação de segurança. Recarregue a página ou tente no Chrome ou no Edge.",
 "Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.": "Esta vaga foi publicada em outro site. Você se candidata na fonte original.",
 "Esta vacancia va a pasar por revisión manual": "Esta vaga vai passar por revisão manual",
 "Esta vacancia ya no está disponible": "Esta vaga não está mais disponível",

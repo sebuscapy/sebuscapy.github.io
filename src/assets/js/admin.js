@@ -149,22 +149,32 @@ async function loadStats() {
   const h = s.hires || {};
   $('#contratou').innerHTML = [['Sim', h.si || 0, 'tag-ok'], ['Não', h.no || 0, ''], ['Não sei', h.aun || 0, 'tag-warn']].map(([l, v, c]) => `<span class="tag ${c}" style="padding:10px 16px;font-size:15px">${l}: <b>${v}</b></span>`).join('');
 }
-$('#turnstile').textContent = CONFIG.TURNSTILE_SITE_KEY ? 'Ligada no cadastro e no login das empresas.' : 'Ainda não configurada (falta a chave do Cloudflare Turnstile).';
+$('#turnstile').textContent = CONFIG.TURNSTILE_SITE_KEY ? 'Ligada no cadastro, no login das empresas e neste painel.' : 'Ainda não configurada (falta a chave do Cloudflare Turnstile).';
 
 if (!(await session())) {
+  $('#sair').hidden = true;
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
   $('#login').hidden = false;
   const captcha = mountCaptcha($('#captcha'));
   $('#f-login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (CONFIG.TURNSTILE_SITE_KEY && !captcha.token()) { $('#m-login').innerHTML = '<div class="alert alert-err">Aguarde a verificação de segurança e tente de novo.</div>'; return; }
+    const erro = (msg) => { $('#m-login').innerHTML = `<div class="alert alert-err">${msg}</div>`; };
+    const FALHOU = 'A verificação de segurança falhou. Recarregue a página ou tente no Chrome ou no Edge.';
+    if (captcha.missing()) {
+      const falhou = captcha.failed();
+      erro(falhou ? FALHOU : 'Aguarde a verificação de segurança e tente de novo.');
+      if (falhou) captcha.reset();
+      return;
+    }
     try { await signIn(e.target.email.value, e.target.password.value, captcha.token()); location.reload(); }
-    catch { captcha.reset(); $('#m-login').innerHTML = '<div class="alert alert-err">E-mail ou senha incorretos.</div>'; }
+    catch (err) { captcha.reset(); erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'E-mail ou senha incorretos.'); }
   });
 } else if (!(await isAdmin())) {
+  $('#contenido').closest('.app').classList.add('com-sessao');
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
   $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é de administrador.</div>');
 } else {
+  $('#contenido').closest('.app').classList.remove('sem-acesso');
   storage('sebuscapy-admin', '1');
   await loadAll();
 }

@@ -3,7 +3,6 @@ if (loggedIn()) location.replace('panel.html');
 import { signUp } from './api.js';
 import { cityCombobox } from './cities.js';
 import { mountCaptcha } from './captcha.js';
-import { CONFIG } from './config.js';
 import { t } from './i18n.js';
 import { $, esc } from './lib.js';
 
@@ -27,7 +26,13 @@ f.addEventListener('submit', async (e) => {
     f.querySelector(':invalid')?.focus();
     return;
   }
-  if (CONFIG.TURNSTILE_SITE_KEY && !captcha.token()) { msg('alert-err', esc(t('Esperá la verificación de seguridad y probá de nuevo.'))); return; }
+  const FALLO = 'No pudimos completar la verificación de seguridad. Recargá la página o probá con Chrome o Edge.';
+  if (captcha.missing()) {
+    const fallo = captcha.failed();
+    msg('alert-err', esc(t(fallo ? FALLO : 'Esperá la verificación de seguridad y probá de nuevo.')));
+    if (fallo) captcha.reset();
+    return;
+  }
   const btn = f.querySelector('button[type=submit]');
   btn.disabled = true; btn.textContent = t('Creando cuenta…');
   try {
@@ -38,6 +43,6 @@ f.addEventListener('submit', async (e) => {
     captcha.reset();
     btn.disabled = false; btn.textContent = t('Crear cuenta');
     const m = String(err?.message || '');
-    msg('alert-err', esc(/registered|already/i.test(m) ? t('Ya existe una cuenta con ese correo. Ingresá o recuperá tu contraseña.') : /password/i.test(m) ? t('La contraseña es muy débil. Usá al menos 8 caracteres con letras y números.') : /rate|too many/i.test(m) ? t('Demasiados intentos. Esperá unos minutos y probá de nuevo.') : t('No se pudo crear la cuenta. Revisá los datos y probá de nuevo.')));
+    msg('alert-err', esc(/captcha/i.test(m) ? t(FALLO) : /registered|already/i.test(m) ? t('Ya existe una cuenta con ese correo. Ingresá o recuperá tu contraseña.') : /password/i.test(m) ? t('La contraseña es muy débil. Usá al menos 8 caracteres con letras y números.') : /rate|too many/i.test(m) ? t('Demasiados intentos. Esperá unos minutos y probá de nuevo.') : t('No se pudo crear la cuenta. Revisá los datos y probá de nuevo.')));
   }
 });

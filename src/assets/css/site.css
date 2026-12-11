@@ -235,7 +235,8 @@ table.t td{padding:14px 16px;border-top:1px solid #E5E7EB;vertical-align:middle}
 .app .sidebar button,.app .sidebar a{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:transparent;color:#CBD5E1;border:0;padding:12px;border-radius:8px;font-size:15px;cursor:pointer;text-decoration:none}
 .app .sidebar [aria-current="page"]{background:rgba(255,255,255,.1);color:#fff;font-weight:600}
 .app main{flex:999 1 640px;min-width:0;padding:28px 32px 56px;display:flex;flex-direction:column;gap:24px}
-@media (max-width:700px){.app .sidebar{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}.app main{padding:20px 16px 40px}}
+.app.sem-acesso [data-tab],.app.sem-acesso:not(.com-sessao) #sair,.app.sem-acesso [data-panel]{display:none}
+@media (max-width:880px){.app{align-content:flex-start}.app .sidebar{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}.app .sidebar button,.app .sidebar a{width:auto;gap:8px;padding:9px 12px}.app main{padding:20px 16px 40px}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px 18px}
 .stat b{display:block;font-family:var(--display);font-size:28px;margin-top:4px}

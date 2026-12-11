@@ -8,6 +8,15 @@ boot({ page: 'empresas' });
 const f = $('#ingresar');
 const captcha = mountCaptcha($('#captcha'));
 const say = (id, cls, txt) => { $(id).innerHTML = txt ? `<div class="alert ${cls}">${esc(txt)}</div>` : ''; };
+const FALLO = 'No pudimos completar la verificación de seguridad. Recargá la página o probá con Chrome o Edge.';
+// Sin la verificación completa el servidor rechaza el pedido: avisar antes de enviarlo
+const sinVerificar = () => {
+  if (!captcha.missing()) return false;
+  const fallo = captcha.failed();
+  say('#msg', 'alert-err', t(fallo ? FALLO : 'Esperá la verificación de seguridad y probá de nuevo.'));
+  if (fallo) captcha.reset();
+  return true;
+};
 
 if (new URLSearchParams(location.search).has('nueva') || location.hash.includes('type=recovery')) {
   f.hidden = true; $('#nueva').hidden = false;
@@ -17,6 +26,7 @@ if (new URLSearchParams(location.search).has('nueva') || location.hash.includes(
 f.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!f.checkValidity()) { say('#msg', 'alert-err', t('Completá tu correo y contraseña.')); return; }
+  if (sinVerificar()) return;
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
   try {
     await signIn(f.email.value.trim(), f.password.value, captcha.token());
@@ -24,14 +34,16 @@ f.addEventListener('submit', async (e) => {
   } catch (err) {
     captcha.reset(); btn.disabled = false;
     const m = String(err?.message || '');
-    say('#msg', 'alert-err', /confirm/i.test(m) ? t('Todavía no confirmaste tu correo. Buscá el enlace que te enviamos.') : t('Correo o contraseña incorrectos.'));
+    say('#msg', 'alert-err', t(/captcha/i.test(m) ? FALLO : /confirm/i.test(m) ? 'Todavía no confirmaste tu correo. Buscá el enlace que te enviamos.' : 'Correo o contraseña incorrectos.'));
   }
 });
 $('#olvide').addEventListener('click', async () => {
   const email = f.email.value.trim();
   if (!email) { say('#msg', 'alert-err', t('Escribí tu correo y tocá de nuevo «Olvidé mi contraseña».')); f.email.focus(); return; }
+  if (sinVerificar()) return;
   try { await resetPassword(email, captcha.token()); say('#msg', 'alert-ok', t('Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva.')); }
-  catch { say('#msg', 'alert-err', t('No se pudo enviar el correo. Probá de nuevo en unos minutos.')); }
+  catch (err) { say('#msg', 'alert-err', t(/captcha/i.test(String(err?.message)) ? FALLO : 'No se pudo enviar el correo. Probá de nuevo en unos minutos.')); }
+  finally { captcha.reset(); } // cada verificación sirve para un solo pedido
 });
 $('#nueva').addEventListener('submit', async (e) => {
   e.preventDefault();
