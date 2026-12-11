@@ -1,11 +1,12 @@
-# Publica en LinkedIn las vacancias de empresas 1 hora después de salir en el sitio, a través de un webhook de Make (plan gratis).
+# Publica en LinkedIn las vacancias de empresas (mínimo 1 hora después de salir en el sitio; revisa a las 10h, 16h y 19h), a través de un webhook de Make (plan gratis).
 # Fica DESLIGADO até existir a variável do repositório LINKEDIN_ATIVO = true
 # e o segredo MAKE_WEBHOOK_URL (endereço do webhook do cenário do Make que publica na página).
 # Para pausar: apague a variável LINKEDIN_ATIVO ou ponha LINKEDIN_PAUSA = true.
 name: Publicar en LinkedIn
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    # 3 vezes por dia, hora de Brasília/Paraguai (UTC-3): 10h05, 16h05 e 19h05
+    - cron: '5 13,19,22 * * *'
   workflow_dispatch:
     inputs:
       teste:
