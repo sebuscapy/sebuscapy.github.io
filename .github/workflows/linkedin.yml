@@ -13,6 +13,10 @@ on:
         description: 'Enviar UMA publicação de teste ao Make (publica de verdade na página do LinkedIn)'
         type: boolean
         default: false
+      ensaio:
+        description: 'Ensaio: mostra no log o que seria publicado, sem enviar nada'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -43,6 +47,7 @@ jobs:
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
+          LINKEDIN_ENSAIO: ${{ inputs.ensaio }}
       - name: Guardar o que já foi postado
         if: ${{ always() && !inputs.teste }}
         run: |
