@@ -1,10 +1,10 @@
 // Publica en la página de LinkedIn las vacancias nuevas de empresas, 1 hora después de salir en el sitio.
-// Usa solo la API oficial de LinkedIn (Posts API). No usa cuentas ni navegador de nadie.
+// Este script decide QUÉ y CUÁNDO publicar; el Make (plan gratis) publica en la página de LinkedIn.
 //
 // Segurança:
 //  - Lê só a vista pública `public_jobs` (clave publicable, sin secretos).
-//  - O token do LinkedIn vem de um segredo do GitHub (LINKEDIN_ACCESS_TOKEN). Nunca vai no código.
-//  - Sem token, roda em "ensaio": mostra o que postaria e não envia nada.
+//  - O endereço do webhook do Make vem de um segredo do GitHub (MAKE_WEBHOOK_URL). Nunca vai no código.
+//  - Sem esse segredo, roda em "ensaio": mostra o que postaria e não envia nada.
 //  - LINKEDIN_PAUSA=true (variável do repositório) pausa tudo.
 //
 // Uso:  node scripts/linkedin-postar.mjs            (ensaio ou envio, conforme haja token)
@@ -23,16 +23,10 @@ const ESPERA_MIN = Number(process.env.LINKEDIN_ESPERA_MIN ?? 60);      // 1 hora
 const JANELA_H = Number(process.env.LINKEDIN_JANELA_H ?? 48);          // não posta vagas mais antigas que isso
 const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 2);   // posts por execução
 const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 5);             // posts por dia
-const PAGINA = process.env.LINKEDIN_ORG_ID || '145579736';             // identificador numérico da página (não é segredo)
-const VERSAO = process.env.LINKEDIN_VERSION || '202511';
-const TOKEN = process.env.LINKEDIN_ACCESS_TOKEN || '';
-const ENSAIO = !TOKEN || process.env.LINKEDIN_ENSAIO === 'true';
+const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
+const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
 if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUSA=true). Nada a fazer.'); process.exit(0); }
-
-// Caracteres reservados do formato de texto do LinkedIn. O # fica sem escapar para virar hashtag.
-// Os endereços (URL) ficam intactos, senão o `_` de utm_source viraria `\_` e quebraria o link.
-const escapar = (t) => t.split(/(https?:\/\/\S+)/).map((p, i) => (i % 2 ? p : p.replace(/([\\|{}@\[\]()<>*_~])/g, '\\$1'))).join('');
 
 async function vagas() {
   if (process.env.VACANCIAS_JSON) return JSON.parse(await readFile(process.env.VACANCIAS_JSON, 'utf8'));
@@ -52,25 +46,15 @@ async function gravarEstado(e) {
 
 async function postar(j, texto) {
   const link = `${CONFIG.SITE_URL.replace(/\/$/, '')}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
-  const corpo = {
-    author: `urn:li:organization:${PAGINA}`,
-    commentary: escapar(texto),
-    visibility: 'PUBLIC',
-    distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
-    content: { article: { source: link, title: `${j.title} · ${j.city}`, description: 'Vacancia gratis en Se Busca PY. Postulate directo a la empresa.' } },
-    lifecycleState: 'PUBLISHED',
-    isReshareDisabledByAuthor: false,
-  };
-  const r = await fetch((process.env.LINKEDIN_API_BASE || 'https://api.linkedin.com') + '/rest/posts', {
+  const r = await fetch(WEBHOOK, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'LinkedIn-Version': VERSAO, 'X-Restli-Protocol-Version': '2.0.0', 'Content-Type': 'application/json' },
-    body: JSON.stringify(corpo),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: j.id, slug: j.slug, title: j.title, city: j.city, link, text: texto }),
   });
-  if (r.status !== 201) {
-    const msg = (await r.text()).slice(0, 300);
-    const e = new Error(`LinkedIn respondeu ${r.status}: ${msg}`); e.status = r.status; throw e;
+  if (!r.ok) {
+    const e = new Error(`Make respondeu ${r.status}: ${(await r.text()).slice(0, 200)}`); e.status = r.status; throw e;
   }
-  return r.headers.get('x-restli-id') || '';
+  return 'make-' + new Date().toISOString();
 }
 
 const agora = Date.now();
@@ -98,7 +82,7 @@ for (const j of vez) {
   } catch (e) {
     console.error(`Falhou ${j.slug}: ${e.message}`);
     falhou = true;
-    if (e.status === 401 || e.status === 403) break;   // token vencido ou sem permissão: não insiste
+    if (e.status === 401 || e.status === 403 || e.status === 410 || e.status === 429) break;   // webhook inválido/desligado ou limite: não insiste
   }
 }
 if (!ENSAIO) await gravarEstado(estado);

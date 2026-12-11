@@ -1,6 +1,6 @@
-# Publica en LinkedIn las vacancias de empresas 1 hora después de salir en el sitio (API oficial de LinkedIn).
+# Publica en LinkedIn las vacancias de empresas 1 hora después de salir en el sitio, a través de un webhook de Make (plan gratis).
 # Fica DESLIGADO até existir a variável do repositório LINKEDIN_ATIVO = true
-# e o segredo LINKEDIN_ACCESS_TOKEN (só depois que o LinkedIn aprovar o acesso).
+# e o segredo MAKE_WEBHOOK_URL (endereço do webhook do cenário do Make que publica na página).
 # Para pausar: apague a variável LINKEDIN_ATIVO ou ponha LINKEDIN_PAUSA = true.
 name: Publicar en LinkedIn
 on:
@@ -24,7 +24,7 @@ jobs:
       - name: Postar
         run: node scripts/linkedin-postar.mjs
         env:
-          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
       - name: Guardar o que já foi postado
         if: always()
