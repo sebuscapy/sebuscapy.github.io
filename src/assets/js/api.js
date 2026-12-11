@@ -324,7 +324,7 @@ export async function adminRestoreJob(job, { lift }) {
 export async function adminAllJobs() {
   if (DEMO) return demoState().jobs.map((j) => ({ ...j, companies: { name: demoState().company.name } }));
   const c = await sb();
-  return must(await c.from('jobs').select('id, slug, title, city, status, source_company, companies(name)').order('created_at', { ascending: false }));
+  return must(await c.from('jobs').select('id, slug, title, city, status, source, source_company, modality, salary, wants_portuguese, confidential, companies(name)').order('created_at', { ascending: false }));
 }
 export async function siteCountries() {
   if (DEMO) return demoStats().countries.map(({ country, views }) => ({ country, views }));

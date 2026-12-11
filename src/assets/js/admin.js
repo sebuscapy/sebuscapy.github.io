@@ -9,6 +9,7 @@ import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
+import { canPost, linkedinPost } from './linkedin-post.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
 document.documentElement.lang = 'pt-BR';
@@ -113,6 +114,14 @@ let allJobs = [];
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-stats]'); if (!b) return;
   openStats({ title: allJobs.find((j) => j.id === b.dataset.stats)?.title || '', load: () => jobStats(b.dataset.stats), lang: 'pt' });
+});
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-linkedin]'); if (!b) return;
+  const j = allJobs.find((x) => x.id === b.dataset.linkedin); if (!j) return;
+  const text = linkedinPost(j, CONFIG.SITE_URL);
+  try { await navigator.clipboard.writeText(text); toast('Texto copiado. Cole no LinkedIn e publique.'); }
+  catch { window.prompt('Copie o texto abaixo e cole no LinkedIn:', text); }
 });
 
 document.addEventListener('click', async (e) => {
@@ -239,7 +248,7 @@ async function loadVagas() {
   $('#vagas').innerHTML = jobs.length ? jobs.map((j) => `<div class="card row">
       <span style="flex:1 1 260px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}. ${esc(STATUS[j.status] || j.status)}</span></span>
       <span style="font-size:14px">Leituras: <b>${Number(totals[j.id]?.views || 0)}</b></span><span style="font-size:14px">Candidatar: <b>${Number(totals[j.id]?.applies || 0)}</b></span>
-      <button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Ver estatísticas</button></div>`).join('') : '<p class="muted">Nenhuma vaga ainda.</p>';
+      <span class="row" style="gap:8px"><button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Ver estatísticas</button>${canPost(j) ? `<button type="button" class="btn btn-dark btn-sm" data-linkedin="${j.id}">Post para LinkedIn</button>` : ''}</span></div>`).join('') : '<p class="muted">Nenhuma vaga ainda.</p>';
 }
 
 async function loadAll() {
