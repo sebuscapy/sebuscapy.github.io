@@ -13,6 +13,7 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Comprobar secretos
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
@@ -31,6 +32,18 @@ jobs:
           gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 -o "$F.gpg" "$F"
           rm "$F"
           echo "Copia: $F.gpg ($(du -h "$F.gpg" | cut -f1))"
+      - name: Probar que la copia se abre y se restaura
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          # Base desechable dentro del propio runner. El registro es público: la comprobación no muestra datos.
+          docker run -d --name prueba -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 >/dev/null
+          for i in $(seq 60); do docker exec prueba pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
+          T=$(mktemp)
+          trap 'rm -f "$T"; docker rm -f prueba >/dev/null' EXIT
+          gpg --batch --quiet --pinentry-mode loopback --passphrase "$PASS" --decrypt ./*.gpg > "$T"
+          PSQL="docker exec -i prueba psql -U postgres -d postgres" bash scripts/probar-copia.sh "$T"
       - uses: actions/upload-artifact@v4
         with:
           name: copia-${{ github.run_id }}

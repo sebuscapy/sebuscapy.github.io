@@ -40,6 +40,21 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Si el sitio publicado no responde, esta corrida falla y GitHub avisa por correo.
+  verificar:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SITE: ${{ needs.deploy.outputs.url }}
+        run: |
+          set -eu
+          for p in '' vacancias.html empresa/ingresar.html admin/ assets/js/vendor/supabase-js.js; do
+            curl -fsS --retry 5 --retry-delay 15 --retry-all-errors -o /dev/null "${SITE%/}/$p"
+            echo "OK /$p"
+          done
