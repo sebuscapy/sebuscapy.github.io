@@ -76,14 +76,18 @@ for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
   const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
   const descr = `${j.title} en ${j.city}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
-  const html = fill(tpl, '../../')
-    .replace('{{title}}', esc(`${j.title} en ${j.city} | Se Busca PY`))
-    .replaceAll('{{description}}', esc(descr))
-    .replace('{{og_title}}', esc(`Se busca: ${j.title} en ${j.city}`))
-    .replace('{{og_image}}', og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`)
-    .replaceAll('{{url}}', url)
-    .replace('{{jsonld}}', jobJsonLd(j, SITE))
-    .replace('{{body}}', jobPageBody(j, '../../', P.rosette));
+  // Todo se reemplaza en una sola pasada y con una función: así el texto que escribe la empresa nunca se vuelve a
+  // interpretar como marcador ({{...}}) ni como patrón de reemplazo ($`, $&).
+  const values = {
+    title: esc(`${j.title} en ${j.city} | Se Busca PY`),
+    description: esc(descr),
+    og_title: esc(`Se busca: ${j.title} en ${j.city}`),
+    og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
+    url,
+    jsonld: jobJsonLd(j, SITE),
+    body: jobPageBody(j, '../../', P.rosette),
+  };
+  const html = fill(tpl, '../../').replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
   await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
   await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html);
 }
