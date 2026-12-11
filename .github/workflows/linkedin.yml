@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Enviar UMA publicação de teste ao Make (publica de verdade na página do LinkedIn)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -14,20 +19,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   postar:
-    if: ${{ vars.LINKEDIN_ATIVO == 'true' }}
+    if: ${{ vars.LINKEDIN_ATIVO == 'true' || inputs.teste }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Teste de publicação (manual)
+        if: ${{ inputs.teste }}
+        env:
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            --data '{"id":"teste","slug":"teste","title":"Teste","city":"Asunción","link":"https://sebuscapy.github.io/?utm_source=linkedin","text":"Prueba técnica de publicación automática de Se Busca PY. Esta publicación será eliminada.\n\nVacancias gratis para Paraguay: https://sebuscapy.github.io/?utm_source=linkedin"}' \
+            "$MAKE_WEBHOOK_URL")
+          echo "Resposta do Make: HTTP $code"
+          [ "$code" = "200" ]
       - name: Postar
+        if: ${{ !inputs.teste }}
         run: node scripts/linkedin-postar.mjs
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
       - name: Guardar o que já foi postado
-        if: always()
+        if: ${{ always() && !inputs.teste }}
         run: |
           if [ -n "$(git status --porcelain data/linkedin-publicadas.json 2>/dev/null)" ]; then
             git config user.name "Claude"
