@@ -1,0 +1,38 @@
+# Publica en LinkedIn las vacancias de empresas 1 hora después de salir en el sitio (API oficial de LinkedIn).
+# Fica DESLIGADO até existir a variável do repositório LINKEDIN_ATIVO = true
+# e o segredo LINKEDIN_ACCESS_TOKEN (só depois que o LinkedIn aprovar o acesso).
+# Para pausar: apague a variável LINKEDIN_ATIVO ou ponha LINKEDIN_PAUSA = true.
+name: Publicar en LinkedIn
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: linkedin
+  cancel-in-progress: false
+jobs:
+  postar:
+    if: ${{ vars.LINKEDIN_ATIVO == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Postar
+        run: node scripts/linkedin-postar.mjs
+        env:
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
+      - name: Guardar o que já foi postado
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain data/linkedin-publicadas.json 2>/dev/null)" ]; then
+            git config user.name "Claude"
+            git config user.email "noreply@anthropic.com"
+            git add data/linkedin-publicadas.json
+            git commit -m "LinkedIn: registro de vagas postadas [skip ci]"
+            git pull --rebase origin main && git push origin HEAD:main
+          fi
