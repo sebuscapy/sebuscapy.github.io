@@ -5,7 +5,8 @@
 name: Publicar en LinkedIn
 on:
   schedule:
-    # 1 a cada 20 min, das 9h05 às 20h45 (Brasília/Paraguai, UTC-3) = 36 execuções; o script limita a 30 por dia
+    # 1 a cada 20 min, das 9h05 às 20h45 (UTC-3) = 36 execuções; o script limita a 30 por dia.
+    # O horário do GitHub não dispara neste repositório: quem dispara é o pg_cron do Supabase (github-linkedin).
     - cron: '5,25,45 12-23 * * *'
   workflow_dispatch:
     inputs:

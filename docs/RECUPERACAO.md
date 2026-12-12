@@ -17,6 +17,7 @@ Guarde num gerenciador de senhas: senha do banco, chave SMTP do Brevo, chave sec
 
 - **Todo mês:** abrir a aba *Actions* e ver se “Publicar sitio” e “Copia de seguridad” estão verdes.
 - **Sem alterações no código por 60 dias**, o GitHub pode desligar os agendamentos. Basta reativar na aba *Actions*.
+- `pg_cron` também dispara «Publicar en LinkedIn» (tarefa `github-linkedin`, a cada 20 min das 9h às 21h).
 - **Uma vez por ano:** renovar o token do GitHub guardado no Vault do Supabase (segredo `github_agendador`).
 
 ## Restaurar o banco a partir de uma cópia
