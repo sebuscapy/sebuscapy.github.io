@@ -22,7 +22,7 @@ const ESTADO = process.env.ESTADO_JSON || 'data/linkedin-publicadas.json';
 const ESPERA_MIN = Number(process.env.LINKEDIN_ESPERA_MIN ?? 60);      // 1 hora después de publicada
 const JANELA_H = Number(process.env.LINKEDIN_JANELA_H ?? 48);          // não posta vagas mais antigas que isso
 const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 1);   // posts por execução
-const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 13);             // posts por dia
+const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 10);             // posts por dia
 const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
@@ -45,11 +45,16 @@ async function gravarEstado(e) {
 }
 
 async function postar(j, texto) {
-  const link = `${CONFIG.SITE_URL.replace(/\/$/, '')}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
+  const base = CONFIG.SITE_URL.replace(/\/$/, '');
+  const link = `${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
+  // Todo post leva imagem: a mesma imagem de compartilhamento (1200x630) que o site gera para a vaga.
+  const image = `${base}/assets/img/og/${encodeURIComponent(j.slug)}.png`;
+  const img = await fetch(image, { method: 'HEAD' }).catch(() => null);
+  if (!img?.ok) { const e = new Error(`imagem ainda não está no site (${image})`); e.semImagem = true; throw e; }
   const r = await fetch(WEBHOOK, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: j.id, slug: j.slug, title: j.title, city: j.city, link, text: texto }),
+    body: JSON.stringify({ id: j.id, slug: j.slug, title: j.title, city: j.city, link, image, text: texto }),
   });
   if (!r.ok) {
     const e = new Error(`Make respondeu ${r.status}: ${(await r.text()).slice(0, 200)}`); e.status = r.status; throw e;
@@ -68,19 +73,24 @@ const devidas = (await vagas()).map((j) => ({ ...j, status: 'published' }))
   .filter((j) => j.published_at && agora - new Date(j.published_at).getTime() >= ESPERA_MIN * 60e3 && agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3)
   .sort((a, b) => new Date(a.published_at) - new Date(b.published_at));
 
-const vez = devidas.slice(0, Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje)));
-console.log(`${devidas.length} vaga(s) no ponto; hoje já foram ${hoje}; esta execução: ${vez.length}${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.`);
+const cota = Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje));
+const vez = ENSAIO ? devidas.slice(0, cota) : devidas.slice(0, cota ? cota + 5 : 0);   // folga para pular vagas sem imagem
+console.log(`${devidas.length} vaga(s) no ponto; hoje já foram ${hoje}; esta execução: até ${cota}${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.`);
 
 let falhou = false;
+let feitas = 0;
 for (const j of vez) {
+  if (feitas >= cota) break;
   const texto = linkedinPost(j, CONFIG.SITE_URL);
   if (ENSAIO) { console.log(`\n--- ${j.slug} ---\n${texto}\n`); continue; }
   try {
     const urn = await postar(j, texto);
     estado.publicadas[j.id] = { em: new Date().toISOString(), urn, slug: j.slug };
+    feitas++;
     console.log(`Publicada: ${j.slug} -> ${urn}`);
   } catch (e) {
     console.error(`Falhou ${j.slug}: ${e.message}`);
+    if (e.semImagem) continue;   // tenta de novo na próxima execução, quando o site já tiver a imagem
     falhou = true;
     if (e.status === 401 || e.status === 403 || e.status === 410 || e.status === 429) break;   // webhook inválido/desligado ou limite: não insiste
   }
