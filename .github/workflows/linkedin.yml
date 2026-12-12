@@ -1,13 +1,13 @@
-# Publica en LinkedIn, una cada 20 minutos, las vacancias nuevas de empresas y de la búsqueda diaria (mínimo 1 hora después de salir en el sitio; de 9h a 21h, máx. 30 por día), a través de un webhook de Make (plan gratis).
+# Publica en LinkedIn, una por hora, las vacancias nuevas de empresas y de la búsqueda diaria (mínimo 1 hora después de salir en el sitio; de 9h a 21h, máx. 13 por día, dentro del plan gratis de Make: ~2 operaciones por post, 13×2×31 = 806 de 1.000/mes), a través de un webhook de Make (plan gratis).
 # Fica DESLIGADO até existir a variável do repositório LINKEDIN_ATIVO = true
 # e o segredo MAKE_WEBHOOK_URL (endereço do webhook do cenário do Make que publica na página).
 # Para pausar: apague a variável LINKEDIN_ATIVO ou ponha LINKEDIN_PAUSA = true.
 name: Publicar en LinkedIn
 on:
   schedule:
-    # 1 a cada 20 min, das 9h05 às 20h45 (UTC-3) = 36 execuções; o script limita a 30 por dia.
+    # 1 por hora, das 9h05 às 21h05 (UTC-3) = 13 execuções; o script limita a 13 por dia.
     # O horário do GitHub não dispara neste repositório: quem dispara é o pg_cron do Supabase (github-linkedin).
-    - cron: '5,25,45 12-23 * * *'
+    - cron: '5 0,12-23 * * *'
   workflow_dispatch:
     inputs:
       teste:
