@@ -24,12 +24,15 @@ export function avatar(j) {
   const [bg, fg] = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
   return `<span class="avatar" style="background:${bg};color:${fg}" aria-hidden="true">${esc((name.replace(/[^\p{L}]/gu, '')[0] || '?').toUpperCase())}</span>`;
 }
-export function whenLabel(iso, t = id) {
+// Fecha de publicación en el sitio, en hora de Paraguay: DD/MM/AAAA (ej. 11/12/2026).
+const PY_DATE = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { return null; } })();
+export function whenLabel(iso) {
   if (!iso) return '';
-  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
-  if (d <= 0) return t('Hoy');
-  if (d === 1) return t('Ayer');
-  return `${t('Hace')} ${d} ${t('días')}`;
+  const pub = new Date(iso);
+  if (isNaN(pub)) return '';
+  const ymd = PY_DATE ? PY_DATE.format(pub) : new Date(pub - 3 * 3600000).toISOString().slice(0, 10);
+  const [y, m, d] = ymd.split('-');
+  return `${d}/${m}/${y}`;
 }
 export function expiresLabel(iso, t = id) {
   const d = Math.ceil((new Date(iso) - Date.now()) / 86400000);
