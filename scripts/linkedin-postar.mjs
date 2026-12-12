@@ -1,4 +1,4 @@
-// Publica en la página de LinkedIn las vacancias nuevas de empresas, 1 hora después de salir en el sitio.
+// Publica en la página de LinkedIn, una por vez, las vacancias nuevas (de empresas y de la búsqueda diaria), 1 hora después de salir en el sitio.
 // Este script decide QUÉ y CUÁNDO publicar; el Make (plan gratis) publica en la página de LinkedIn.
 //
 // Segurança:
@@ -21,8 +21,8 @@ const CONFIG = { SUPABASE_URL: pick('SUPABASE_URL'), SUPABASE_ANON_KEY: pick('SU
 const ESTADO = process.env.ESTADO_JSON || 'data/linkedin-publicadas.json';
 const ESPERA_MIN = Number(process.env.LINKEDIN_ESPERA_MIN ?? 60);      // 1 hora después de publicada
 const JANELA_H = Number(process.env.LINKEDIN_JANELA_H ?? 48);          // não posta vagas mais antigas que isso
-const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 2);   // posts por execução
-const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 5);             // posts por dia
+const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 1);   // posts por execução
+const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 10);             // posts por dia
 const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
@@ -30,7 +30,7 @@ if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUS
 
 async function vagas() {
   if (process.env.VACANCIAS_JSON) return JSON.parse(await readFile(process.env.VACANCIAS_JSON, 'utf8'));
-  const url = `${CONFIG.SUPABASE_URL}/rest/v1/public_jobs?select=*&source=eq.company&order=published_at.desc&limit=100`;
+  const url = `${CONFIG.SUPABASE_URL}/rest/v1/public_jobs?select=*&order=published_at.desc&limit=100`;
   const r = await fetch(url, { headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } });
   if (!r.ok) throw new Error(`No se pudo leer public_jobs: ${r.status}`);
   return r.json();
