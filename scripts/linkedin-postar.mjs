@@ -22,7 +22,7 @@ const ESTADO = process.env.ESTADO_JSON || 'data/linkedin-publicadas.json';
 const ESPERA_MIN = Number(process.env.LINKEDIN_ESPERA_MIN ?? 60);      // 1 hora después de publicada
 const JANELA_H = Number(process.env.LINKEDIN_JANELA_H ?? 48);          // não posta vagas mais antigas que isso
 const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 1);   // posts por execução
-const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 10);             // posts por dia
+const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 30);             // posts por dia
 const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
