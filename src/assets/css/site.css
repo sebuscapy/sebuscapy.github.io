@@ -132,7 +132,7 @@ html[data-lang="es"] [data-only="pt"], html[data-lang="pt"] [data-only="es"]{dis
 .tags{display:flex;gap:8px;flex-wrap:wrap}
 .tag{font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;background:#EEF1F7;color:var(--ink-2)}
 .tag-teal{background:var(--teal-soft);color:var(--teal-dark)}.tag-violet{background:#ECE6FB;color:var(--violet)}.tag-orange{background:#FFEDD5;color:var(--orange-dark)}.tag-ok{background:var(--ok-soft);color:var(--ok)}.tag-warn{background:var(--warn-soft);color:var(--warn)}
-.when{flex:0 0 auto;font-size:13px;color:var(--muted);min-width:56px;text-align:right}
+.when{flex:0 0 auto;white-space:nowrap;font-size:13px;color:var(--muted);min-width:56px;text-align:right}
 @media (max-width:640px){.job-row .tags{display:none}}
 .job-card{display:flex;gap:16px;padding:20px;background:#fff;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink)}
 .job-card:hover{border-color:var(--ink);color:var(--ink)}

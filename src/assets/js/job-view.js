@@ -24,21 +24,15 @@ export function avatar(j) {
   const [bg, fg] = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
   return `<span class="avatar" style="background:${bg};color:${fg}" aria-hidden="true">${esc((name.replace(/[^\p{L}]/gu, '')[0] || '?').toUpperCase())}</span>`;
 }
-// Día del calendario en Paraguay (YYYY-MM-DD), igual para todos los visitantes.
-const PY_DAY = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { return null; } })();
-const dayNumber = (date) => {
-  const ymd = PY_DAY ? PY_DAY.format(date) : new Date(date - 3 * 3600000).toISOString().slice(0, 10);
-  return Math.round(Date.parse(ymd + 'T00:00:00Z') / 86400000);
-};
-// Cuenta días de calendario (no bloques de 24 h): una vacancia de ayer a la noche dice «Ayer», no «Hoy».
-export function whenLabel(iso, t = id, now = Date.now()) {
+// Fecha de publicación en el sitio, en hora de Paraguay: DD/MM/AAAA (ej. 11/12/2026).
+const PY_DATE = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { return null; } })();
+export function whenLabel(iso) {
   if (!iso) return '';
   const pub = new Date(iso);
   if (isNaN(pub)) return '';
-  const d = dayNumber(new Date(now)) - dayNumber(pub);
-  if (d <= 0) return t('Hoy');
-  if (d === 1) return t('Ayer');
-  return `${t('Hace')} ${d} ${t('días')}`;
+  const ymd = PY_DATE ? PY_DATE.format(pub) : new Date(pub - 3 * 3600000).toISOString().slice(0, 10);
+  const [y, m, d] = ymd.split('-');
+  return `${d}/${m}/${y}`;
 }
 export function expiresLabel(iso, t = id) {
   const d = Math.ceil((new Date(iso) - Date.now()) / 86400000);
