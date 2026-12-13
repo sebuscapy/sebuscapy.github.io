@@ -45,6 +45,8 @@ export async function renderOgImages(jobs, OUT) {
   const render = (svg) => new Resvg(svg, { font, fitTo: { mode: 'width', value: 1200 } }).render().asPng();
   await mkdir(join(OUT, 'assets/img/og'), { recursive: true });
   await writeFile(join(OUT, 'assets/img/og-default.png'), render(ogSvg({ title: 'Trabajo en todo el Paraguay', chips: ['263 ciudades', 'Gratis', 'ES / PT'], rosette })));
+  // Imagem dos posts de resumo do LinkedIn (várias vagas num post só).
+  await writeFile(join(OUT, 'assets/img/og-resumo.png'), render(ogSvg({ title: 'Nuevas vacancias en Paraguay', chips: ['Todo el país', 'Gratis'], rosette })));
   const map = {};
   for (const j of jobs) {
     const chips = [j.city, MOD[j.modality], DOCS[j.documents]].filter(Boolean).slice(0, 3);

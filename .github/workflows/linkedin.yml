@@ -1,15 +1,20 @@
-# Publica en LinkedIn, una por hora, las vacancias nuevas de empresas y de la búsqueda diaria (mínimo 1 hora después de salir en el sitio; de 9h a 21h, máx. 10 por día, siempre con imagen; dentro del plan gratis de Make: 3 operaciones por post (webhook, descargar imagen, LinkedIn), 10×3×31 = 930 de 1.000/mes), a través de un webhook de Make (plan gratis).
-# Fica DESLIGADO até existir a variável do repositório LINKEDIN_ATIVO = true
-# e o segredo MAKE_WEBHOOK_URL (endereço do webhook do cenário do Make que publica na página).
+# Publica en la página de LinkedIn las vacancias nuevas, por un webhook de Make (plan gratis), siempre con imagen.
+# Quien dispara es el pg_cron de Supabase (horario de Paraguay = Brasília, UTC-3):
+#  - individual: 1 vacancia a las 9h05, 11h05, 12h35, 14h05, 15h35, 18h05, 19h35 y 21h05 (máx. 8 por día);
+#  - resumo-noite a las 10h00: un post con hasta 10 vacancias que entraron ayer entre 13h y 23h59 y no salieron;
+#  - resumo-manha a las 16h30: un post con hasta 10 vacancias que entraron hoy entre 0h y 13h y no salieron.
+# Créditos de Make: 3 por post (webhook, descargar imagen, LinkedIn). 10 posts × 3 × 31 = 930 de 1.000/mes.
+# Termina sola después de LINKEDIN_ATE. Fica DESLIGADO sem a variável LINKEDIN_ATIVO = true e o segredo MAKE_WEBHOOK_URL.
 # Para pausar: apague a variável LINKEDIN_ATIVO ou ponha LINKEDIN_PAUSA = true.
 name: Publicar en LinkedIn
 on:
-  schedule:
-    # 1 por hora, das 9h05 às 21h05 (UTC-3) = 13 execuções; o script limita a 10 por dia.
-    # O horário do GitHub não dispara neste repositório: quem dispara é o pg_cron do Supabase (github-linkedin).
-    - cron: '5 0,12-23 * * *'
   workflow_dispatch:
     inputs:
+      modo:
+        description: 'individual = 1 vacancia; resumo-manha / resumo-noite = varias vacancias en un post'
+        type: choice
+        options: [individual, resumo-manha, resumo-noite]
+        default: individual
       teste:
         description: 'Enviar UMA publicação de teste ao Make (publica de verdade na página do LinkedIn)'
         type: boolean
@@ -49,6 +54,9 @@ jobs:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
           LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
           LINKEDIN_ENSAIO: ${{ inputs.ensaio }}
+          LINKEDIN_MODO: ${{ inputs.modo || 'individual' }}
+          LINKEDIN_MAX_DIA: '8'
+          LINKEDIN_ATE: '2027-04-12'
       - name: Guardar o que já foi postado
         if: ${{ always() && !inputs.teste }}
         run: |

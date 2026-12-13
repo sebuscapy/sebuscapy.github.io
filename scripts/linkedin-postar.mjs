@@ -7,6 +7,13 @@
 //  - Sem esse segredo, roda em "ensaio": mostra o que postaria e não envia nada.
 //  - LINKEDIN_PAUSA=true (variável do repositório) pausa tudo.
 //
+// Modos (LINKEDIN_MODO):
+//  - individual (padrão): 1 vaga por execução, no máximo 8 por dia.
+//  - resumo-manha (16h30): um post com até 10 vagas que entraram hoje entre 0h e 13h e ainda não saíram.
+//  - resumo-noite (10h): um post com até 10 vagas que entraram ontem entre 13h e 23h59 e ainda não saíram.
+//  Horários no fuso do Paraguai (igual ao de Brasília). Vaga que entra num resumo não ganha post individual.
+//  Depois de LINKEDIN_ATE (AAAA-MM-DD) não publica mais nada.
+//
 // Uso:  node scripts/linkedin-postar.mjs            (ensaio ou envio, conforme haja token)
 //       VACANCIAS_JSON=ruta.json node scripts/linkedin-postar.mjs   (teste com datos locales)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -22,15 +29,26 @@ const ESTADO = process.env.ESTADO_JSON || 'data/linkedin-publicadas.json';
 const ESPERA_MIN = Number(process.env.LINKEDIN_ESPERA_MIN ?? 60);      // 1 hora después de publicada
 const JANELA_H = Number(process.env.LINKEDIN_JANELA_H ?? 48);          // não posta vagas mais antigas que isso
 const MAX_EXECUCAO = Number(process.env.LINKEDIN_MAX_EXECUCAO ?? 1);   // posts por execução
-const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 10);             // posts por dia
+const MAX_DIA = Number(process.env.LINKEDIN_MAX_DIA ?? 8);              // posts individuais por dia
+const MAX_RESUMO = Number(process.env.LINKEDIN_MAX_RESUMO ?? 10);      // vagas por post de resumo
+const MODO = process.env.LINKEDIN_MODO || 'individual';
+const ATE = process.env.LINKEDIN_ATE || '';
 const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
 if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUSA=true). Nada a fazer.'); process.exit(0); }
+if (!['individual', 'resumo-manha', 'resumo-noite'].includes(MODO)) { console.error(`Modo desconhecido: ${MODO}`); process.exit(1); }
+
+// Data e hora no Paraguai, como texto 'AAAA-MM-DDTHH:MM' (dá para comparar como texto).
+const PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const local = (d) => { const p = Object.fromEntries(PY.formatToParts(new Date(d)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const HOJE = local(Date.now()).slice(0, 10);
+const ONTEM = local(Date.now() - 86400e3).slice(0, 10);
+if (ATE && HOJE > ATE) { console.log(`Período encerrado em ${ATE}. Nada a fazer.`); process.exit(0); }
 
 async function vagas() {
   if (process.env.VACANCIAS_JSON) return JSON.parse(await readFile(process.env.VACANCIAS_JSON, 'utf8'));
-  const url = `${CONFIG.SUPABASE_URL}/rest/v1/public_jobs?select=*&order=published_at.desc&limit=100`;
+  const url = `${CONFIG.SUPABASE_URL}/rest/v1/public_jobs?select=*&order=published_at.desc&limit=300`;
   const r = await fetch(url, { headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` } });
   if (!r.ok) throw new Error(`No se pudo leer public_jobs: ${r.status}`);
   return r.json();
@@ -44,11 +62,11 @@ async function gravarEstado(e) {
   await writeFile(ESTADO, JSON.stringify(e, null, 2) + '\n');
 }
 
-async function postar(j, texto) {
+async function postar(j, texto, imagem) {
   const base = CONFIG.SITE_URL.replace(/\/$/, '');
-  const link = `${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
+  const link = j.link || `${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
   // Todo post leva imagem: a mesma imagem de compartilhamento (1200x630) que o site gera para a vaga.
-  const image = `${base}/assets/img/og/${encodeURIComponent(j.slug)}.png`;
+  const image = imagem || `${base}/assets/img/og/${encodeURIComponent(j.slug)}.png`;
   const img = await fetch(image, { method: 'HEAD' }).catch(() => null);
   if (!img?.ok) { const e = new Error(`imagem ainda não está no site (${image})`); e.semImagem = true; throw e; }
   const r = await fetch(WEBHOOK, {
@@ -65,35 +83,84 @@ async function postar(j, texto) {
 const agora = Date.now();
 const estado = await lerEstado();
 estado.publicadas ||= {};
-const hoje = Object.values(estado.publicadas).filter((p) => agora - new Date(p.em).getTime() < 24 * 3600e3).length;
-
-// public_jobs só mostra vagas publicadas e não vencidas (sem coluna de estado)
-const devidas = (await vagas()).map((j) => ({ ...j, status: 'published' }))
-  .filter((j) => canPost(j) && !estado.publicadas[j.id])
-  .filter((j) => j.published_at && agora - new Date(j.published_at).getTime() >= ESPERA_MIN * 60e3 && agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3)
+estado.resumos ||= {};
+const base = CONFIG.SITE_URL.replace(/\/$/, '');
+const todas = (await vagas()).map((j) => ({ ...j, status: 'published' }))   // public_jobs só mostra vagas publicadas e não vencidas
+  .filter((j) => canPost(j) && !estado.publicadas[j.id] && j.published_at)
   .sort((a, b) => new Date(a.published_at) - new Date(b.published_at));
 
-const cota = Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje));
-const vez = ENSAIO ? devidas.slice(0, cota) : devidas.slice(0, cota ? cota + 5 : 0);   // folga para pular vagas sem imagem
-console.log(`${devidas.length} vaga(s) no ponto; hoje já foram ${hoje}; esta execução: até ${cota}${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.`);
+if (MODO === 'individual') await individual(); else await resumo();
 
-let falhou = false;
-let feitas = 0;
-for (const j of vez) {
-  if (feitas >= cota) break;
-  const texto = linkedinPost(j, CONFIG.SITE_URL);
-  if (ENSAIO) { console.log(`\n--- ${j.slug} ---\n${texto}\n`); continue; }
+async function individual() {
+  // Conta só os posts individuais das últimas 24 horas (as vagas que saíram em resumo não contam).
+  const hoje = Object.values(estado.publicadas).filter((p) => !p.resumo && p.em && agora - new Date(p.em).getTime() < 24 * 3600e3).length;
+  const devidas = todas.filter((j) => agora - new Date(j.published_at).getTime() >= ESPERA_MIN * 60e3 && agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3);
+  const cota = Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje));
+  const vez = ENSAIO ? devidas.slice(0, cota) : devidas.slice(0, cota ? cota + 5 : 0);   // folga para pular vagas sem imagem
+  console.log(`${devidas.length} vaga(s) no ponto; hoje já foram ${hoje}; esta execução: até ${cota}${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.`);
+  let falhou = false;
+  let feitas = 0;
+  for (const j of vez) {
+    if (feitas >= cota) break;
+    const texto = linkedinPost(j, CONFIG.SITE_URL);
+    if (ENSAIO) { console.log(`\n--- ${j.slug} ---\n${texto}\n`); continue; }
+    try {
+      const urn = await postar(j, texto);
+      estado.publicadas[j.id] = { em: new Date().toISOString(), urn, slug: j.slug };
+      feitas++;
+      console.log(`Publicada: ${j.slug} -> ${urn}`);
+    } catch (e) {
+      console.error(`Falhou ${j.slug}: ${e.message}`);
+      if (e.semImagem) continue;   // tenta de novo na próxima execução, quando o site já tiver a imagem
+      falhou = true;
+      if (e.status === 401 || e.status === 403 || e.status === 410 || e.status === 429) break;   // webhook inválido/desligado ou limite: não insiste
+    }
+  }
+  if (!ENSAIO) await gravarEstado(estado);
+  process.exit(falhou ? 1 : 0);
+}
+
+async function resumo() {
+  const manha = MODO === 'resumo-manha';
+  const dia = manha ? HOJE : ONTEM;
+  const chave = `${dia}-${MODO}`;
+  if (estado.resumos[chave]) { console.log(`O resumo ${chave} já foi publicado. Nada a fazer.`); process.exit(0); }
+  const naJanela = todas.filter((j) => {
+    const l = local(j.published_at);
+    return l.slice(0, 10) === dia && (manha ? l.slice(11) < '13:00' : l.slice(11) >= '13:00');
+  });
+  if (!naJanela.length) { console.log(`Resumo ${chave}: nenhuma vaga pendente. Nada é publicado (nenhum crédito gasto).`); process.exit(0); }
+  const { texto, incluidas } = textoResumo(naJanela, manha);
+  console.log(`Resumo ${chave}: ${naJanela.length} vaga(s) pendente(s), ${incluidas.length} no post${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${texto}\n`);
+  if (ENSAIO) process.exit(0);
   try {
-    const urn = await postar(j, texto);
-    estado.publicadas[j.id] = { em: new Date().toISOString(), urn, slug: j.slug };
-    feitas++;
-    console.log(`Publicada: ${j.slug} -> ${urn}`);
+    const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, `${base}/assets/img/og-resumo.png`);
+    const em = new Date().toISOString();
+    for (const j of incluidas) estado.publicadas[j.id] = { em, urn, slug: j.slug, resumo: chave };
+    estado.resumos[chave] = { em, urn, vagas: incluidas.length };
+    await gravarEstado(estado);
+    console.log(`Resumo publicado: ${chave} -> ${urn}`);
   } catch (e) {
-    console.error(`Falhou ${j.slug}: ${e.message}`);
-    if (e.semImagem) continue;   // tenta de novo na próxima execução, quando o site já tiver a imagem
-    falhou = true;
-    if (e.status === 401 || e.status === 403 || e.status === 410 || e.status === 429) break;   // webhook inválido/desligado ou limite: não insiste
+    console.error(`Falhou o resumo ${chave}: ${e.message}`);
+    process.exit(1);
   }
 }
-if (!ENSAIO) await gravarEstado(estado);
-process.exit(falhou ? 1 : 0);
+
+function textoResumo(lista, manha) {
+  const linha = (j) => `• ${j.title} – ${j.city}: ${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
+  const montar = (inc, resto) => [
+    manha ? 'Nuevas vacancias en Paraguay publicadas esta mañana 👇' : 'Nuevas vacancias en Paraguay publicadas ayer por la tarde 👇',
+    '',
+    ...inc.map(linha),
+    resto ? `\nY ${resto === 1 ? 'otra vacancia' : `otras ${resto} vacancias`} en ${base}/vacancias.html?utm_source=linkedin` : null,
+    '',
+    'Postularte es gratis. Nunca pagues para conseguir un empleo.',
+    `Más vacancias en todo el Paraguay: ${base}/`,
+    '',
+    '#Paraguay #Empleo #Vacancias #TrabajoEnParaguay',
+  ].filter((l) => l !== null).join('\n');
+  let inc = lista.slice(0, MAX_RESUMO);
+  let texto = montar(inc, lista.length - inc.length);
+  while (texto.length > 2900 && inc.length > 1) { inc = inc.slice(0, -1); texto = montar(inc, lista.length - inc.length); }   // limite do LinkedIn: 3.000 caracteres
+  return { texto, incluidas: inc };
+}
