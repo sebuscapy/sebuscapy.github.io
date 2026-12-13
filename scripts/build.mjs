@@ -147,6 +147,9 @@ const jobs = await fetchJobs();
 const descripcionPropia = (j) => !/publicada en LinkedIn\. Los detalles completos/.test(j.description || '') && (j.description || '').length >= 100;
 const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
+// Duas vagas com o mesmo cargo e a mesma cidade teriam o mesmo título no Google: nesses casos o título leva a empresa.
+const tituloBase = (j) => `${j.title} en ${placeName(j.city)}`.toLowerCase();
+const repetidos = jobs.reduce((m, j) => m.set(tituloBase(j), (m.get(tituloBase(j)) || 0) + 1), new Map());
 for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
   const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
@@ -155,7 +158,7 @@ for (const j of jobs) {
   // Todo se reemplaza en una sola pasada y con una función: así el texto que escribe la empresa nunca se vuelve a
   // interpretar como marcador ({{...}}) ni como patrón de reemplazo ($`, $&).
   const values = {
-    title: esc(`${j.title} en ${lugar} | Se Busca PY`),
+    title: esc(`${j.title} en ${lugar}${repetidos.get(tituloBase(j)) > 1 && company ? `, ${company}` : ''} | Se Busca PY`),
     description: esc(descr),
     og_title: esc(`Se busca: ${j.title} en ${lugar}`),
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,

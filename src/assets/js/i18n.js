@@ -6,8 +6,24 @@ import { salaryLabel } from './salary.js';
 export function lang() { return document.documentElement.dataset.lang || 'es'; }
 export function t(es) { return lang() === 'pt' ? (PT[es] ?? es) : es; }
 
+// Título da aba: o original em espanhol fica guardado; em português usa o dicionário ou, nas páginas de vagas
+// e de empresas, troca só as palavras fixas («en» → «em»). O cargo é texto da vaga e não se traduz.
+let tituloEs = null, tituloPosto = null;
+function titlePt(es) {
+  if (PT[es]) return PT[es];
+  return es.replace(/^Vacancias de (.+) en Paraguay \| Se Busca PY$/, 'Vagas de $1 no Paraguai | Se Busca PY')
+    .replace(/ en Paraguay(,| \|)/, ' no Paraguai$1')
+    .replace(/^(.+) en (.+ \| Se Busca PY)$/, '$1 em $2');
+}
+function applyTitle(pt) {
+  if (document.title !== tituloPosto) tituloEs = document.title; // a página mudou o título por conta própria
+  tituloPosto = pt ? titlePt(tituloEs) : tituloEs;
+  document.title = tituloPosto;
+}
+
 export function applyI18n(root = document) {
   const pt = lang() === 'pt';
+  applyTitle(pt);
   root.querySelectorAll('[data-i18n]').forEach((el) => {
     if (!el.dataset.es) el.dataset.es = el.textContent.trim();
     el.textContent = pt ? (PT[el.dataset.es] ?? el.dataset.es) : el.dataset.es;
