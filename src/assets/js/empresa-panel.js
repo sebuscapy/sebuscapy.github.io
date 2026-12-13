@@ -1,6 +1,6 @@
 import './noframe.js';
 import { boot } from './app.js';
-import { mfaState, session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
+import { mfaState, session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, deleteMyJob, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { openStats } from './stats.js';
@@ -67,7 +67,7 @@ async function load() {
     return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
       <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
       <td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
-      <td style="white-space:nowrap">${['published', 'review'].includes(j.status) && !suspended ? `<button class="btn btn-line btn-sm" data-edit="${j.id}">${esc(t('Editar'))}</button> ` : ''}${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}</td></tr>`;
+      <td style="white-space:nowrap">${['published', 'review'].includes(j.status) && !suspended ? `<button class="btn btn-line btn-sm" data-edit="${j.id}">${esc(t('Editar'))}</button> ` : ''}${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}${['rejected', 'removed'].includes(j.status) ? '' : ` <button class="btn btn-danger btn-sm" data-delete="${j.id}">${esc(t('Eliminar'))}</button>`}</td></tr>`;
   }).join('') : `<tr><td colspan="6" class="muted">${esc(t('Todavía no publicaste vacancias.'))}</td></tr>`;
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
@@ -111,6 +111,19 @@ document.addEventListener('click', async (e) => {
   const st = e.target.closest('[data-stats]');
   if (st) { openStats({ title: jobs.find((j) => j.id === st.dataset.stats)?.title || '', load: () => jobStats(st.dataset.stats), lang: lang() }); return; }
   const c = e.target.closest('[data-close]'); const r = e.target.closest('[data-renew]'); const h = e.target.closest('[data-hire]');
+  const del = e.target.closest('[data-delete]');
+  if (del) {
+    // Dos toques: borrar no se deshace.
+    if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = t('Tocá de nuevo para eliminar para siempre'); return; }
+    del.disabled = true;
+    try {
+      const r = await deleteMyJob(del.dataset.delete);
+      if (r === 'ok') { if (del.dataset.delete === editing) stopEdit(); toast(t('Vacancia eliminada')); load(); return; }
+      toast(t(r === 'denunciada' ? 'Esta vacancia recibió denuncias y no se puede eliminar. Podés cerrarla: sale del sitio igual.' : r === 'recurso' ? 'Esta vacancia tiene una apelación abierta. Esperá la respuesta antes de eliminarla.' : 'Esta vacancia fue retirada por la moderación y queda guardada.'));
+      load();
+    } catch { del.disabled = false; toast(t('No se pudo eliminar. Probá de nuevo.')); }
+    return;
+  }
   try {
     if (c) { if (c.dataset.close === editing) stopEdit(); await setMyJobStatus(c.dataset.close, 'closed'); toast(t('Vacancia cerrada')); load(); }
     if (r) { await setMyJobStatus(r.dataset.renew, 'renew', 30); toast(t('Vacancia renovada')); load(); }

@@ -191,6 +191,12 @@ export async function answerHire(jobId, answer) {
   const c = await sb();
   must(await c.from('hire_answers').upsert({ job_id: jobId, answer }));
 }
+// Borra de verdad una vacancia propia. Devuelve 'ok' o el motivo por el que no se puede ('denunciada', 'recurso', 'moderada').
+export async function deleteMyJob(id) {
+  if (DEMO) { const st = demoState(); st.jobs = st.jobs.filter((x) => x.id !== id); return 'ok'; }
+  const c = await sb();
+  return must(await c.rpc('delete_my_job', { p_job: id }));
+}
 export async function myAppeals() {
   if (DEMO) return demoState().myAppeals;
   const c = await sb();

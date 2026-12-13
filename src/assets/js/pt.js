@@ -408,4 +408,11 @@ export default {
 "Llegaste al límite de 30 vacancias por día. Probá de nuevo mañana.": "Você chegou ao limite de 30 vagas por dia. Tente de novo amanhã.",
 "En una vacancia confidencial, el dominio del correo o del link de postulación puede mostrar qué empresa es.": "Em uma vaga confidencial, o domínio do e-mail ou do link de candidatura pode revelar qual é a empresa.",
 "Los cambios en una vacancia publicada se revisan antes de volver a salir. Máximo 30 vacancias nuevas por día.": "Alterações em uma vaga publicada são revisadas antes de voltar ao ar. No máximo 30 vagas novas por dia.",
+"Eliminar": "Excluir",
+"Tocá de nuevo para eliminar para siempre": "Toque de novo para excluir para sempre",
+"Vacancia eliminada": "Vaga excluída",
+"Esta vacancia recibió denuncias y no se puede eliminar. Podés cerrarla: sale del sitio igual.": "Esta vaga recebeu denúncias e não pode ser excluída. Você pode encerrá-la: ela sai do site do mesmo jeito.",
+"Esta vacancia tiene una apelación abierta. Esperá la respuesta antes de eliminarla.": "Esta vaga tem um recurso aberto. Aguarde a resposta antes de excluí-la.",
+"Esta vacancia fue retirada por la moderación y queda guardada.": "Esta vaga foi retirada pela moderação e fica guardada.",
+"No se pudo eliminar. Probá de nuevo.": "Não foi possível excluir. Tente de novo.",
 };
