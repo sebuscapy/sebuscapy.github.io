@@ -1,5 +1,13 @@
 // Traducciones al portugués (clave: texto en español)
 export default {
+"Gratis para empresas": "Grátis para empresas",
+"Publicá tus vacancias sin costo": "Publique suas vagas sem custo",
+"Gratis para quien busca trabajo": "Grátis para quem procura emprego",
+"Nunca te pedimos dinero": "Nunca pedimos dinheiro",
+"Vacancias en todo el Paraguay": "Vagas em todo o Paraguai",
+"En las 263 ciudades": "Nas 263 cidades",
+"vacancia abierta hoy": "vaga aberta hoje",
+"vacancias abiertas hoy": "vagas abertas hoje",
 "15 días": "15 dias",
 "30 días": "30 dias",
 "45 días": "45 dias",
