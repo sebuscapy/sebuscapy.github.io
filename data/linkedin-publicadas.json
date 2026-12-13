@@ -95,7 +95,73 @@
       "em": "2026-12-13T12:05:10.228Z",
       "urn": "make-2026-12-13T12:05:10.227Z",
       "slug": "auxiliar-de-deposito-ciudad-del-este-546fb2"
+    },
+    "bf576614-0d98-4f4f-9686-28319ba9ac69": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "analista-de-datos-remoto-asuncion-bf5766",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "2eca8b87-8353-4b5b-bc8b-173374d61ff2": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "asesor-a-de-lubricantes-casa-central-asuncion-2eca8b",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "9bd9301f-ae03-4edb-9ef5-cc5db9bbc3bc": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "ejecutivo-a-de-desarrollo-de-negocios-latam-asuncion-9bd930",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "19ce5182-21ee-429e-a35c-0d8ffff825e3": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "devops-engineer-remoto-encarnacion-19ce51",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "673a3f02-c97a-44d7-8091-1c1e9f8b1c62": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "ingeniero-a-civil-remoto-asuncion-673a3f",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "a6432392-bfa2-4f19-a7b2-2c04547067ea": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "contador-a-senior-remoto-asuncion-a64323",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "243c8958-9b83-4666-9644-9ad2d1cc375f": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "especialista-legal-ciudad-del-este-243c89",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "2db11241-54e2-44a6-93a2-f5f6e1219ff8": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "vendedor-a-de-repuestos-y-accesorios-san-lorenzo-2db112",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "e768d1be-e13a-4b6f-8b61-7902bcdf384d": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "ejecutivo-a-de-canales-small-b2b-encarnacion-e768d1",
+      "resumo": "2026-12-12-resumo-noite"
+    },
+    "828ee006-8f4c-44f1-87f2-3dd37deae2f7": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "slug": "secretaria-ciudad-del-este-828ee0",
+      "resumo": "2026-12-12-resumo-noite"
     }
   },
-  "resumos": {}
+  "resumos": {
+    "2026-12-12-resumo-noite": {
+      "em": "2026-12-13T13:00:10.117Z",
+      "urn": "make-2026-12-13T13:00:10.117Z",
+      "vagas": 10
+    }
+  }
 }
