@@ -1,7 +1,7 @@
 // Texto de post para o LinkedIn a partir de uma vaga publicada por uma empresa.
 // Sem dependências do navegador: dá para testar com node.
 import { salaryLabel } from './salary.js';
-import { MODALITY } from './job-view.js';
+import { MODALITY, SIN_CIUDAD, placeName } from './job-view.js';
 
 const keep = (s) => s;
 const hashtag = (s) => '#' + String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
@@ -21,13 +21,13 @@ export function linkedinPost(j, siteUrl) {
   const empresa = j.confidential ? 'Empresa confidencial verificada' : (j.companies?.name || j.company_name || j.source_company || '');
   const salario = j.salary ? salaryLabel(j.salary, keep) : 'Salario a convenir';
   const modalidad = MODALITY[j.modality] ? `, ${MODALITY[j.modality].toLowerCase()}` : '';
-  const tags = ['#Paraguay', '#Empleo', '#Vacancias', j.city ? hashtag(j.city) : ''].filter((t) => t.length > 1);
+  const tags = ['#Paraguay', '#Empleo', '#Vacancias', j.city && j.city !== SIN_CIUDAD ? hashtag(j.city) : ''].filter((t) => t.length > 1);
   // null = linha que não existe; '' = linha em branco
   return [
-    `Vacancia en ${j.city}: ${j.title}`,
+    j.city === SIN_CIUDAD ? `Vacancia en Paraguay (ciudad a confirmar): ${j.title}` : `Vacancia en ${j.city}: ${j.title}`,
     '',
     empresa ? `Empresa: ${empresa}` : null,
-    `Lugar: ${j.city}${modalidad}`,
+    `Lugar: ${j.city === SIN_CIUDAD ? 'ciudad no informada en el anuncio' : placeName(j.city)}${modalidad}`,
     `Salario: ${salario}`,
     j.wants_portuguese ? 'Se valora hablar portugués.' : null,
     '',

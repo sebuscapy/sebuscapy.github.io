@@ -19,6 +19,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { canPost, linkedinPost } from '../src/assets/js/linkedin-post.js';
+import { placeName } from '../src/assets/js/job-view.js';
 
 // config.js é para o navegador (usa `location`), então aqui só se leem os valores públicos do texto.
 const cfgTxt = await readFile(new URL('../src/assets/js/config.js', import.meta.url), 'utf8');
@@ -147,7 +148,7 @@ async function resumo() {
 }
 
 function textoResumo(lista, manha) {
-  const linha = (j) => `• ${j.title} – ${j.city}: ${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
+  const linha = (j) => `• ${j.title} – ${placeName(j.city)}: ${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
   const montar = (inc, resto) => [
     manha ? 'Nuevas vacancias en Paraguay publicadas esta mañana 👇' : 'Nuevas vacancias en Paraguay publicadas ayer por la tarde 👇',
     '',

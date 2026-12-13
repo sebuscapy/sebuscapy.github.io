@@ -1,7 +1,7 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
 import { boot } from './app.js';
 import { listJobs } from './api.js';
-import { jobCard, AREAS } from './job-view.js';
+import { jobCard, AREAS, SIN_CIUDAD, cityLabel } from './job-view.js';
 import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
 import { t, applyI18n } from './i18n.js';
 import { $, $$, esc, debounce } from './lib.js';
@@ -48,7 +48,7 @@ function syncUrl() {
 function renderCities() {
   const sel = $('#sel-ciudades');
   const many = state.cities.length > 6;
-  sel.innerHTML = (many ? state.cities.slice(0, 5) : state.cities).map((c) => `<button type="button" class="sel-chip" data-rm="${esc(c)}" aria-label="${esc(t('Quitar'))} ${esc(c)}">${esc(c === 'Remoto' ? t('Remoto') : c)} ×</button>`).join('') +
+  sel.innerHTML = (many ? state.cities.slice(0, 5) : state.cities).map((c) => `<button type="button" class="sel-chip" data-rm="${esc(c)}" aria-label="${esc(t('Quitar'))} ${esc(c)}">${esc(c === 'Remoto' ? t('Remoto') : cityLabel(c, t))} ×</button>`).join('') +
     (many ? `<button type="button" class="sel-chip" data-rm="*">+${state.cities.length - 5} ×</button>` : '');
   const q = $('#buscar-ciudad').value;
   const box = $('#ciudades-res');
@@ -58,6 +58,7 @@ function renderCities() {
       : `<span class="muted" style="font-size:14px">${esc(t('Ninguna ciudad coincide. Revisá cómo se escribe.'))}</span>`;
   } else {
     box.innerHTML = `<label class="check"><input type="checkbox" data-city="Remoto" ${state.cities.includes('Remoto') ? 'checked' : ''}><span data-i18n>Remoto o desde casa</span></label>
+      <label class="check"><input type="checkbox" data-city="${SIN_CIUDAD}" ${state.cities.includes(SIN_CIUDAD) ? 'checked' : ''}><span data-i18n>${SIN_CIUDAD}</span></label>
       <span class="muted" style="font-size:13px;font-weight:600;margin-top:6px;display:block" data-i18n>Por departamento</span>
       <div class="dept-acc" style="margin-top:6px">${Object.keys(py.PY).map((d) => {
         const on = py.PY[d].filter((n) => state.cities.includes(n)).length; const open = state.openDept === d;
@@ -96,7 +97,7 @@ async function run(append = false) {
   try {
     const { rows, total } = await listJobs({ ...state, limit: 20 });
     last = append ? [...last, ...rows] : rows;
-    const where = state.cities.length ? (state.cities.length <= 3 ? state.cities.map((c) => (c === 'Remoto' ? t('Remoto') : c)).join(', ') : `${state.cities.length} ${t('ciudades')}`) : t('todo el país');
+    const where = state.cities.length ? (state.cities.length <= 3 ? state.cities.map((c) => (c === 'Remoto' ? t('Remoto') : cityLabel(c, t))).join(', ') : `${state.cities.length} ${t('ciudades')}`) : t('todo el país');
     $('#titulo').textContent = `${total} ${t(total === 1 ? 'vacancia en' : 'vacancias en')} ${where}`;
     if (!last.length) {
       const first = py.ALL.find((c) => state.cities.includes(c.name));

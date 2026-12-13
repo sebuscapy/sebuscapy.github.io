@@ -1,5 +1,7 @@
 // Traducciones al portugués (clave: texto en español)
 export default {
+"Ciudad no informada": "Cidade não informada",
+"consultá la ubicación en el anuncio original": "confira o local no anúncio original",
 "Seguinos en LinkedIn": "Siga-nos no LinkedIn",
 "Recibí las vacancias nuevas todos los días en LinkedIn": "Receba as vagas novas todos os dias no LinkedIn",
 "Seguir en LinkedIn": "Seguir no LinkedIn",

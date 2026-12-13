@@ -13,6 +13,12 @@ export const DOCS = {
 export const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
 const LOCK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
+// Vacancias cuyo anuncio original no dice la ciudad: se guardan con este valor y se pueden filtrar aparte.
+export const SIN_CIUDAD = 'Ciudad no informada';
+export const cityLabel = (city, t = id) => (city === SIN_CIUDAD ? t(SIN_CIUDAD) : city);
+// Lugar para frases como «Vendedor en …» (títulos, LinkedIn): nunca «en Ciudad no informada».
+export const placeName = (city) => (city === SIN_CIUDAD ? 'Paraguay' : city);
+
 export function companyLabel(j, t = id) {
   if (j.confidential) return t('Empresa confidencial verificada');
   return j.company_name || t('Empresa');
@@ -61,7 +67,7 @@ export function jobUrl(j, root = '') { return `${root}vacancia/${encodeURICompon
 export function jobRow(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-row" href="${jobUrl(j, root)}">${avatar(j)}
-    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(j.city)}</span></span>
+    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(cityLabel(j.city, t))}</span></span>
     <span class="tags">${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}<span class="tag">${esc(t(MODALITY[j.modality]))}</span></span>
     <span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -70,7 +76,7 @@ export function jobCard(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
     <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
-      <span class="meta"><span>${esc(j.city)}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary ? salaryLabel(j.salary, t) : t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="meta"><span>${esc(cityLabel(j.city, t))}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary ? salaryLabel(j.salary, t) : t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
       <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -94,7 +100,7 @@ function applyDialog(j, company) {
   ];
   return `<dialog id="d-postular" aria-labelledby="t-postular" style="width:min(520px,92vw);border:0;border-radius:18px;padding:24px;color:#10204A">
   <div style="display:flex;flex-direction:column;gap:14px">
-    <div><h2 id="t-postular" style="margin:0;font-size:22px;font-weight:800">${esc(j.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(company)}, ${esc(j.city)}</p></div>
+    <div><h2 id="t-postular" style="margin:0;font-size:22px;font-weight:800">${esc(j.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(company)}, ${esc(placeName(j.city))}</p></div>
     <div style="background:#FFF1E6;border:1px solid #FDBA74;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
       <span style="font-size:14px;font-weight:600">${I('Enviá tu currículum a este correo')}</span>
       <strong id="correo" style="font-size:18px;overflow-wrap:anywhere;user-select:all">${esc(j.apply_email)}</strong>
@@ -121,7 +127,7 @@ export function jobJsonLd(j, siteUrl) {
     datePosted: (j.published_at || new Date().toISOString()).slice(0, 10),
     validThrough: j.expires_at,
     hiringOrganization: j.confidential || !j.company_name ? { '@type': 'Organization', name: 'Empresa confidencial', sameAs: siteUrl } : { '@type': 'Organization', name: j.company_name, ...(j.company_website ? { sameAs: j.company_website } : {}) },
-    jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: j.city, ...(j.department ? { addressRegion: j.department } : {}), addressCountry: 'PY' } },
+    jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', ...(j.city !== SIN_CIUDAD ? { addressLocality: j.city } : {}), ...(j.department ? { addressRegion: j.department } : {}), addressCountry: 'PY' } },
     directApply: false,
     url: `${siteUrl}/vacancia/${j.slug}/`,
   };
@@ -157,7 +163,7 @@ export function jobPageBody(j, root, rosette = '') {
         <p style="margin:8px 0 0;font-size:16px;color:#D6DEEE">${esc(company)}${pubDate ? `, <span data-i18n>publicada el</span> <span data-date="${esc(j.published_at)}">${esc(pubDate)}</span>` : ''}, <span data-i18n>vence el</span> <span data-date="${esc(j.expires_at)}">${esc(expDate)}</span></p></div>
     </div>
     <div class="facts-row">
-      <span class="fact">${ICO(P_PIN)}${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}</span>
+      <span class="fact">${ICO(P_PIN)}${j.city === SIN_CIUDAD ? `${I(SIN_CIUDAD)}: ${I('consultá la ubicación en el anuncio original')}` : `${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}`}</span>
       <span class="fact">${ICO(P_BAG)}${I(MODALITY[j.modality])}</span>
       <span class="fact">${ICO(P_MONEY)}${j.salary ? `<span data-salary="${esc(j.salary)}">${esc(j.salary)}</span>` : I('Salario a convenir')}</span>
       ${doc ? `<span class="fact">${ICO(P_DOC)}${I(doc.label)}</span>` : ''}

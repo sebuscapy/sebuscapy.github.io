@@ -7,7 +7,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, placeName } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -150,16 +150,17 @@ const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágene
 for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
   const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
-  const descr = `${j.title} en ${j.city}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
+  const lugar = placeName(j.city);
+  const descr = `${j.title} en ${lugar}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
   // Todo se reemplaza en una sola pasada y con una función: así el texto que escribe la empresa nunca se vuelve a
   // interpretar como marcador ({{...}}) ni como patrón de reemplazo ($`, $&).
   const values = {
-    title: esc(`${j.title} en ${j.city} | Se Busca PY`),
+    title: esc(`${j.title} en ${lugar} | Se Busca PY`),
     description: esc(descr),
-    og_title: esc(`Se busca: ${j.title} en ${j.city}`),
+    og_title: esc(`Se busca: ${j.title} en ${lugar}`),
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
     url,
-    jsonld: descripcionPropia(j) ? jobJsonLd(j, SITE) : '',
+    jsonld: descripcionPropia(j) && j.city !== SIN_CIUDAD ? jobJsonLd(j, SITE) : '',   // Google exige la ciudad
     body: jobPageBody(j, '../../', P.rosette),
   };
   const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
