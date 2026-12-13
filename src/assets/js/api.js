@@ -5,14 +5,12 @@ import { norm } from './lib.js';
 import { browserCountry } from './timezones.js';
 import { salaryText } from './salary.js';
 
-let _sb = null;
-export async function sb() {
-  if (DEMO) return null;
-  if (!_sb) {
-    const { createClient } = await import('./vendor/supabase-js.js') /* la arma scripts/build.mjs */;
-    _sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
-  }
-  return _sb;
+// Se guarda la promesa (no el cliente): dos llamadas simultáneas reciben el mismo cliente, nunca dos.
+let _sbP = null;
+export function sb() {
+  if (DEMO) return Promise.resolve(null);
+  return (_sbP ??= import('./vendor/supabase-js.js') /* la arma scripts/build.mjs */
+    .then(({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } })));
 }
 const must = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -76,7 +74,7 @@ export async function report(jobId, reason, details) {
 }
 
 export async function track(kind, { jobId = null, page = null, source = null } = {}) {
-  if (DEMO) return;
+  if (DEMO || navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
   try {
     const c = await sb();
     await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source, country: browserCountry() });
@@ -390,7 +388,7 @@ function demoState() {
     myAppeals: [],
     suspended: [{ id: 's1', name: '[Empresa de ejemplo D]', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }],
     appeals: [{ id: 1, company_id: 's1', job_id: null, message: 'Los datos son verdaderos. Podemos enviar los documentos de la empresa.', status: 'open', created_at: new Date().toISOString(), companies: { name: '[Empresa de ejemplo D]', status: 'approved', whatsapp: '+595 981 222222', recruiter_name: 'Diana', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }, jobs: null }],
-    pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion.empresab@gmail.com', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
+    pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion@ejemplo.com.py', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
     held: [{ id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' }],
     reports: [{ job_id: 'd6', title: 'Vendedor/a técnico', company: '[Empresa de ejemplo]', slug: 'vendedor-a-tecnico-luque-d6', total: 2, top_reason: 0, first_at: new Date().toISOString(), last_at: new Date().toISOString() }],
   };

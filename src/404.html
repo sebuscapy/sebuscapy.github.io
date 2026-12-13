@@ -17,7 +17,7 @@
   } else {
     const { boot } = await import('{{root}}assets/js/app.js');
     boot();
-    document.getElementById('vacancia').innerHTML = '<div class="wrap section"><div class="empty"><strong data-i18n>No encontramos esta página</strong><a class="btn btn-dark" href="{{root}}" data-i18n>Ir al inicio</a></div></div>';
+    document.getElementById('vacancia').innerHTML = '<div class="wrap section"><div class="empty"><h1 style="font-size:22px;margin:0" data-i18n>No encontramos esta página</h1><a class="btn btn-dark" href="{{root}}" data-i18n>Ir al inicio</a></div></div>';
   }
 </script>
 </body>

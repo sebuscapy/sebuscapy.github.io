@@ -51,6 +51,23 @@ function withCsp(html) {
   return html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 }
 
+// Vista previa al compartir (WhatsApp, Facebook, LinkedIn, X): completa lo que la página no declara,
+// a partir del <title>, la descripción y la dirección canónica.
+function withSocial(html) {
+  const get = (re) => (html.match(re) || [])[1] || '';
+  const title = get(/<title>([^<]*)<\/title>/), desc = get(/<meta name="description" content="([^"]*)"/);
+  const url = get(/<link rel="canonical" href="([^"]*)"/);
+  const add = [];
+  if (!/property="og:title"/.test(html) && title) add.push(`<meta property="og:title" content="${title}">`);
+  if (!/property="og:description"/.test(html) && desc) add.push(`<meta property="og:description" content="${desc}">`);
+  if (!/property="og:image"/.test(html)) add.push(`<meta property="og:image" content="${SITE}/assets/img/og-default.png">`);
+  if (!/property="og:image:width"/.test(html)) add.push('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">');
+  if (!/property="og:url"/.test(html) && url) add.push(`<meta property="og:url" content="${url}">`);
+  if (!/property="og:type"/.test(html)) add.push('<meta property="og:type" content="website">');
+  if (!/name="twitter:card"/.test(html)) add.push('<meta name="twitter:card" content="summary_large_image">');
+  return add.length ? html.replace('</head>', add.join('\n') + '\n</head>') : html;
+}
+
 async function walk(dir) {
   const out = [];
   for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -79,12 +96,13 @@ const pages = [];
 for (const f of await walk(SRC)) {
   const rel = relative(SRC, f);
   if (rel.startsWith('partials') || rel === '_vacancia.html') continue;
+  if (rel.startsWith('assets/js/') && rel.endsWith('.js')) continue;   // el JavaScript lo genera esbuild (más abajo), ya empaquetado
   const dest = join(OUT, rel);
   await mkdir(dirname(dest), { recursive: true });
   if (f.endsWith('.html')) {
     const depth = rel.split('/').length - 1;
     const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
-    await writeFile(dest, withCsp(fill(await readFile(f, 'utf8'), root)));
+    await writeFile(dest, withCsp(withSocial(fill(await readFile(f, 'utf8'), root))));
     if (!/^(404|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
   } else {
     await cp(f, dest);
@@ -99,8 +117,34 @@ await build({
   outfile: join(OUT, 'assets/js/vendor/supabase-js.js'),
 });
 
+// El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
+// app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
+await build({
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro']
+    .map((n) => join(SRC, `assets/js/${n}.js`)),
+  outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
+  minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',
+  plugins: [{ name: 'vendor-externo', setup(b) { b.onResolve({ filter: /vendor\/supabase-js\.js$/ }, () => ({ path: './vendor/supabase-js.js', external: true })); } }],
+});
+
+// Íconos (pestaña, iPhone, Android) a partir del favicon.svg
+{
+  const { Resvg } = await import('@resvg/resvg-js');
+  const svg = await readFile(join(SRC, 'assets/img/favicon.svg'), 'utf8');
+  for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
+    await writeFile(join(OUT, 'assets/img', name), new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
+  }
+  await writeFile(join(OUT, 'site.webmanifest'), JSON.stringify({
+    name: 'Se Busca PY', short_name: 'Se Busca PY', start_url: BASE_PATH, display: 'browser', theme_color: '#10204A', background_color: '#F7F8FB',
+    icons: [{ src: 'assets/img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'assets/img/icon-512.png', sizes: '512x512', type: 'image/png' }],
+  }) + '\n');
+}
+
 // Una página por vacancia
 const jobs = await fetchJobs();
+// Google pide la descripción completa del puesto en JobPosting: el texto modelo (cargo, empresa y ciudad)
+// no lleva datos estructurados, para no arriesgar los resultados enriquecidos de todo el sitio.
+const descripcionPropia = (j) => !/publicada en LinkedIn\. Los detalles completos/.test(j.description || '') && (j.description || '').length >= 100;
 const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
 for (const j of jobs) {
@@ -115,18 +159,19 @@ for (const j of jobs) {
     og_title: esc(`Se busca: ${j.title} en ${j.city}`),
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
     url,
-    jsonld: jobJsonLd(j, SITE),
+    jsonld: descripcionPropia(j) ? jobJsonLd(j, SITE) : '',
     body: jobPageBody(j, '../../', P.rosette),
   };
   const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
   await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
-  await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html);
+  await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html.replace('<script type="application/ld+json"></script>\n', ''));
 }
 
 // sitemap y robots
 const today = new Date().toISOString().slice(0, 10);
-const urls = [...pages.map((p) => `${SITE}/${p}`), ...jobs.map((j) => `${SITE}/vacancia/${j.slug}/`)];
-await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+const urls = [...pages.map((p) => ({ loc: `${SITE}/${p}` })),
+  ...jobs.map((j) => ({ loc: `${SITE}/vacancia/${j.slug}/`, lastmod: String(j.updated_at || j.published_at || today).slice(0, 10) }))];
+await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
 console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${Object.keys(og).length} imágenes para compartir.`);

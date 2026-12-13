@@ -9,4 +9,4 @@ export const CONFIG = {
   CONTACT_EMAIL: 'wadbl@ymail.com',
 };
 // ?demo=1 en la dirección fuerza el modo demostración (para pruebas sin tocar la base real)
-export const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || new URLSearchParams(location.search).has('demo');
+export const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo'));

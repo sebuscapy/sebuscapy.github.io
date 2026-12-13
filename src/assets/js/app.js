@@ -29,10 +29,10 @@ export function boot({ page } = {}) {
   initLang();
   const btn = document.querySelector('.menu-btn');
   const menu = document.getElementById('menu-movil');
-  btn?.addEventListener('click', () => {
-    const open = menu.classList.toggle('open');
-    btn.setAttribute('aria-expanded', String(open));
-  });
+  const setMenu = (open) => { menu.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  btn?.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu?.classList.contains('open')) { setMenu(false); btn.focus(); } });
+  document.addEventListener('click', (e) => { if (menu?.classList.contains('open') && !menu.contains(e.target) && !btn.contains(e.target)) setMenu(false); });
   if (page) document.querySelectorAll(`[data-nav="${page}"]`).forEach((a) => a.setAttribute('aria-current', 'page'));
   if (DEMO && new URLSearchParams(location.search).has('demo')) {
     const b = document.createElement('div');
