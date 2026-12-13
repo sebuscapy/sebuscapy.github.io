@@ -100,6 +100,21 @@ export async function signUp(f, captchaToken) {
     },
   });
   if (error) throw error;
+  // Correo ya registrado: Supabase no avisa (para no revelar cuentas) y devuelve un usuario sin identidades.
+  if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw Object.assign(new Error('User already registered'), { code: 'email_taken' }); // empresa-registro.js muestra el aviso
+  }
+  return { needsConfirm: !data.session };
+}
+// Primer acceso de alguien invitado al equipo (sin empresa).
+export async function staffSignUp(email, password, captchaToken) {
+  if (DEMO) return { needsConfirm: true };
+  const c = await sb();
+  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: new URL('admin/', document.baseURI).href, captchaToken: captchaToken || undefined } });
+  if (error) throw error;
+  if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw Object.assign(new Error('Este e-mail já tem conta. Use “Entrar” ou “Esqueci a senha”.'), { code: 'email_taken' });
+  }
   return { needsConfirm: !data.session };
 }
 export async function signIn(email, password, captchaToken) {
@@ -128,7 +143,11 @@ export async function signOut() {
 export async function myCompany() {
   if (DEMO) return demoState().company;
   const c = await sb();
-  return must(await c.from('companies').select('*').maybeSingle());
+  // Filtra por dueño: alguien del equipo ve todas las empresas y maybeSingle fallaría.
+  const { data } = await c.auth.getSession();
+  const uid = data.session?.user?.id;
+  if (!uid) return null;
+  return must(await c.from('companies').select('*').eq('owner', uid).maybeSingle());
 }
 export async function myJobs() {
   if (DEMO) return demoState().jobs;
@@ -222,6 +241,59 @@ export async function isAdmin() {
   const { data } = await c.rpc('is_admin');
   return !!data;
 }
+// Papel na equipe: 'superadmin', 'admin', 'analista' ou null. Antes da migração de papéis, quem é admin vale como superadmin.
+export async function myRole() {
+  if (DEMO) return new URLSearchParams(location.search).get('papel') || 'superadmin';
+  const c = await sb();
+  const { data, error } = await c.rpc('my_role');
+  if (!error) return data || null;
+  return (await isAdmin()) ? 'superadmin' : null;
+}
+export async function claimInvite() {
+  if (DEMO) return null;
+  const c = await sb();
+  const { data } = await c.rpc('claim_staff_invite');
+  return data || null;
+}
+export async function adminAccounts() {
+  if (DEMO) return demoAccounts();
+  const c = await sb();
+  return must(await c.rpc('admin_accounts')) || [];
+}
+const demoAcc = (id, patch) => { const a = demoAccounts().find((x) => x.user_id === id); if (a) Object.assign(a, patch); };
+export async function adminReset2fa(userId) {
+  if (DEMO) return demoAcc(userId, { has_2fa: false });
+  const c = await sb(); must(await c.rpc('admin_reset_2fa', { p_user: userId }));
+}
+export async function adminConfirmEmail(userId) {
+  if (DEMO) return demoAcc(userId, { confirmed: true });
+  const c = await sb(); must(await c.rpc('admin_confirm_email', { p_user: userId }));
+}
+export async function adminBlock(userId, block) {
+  if (DEMO) return demoAcc(userId, { blocked: block });
+  const c = await sb(); must(await c.rpc('admin_block_account', { p_user: userId, p_block: block }));
+}
+export async function adminDeleteAccount(userId) {
+  if (DEMO) { const st = demoState(); st.accounts = demoAccounts().filter((x) => x.user_id !== userId); return; }
+  const c = await sb(); must(await c.rpc('admin_delete_account', { p_user: userId }));
+}
+export async function staffList() {
+  if (DEMO) return demoState().staff ||= [{ user_id: 'u1', email: 'dono@ejemplo.com', role: 'superadmin', has_2fa: true, last_sign_in_at: new Date().toISOString(), pending: false }, { user_id: null, email: 'analista@ejemplo.com', role: 'analista', has_2fa: false, last_sign_in_at: null, pending: true }];
+  const c = await sb();
+  return must(await c.rpc('staff_list')) || [];
+}
+export async function staffSet(email, role) {
+  if (DEMO) { const l = await staffList(); const x = l.find((s) => s.email === email.toLowerCase()); if (x) x.role = role; else l.push({ user_id: null, email: email.toLowerCase(), role, pending: true }); return x ? 'ok' : 'convite'; }
+  const c = await sb();
+  return must(await c.rpc('staff_set', { p_email: email, p_role: role }));
+}
+export async function staffRemove(userId, email) {
+  if (DEMO) { const st = demoState(); st.staff = (await staffList()).filter((s) => (userId ? s.user_id !== userId : s.email !== email)); return; }
+  const c = await sb();
+  must(await c.rpc('staff_remove', { p_user: userId || null, p_email: email || null }));
+}
+// Link para a pessoa escolher outra senha (o e-mail sai do Supabase, como no «Olvidé mi contraseña»).
+export const adminSendReset = (email, captchaToken) => resetPassword(email, captchaToken);
 export async function adminCompanies(status = 'pending') {
   if (DEMO) return demoState().pendingCompanies;
   const c = await sb();
@@ -374,6 +446,15 @@ function demoTaken() {
 function demoStats() {
   return { views: 214, applies: 38, shares: 11, since: new Date(Date.now() - 12 * 86400000).toISOString(),
     countries: [{ country: 'PY', views: 141, applies: 27 }, { country: 'BR', views: 52, applies: 9 }, { country: 'AR', views: 12, applies: 2 }, { country: 'ES', views: 5, applies: 0 }, { country: 'US', views: 3, applies: 0 }, { country: null, views: 1, applies: 0 }] };
+}
+function demoAccounts() {
+  const st = demoState();
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  return (st.accounts ||= [
+    { user_id: 'u1', email: 'dono@ejemplo.com', created_at: day(30), last_sign_in_at: day(0), confirmed: true, has_2fa: true, blocked: false, staff_role: 'superadmin', company_id: null, company_name: null, company_status: null },
+    { user_id: 'u2', email: 'rrhh@ejemplo.com.py', created_at: day(10), last_sign_in_at: day(2), confirmed: true, has_2fa: true, blocked: false, staff_role: null, company_id: 'c1', company_name: '[Empresa de ejemplo]', company_status: 'approved' },
+    { user_id: 'u3', email: 'seleccion@ejemplo.com.py', created_at: day(1), last_sign_in_at: null, confirmed: false, has_2fa: false, blocked: false, staff_role: null, company_id: 'p1', company_name: '[Empresa de ejemplo B]', company_status: 'pending' },
+  ]);
 }
 let _demo = null;
 function demoState() {

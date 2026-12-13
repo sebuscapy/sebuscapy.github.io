@@ -17,7 +17,9 @@
     <button type="button" data-tab="vag">Vagas e acessos</button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
+    <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
     <button type="button" data-tab="sis">Sistema</button>
+    <span id="papel" class="muted" style="font-size:13px;color:#C9D3F0;margin-top:12px" hidden></span>
     <button type="button" id="sair" style="margin-top:auto">Sair</button>
   </nav>
   <main id="contenido">
@@ -26,7 +28,9 @@
         <label class="f">E-mail<input class="input" name="email" type="email" required></label>
         <label class="f">Senha<input class="input" name="password" type="password" required></label>
         <div id="captcha"></div>
-        <div id="m-login" role="alert"></div><button class="btn btn-dark">Entrar</button></form>
+        <div id="m-login" role="alert"></div><button class="btn btn-dark" id="b-login">Entrar</button>
+        <span class="row" style="gap:10px"><button type="button" class="btn btn-line btn-sm" id="b-esqueci">Esqueci a senha</button><button type="button" class="btn btn-line btn-sm" id="b-convite">Primeiro acesso (recebi convite)</button></span>
+        <p class="muted" id="t-convite" hidden style="font-size:13px">Use o mesmo e-mail do convite e escolha uma senha (8 caracteres ou mais). Você recebe um e-mail para confirmar; depois de confirmar, entre aqui normalmente.</p></form>
     </div>
     <div id="mfa" hidden class="card" style="max-width:420px">
       <form class="form" id="f-mfa"><h1 style="font-size:26px">Código do celular</h1>
@@ -111,6 +115,28 @@
       </div>
       <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm os acessos ao site (últimos 90 dias)</h2><div id="mapa"></div></div>
       <div class="card row" style="margin-top:16px"><span style="flex:1 1 320px"><h2 style="font-size:18px">Respostas das empresas: “Contratou alguém por Se Busca PY?”</h2><span class="muted" style="font-size:14px">Perguntado quando a vaga vence.</span></span><span class="row" id="contratou"></span></div>
+    </section>
+    <section data-panel="contas" hidden>
+      <h1 style="font-size:30px">Contas e equipe</h1>
+      <p class="muted">Todas as pessoas com login no site: empresas e equipe. Aqui você resolve acesso perdido, tira o código do celular de quem trocou ou perdeu o aparelho, confirma e-mail e bloqueia contas.</p>
+      <div class="card" id="equipe-box" style="margin-top:16px">
+        <h2 style="font-size:20px;margin-bottom:6px">Equipe do site</h2>
+        <p class="muted" style="font-size:14px"><strong>Superadministrador</strong>: tudo, inclusive a equipe. <strong>Administrador</strong>: aprova e suspende empresas, responde recursos e cuida das contas das empresas. <strong>Analista</strong>: modera vagas e denúncias e vê os resultados; não mexe em empresas nem em contas.</p>
+        <div id="equipe" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div>
+        <form class="row" id="f-equipe" style="gap:10px;margin-top:14px;align-items:flex-end" hidden>
+          <label class="f" style="flex:1 1 240px">E-mail da pessoa<input class="input" name="email" type="email" required></label>
+          <label class="f" style="flex:0 1 200px">Papel<select class="input" name="role"><option value="analista">Analista</option><option value="admin">Administrador</option><option value="superadmin">Superadministrador</option></select></label>
+          <button class="btn btn-dark">Adicionar ou mudar</button>
+          <p class="muted" style="flex:1 1 100%;font-size:13px;margin:0">Se a pessoa ainda não tem conta, fica um convite: ela entra em “Primeiro acesso”, nesta página, com o mesmo e-mail.</p>
+        </form>
+        <div id="m-equipe" role="alert"></div>
+      </div>
+      <div class="row" style="margin:22px 0 10px;gap:10px;align-items:flex-end">
+        <h2 style="font-size:20px;flex:1 1 auto">Todas as contas</h2>
+        <label class="f" style="flex:0 1 280px;font-size:13px">Buscar por e-mail ou empresa<input class="input" id="busca-conta" type="search"></label>
+      </div>
+      <div id="captcha-contas"></div>
+      <div id="contas-lista" style="display:flex;flex-direction:column;gap:10px"></div>
     </section>
     <section data-panel="sis" hidden>
       <h1 style="font-size:30px">Sistema</h1>

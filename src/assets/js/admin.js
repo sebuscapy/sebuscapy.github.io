@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -14,10 +14,17 @@ import { canPost, linkedinPost } from './linkedin-post.js';
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
 document.documentElement.lang = 'pt-BR';
 
+// Papéis da equipe. O analista não mexe em empresas: os botões marcados com data-so="gestor" somem para ele.
+const PAPEL = { superadmin: 'Superadministrador', admin: 'Administrador', analista: 'Analista' };
+let papel = null;
+const gestor = () => papel === 'superadmin' || papel === 'admin';
+document.head.insertAdjacentHTML('beforeend', '<style>body[data-papel=analista] [data-so=gestor]{display:none!important}</style>');
+
 function tab(name) {
   $$('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (name === 'res') loadStats();
+  if (name === 'contas') loadContas();
 }
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
 $('#sair').addEventListener('click', async () => { await signOut(); location.reload(); });
@@ -51,7 +58,7 @@ const motivos = (j) => [
 ].filter(Boolean);
 
 const when = (d) => (d === 'infinity' ? 'em definitivo' : `até ${new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
-const punish = () => `<span style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
+const punish = () => `<span data-so="gestor" style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
   <label class="f" style="font-size:13px;flex:0 1 220px">Suspender a empresa<select class="input" data-days><option value="0">Não suspender</option><option value="3">Por 3 dias</option><option value="7">Por 7 dias</option><option value="15">Por 15 dias</option><option value="30">Por 30 dias</option><option value="def">Em definitivo</option></select></label>
   <label class="f" style="font-size:13px;flex:1 1 260px">Motivo (a empresa vê)<input class="input" data-why maxlength="500" placeholder="Opcional"></label></span>`;
 
@@ -88,7 +95,7 @@ async function loadTaken() {
         <details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(j.description)}</p></details>
         ${j.company_id && c.status !== 'approved' ? '<span class="muted" style="font-size:13px">A conta desta empresa não está aprovada: a vaga volta para “Aprovações”, e não direto para o site.</span>' : ''}
       </span>
-      ${susp ? `<label class="check" style="flex:1 1 100%;font-size:14px"><input type="checkbox" data-lift-too ${forever ? 'checked disabled' : c.suspended_job_id === j.id ? 'checked' : ''}> Encerrar também a suspensão da empresa${forever ? ' (obrigatório: com suspensão definitiva a vaga não aparece)' : ''}</label>` : ''}
+      ${susp ? `<label class="check" data-so="gestor" style="flex:1 1 100%;font-size:14px"><input type="checkbox" data-lift-too ${forever ? 'checked disabled' : c.suspended_job_id === j.id ? 'checked' : ''}> Encerrar também a suspensão da empresa${forever ? ' (obrigatório: com suspensão definitiva a vaga não aparece)' : ''}</label>` : ''}
       <button type="button" class="btn btn-dark btn-sm" data-restore>Restaurar vaga</button></div>`;
   }).join('') : '<p class="muted">Nenhuma vaga recusada ou retirada.</p>';
 }
@@ -97,7 +104,7 @@ async function restore(button, card) {
   if (!button.dataset.sure) { button.dataset.sure = '1'; button.textContent = 'Toque de novo para restaurar'; return false; }
   button.disabled = true;
   const job = taken.find((j) => j.id === card.dataset.t);
-  const lift = !!card.querySelector('[data-lift-too]')?.checked;
+  const lift = gestor() && !!card.querySelector('[data-lift-too]')?.checked;
   await adminRestoreJob(job, { lift });
   toast(lift ? 'Vaga restaurada e suspensão encerrada' : 'Vaga restaurada');
   return true;
@@ -212,28 +219,67 @@ if (!(await session())) {
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
   $('#login').hidden = false;
   const captcha = mountCaptcha($('#captcha'));
-  $('#f-login').addEventListener('submit', async (e) => {
+  const f = $('#f-login');
+  const erro = (msg) => { $('#m-login').innerHTML = `<div class="alert alert-err">${msg}</div>`; };
+  const ok = (msg) => { $('#m-login').innerHTML = `<div class="alert alert-ok">${msg}</div>`; };
+  const FALHOU = 'A verificação de segurança falhou. Recarregue a página ou tente no Chrome ou no Edge.';
+  const semCaptcha = () => {
+    if (!captcha.missing()) return false;
+    const falhou = captcha.failed();
+    erro(falhou ? FALHOU : 'Aguarde a verificação de segurança e tente de novo.');
+    if (falhou) captcha.reset();
+    return true;
+  };
+  let convite = false;
+  $('#b-convite').addEventListener('click', () => {
+    convite = !convite;
+    $('#t-convite').hidden = !convite;
+    $('#b-login').textContent = convite ? 'Criar meu acesso' : 'Entrar';
+    $('#b-convite').textContent = convite ? 'Voltar para Entrar' : 'Primeiro acesso (recebi convite)';
+    f.querySelector('h1').textContent = convite ? 'Primeiro acesso' : 'Entrar no painel';
+    f.password.autocomplete = convite ? 'new-password' : 'current-password';
+    $('#m-login').innerHTML = '';
+  });
+  $('#b-esqueci').addEventListener('click', async () => {
+    const email = f.email.value.trim();
+    if (!f.email.checkValidity() || !email) { erro('Digite o seu e-mail no campo acima e toque de novo em “Esqueci a senha”.'); f.email.focus(); return; }
+    if (semCaptcha()) return;
+    try { await resetPassword(email, captcha.token()); ok('Se o e-mail tiver conta, chega um link para escolher uma senha nova. Olhe também o spam.'); }
+    catch (err) { erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'Não foi possível enviar agora. Tente de novo em alguns minutos.'); }
+    captcha.reset();
+  });
+  f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const erro = (msg) => { $('#m-login').innerHTML = `<div class="alert alert-err">${msg}</div>`; };
-    const FALHOU = 'A verificação de segurança falhou. Recarregue a página ou tente no Chrome ou no Edge.';
-    if (captcha.missing()) {
-      const falhou = captcha.failed();
-      erro(falhou ? FALHOU : 'Aguarde a verificação de segurança e tente de novo.');
-      if (falhou) captcha.reset();
+    if (semCaptcha()) return;
+    if (convite) {
+      if (f.password.value.length < 8) { erro('Use uma senha com 8 caracteres ou mais.'); return; }
+      try {
+        const r = await staffSignUp(f.email.value.trim(), f.password.value, captcha.token());
+        if (r.needsConfirm) { ok('Pronto. Abra o e-mail que enviamos e toque no link de confirmação. Depois entre aqui com o e-mail e a senha.'); captcha.reset(); }
+        else location.reload();
+      } catch (err) {
+        captcha.reset();
+        const m = String(err?.message || '');
+        erro(err?.code === 'email_taken' || /registered|already/i.test(m) ? 'Este e-mail já tem conta. Use “Entrar” ou “Esqueci a senha”.' : /captcha/i.test(m) ? FALHOU : /password/i.test(m) ? 'Senha fraca. Use 8 caracteres ou mais, com letras e números.' : 'Não foi possível criar o acesso. Tente de novo.');
+      }
       return;
     }
-    try { await signIn(e.target.email.value, e.target.password.value, captcha.token()); location.reload(); }
+    try { await signIn(f.email.value, f.password.value, captcha.token()); location.reload(); }
     catch (err) { captcha.reset(); erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'E-mail ou senha incorretos.'); }
   });
 } else if ((await mfaState()).askCode) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   showMfa();
-} else if (!(await isAdmin())) {
+} else if (!(papel = (await claimInvite().catch(() => null), await myRole()))) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
-  $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é de administrador.</div>');
+  $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é da equipe do site.</div>');
 } else {
   $('#contenido').closest('.app').classList.remove('sem-acesso');
+  document.body.dataset.papel = papel;
+  $('#papel').hidden = false;
+  $('#papel').textContent = `Você entrou como ${PAPEL[papel] || papel}`;
+  $$('[data-tab][data-so=gestor]').forEach((b) => { b.hidden = !gestor(); });
   storage('sebuscapy-admin', '1');
   const { hasFactor } = await mfaState();
   $('#mfa-aviso').hidden = hasFactor;
@@ -241,6 +287,95 @@ if (!(await session())) {
   $('#mfa-botao').hidden = hasFactor;
   await loadAll();
 }
+
+// ---------- Contas e equipe (superadmin e administrador) ----------
+let contas = [], meuEmail = '', captchaContas = null;
+const dataBR = (d) => (d ? new Date(d).toLocaleDateString('pt-BR') : 'nunca');
+const ST_EMPRESA = { pending: 'empresa aguardando aprovação', approved: 'empresa aprovada', rejected: 'empresa recusada', blocked: 'empresa bloqueada' };
+// Mesmas regras da base (can_manage_account): ninguém mexe na própria conta, só o superadmin mexe em contas da equipe.
+const podeMexer = (a) => a.email !== meuEmail && (papel === 'superadmin' || (papel === 'admin' && !a.staff_role));
+
+async function loadContas() {
+  if (!gestor()) return;
+  captchaContas ||= mountCaptcha($('#captcha-contas'));
+  meuEmail ||= (await session())?.user?.email || '';
+  $('#f-equipe').hidden = papel !== 'superadmin';
+  const [lista, equipe] = await Promise.all([adminAccounts().catch((e) => { throw e; }), staffList().catch(() => [])]);
+  contas = lista;
+  $('#equipe').innerHTML = equipe.length ? equipe.map((p) => `<div class="row" data-staff="${esc(p.user_id || '')}" data-email="${esc(p.email)}" style="gap:10px;padding:10px 12px;border:1px solid var(--line, #E5E7EB);border-radius:12px">
+      <span style="flex:1 1 240px;display:flex;flex-direction:column;gap:2px"><strong>${esc(p.email)}</strong><span class="muted" style="font-size:13px">${p.pending ? 'Convite: ainda não criou o acesso' : `Último acesso: ${dataBR(p.last_sign_in_at)}. Código do celular: ${p.has_2fa ? 'ativo' : 'não ativado'}`}</span></span>
+      <span class="tag ${p.role === 'superadmin' ? 'tag-violet' : p.role === 'admin' ? 'tag-ok' : ''}">${esc(PAPEL[p.role] || p.role)}</span>
+      ${papel === 'superadmin' && p.email !== meuEmail ? '<button type="button" class="btn btn-line btn-sm" data-tirar>Tirar da equipe</button>' : ''}</div>`).join('') : '<p class="muted">Ninguém na equipe ainda.</p>';
+  renderContas();
+}
+function renderContas() {
+  const q = ($('#busca-conta').value || '').trim().toLowerCase();
+  const rows = contas.filter((a) => !q || `${a.email} ${a.company_name || ''}`.toLowerCase().includes(q));
+  $('#contas-lista').innerHTML = rows.length ? rows.map((a) => {
+    const pode = podeMexer(a);
+    const eu = a.email === meuEmail;
+    const tags = [
+      a.staff_role ? `<span class="tag tag-violet">${esc(PAPEL[a.staff_role] || a.staff_role)}</span>` : '',
+      a.company_name ? `<span class="tag ${a.company_status === 'approved' ? 'tag-ok' : 'tag-warn'}">${esc(a.company_name)}: ${esc(ST_EMPRESA[a.company_status] || a.company_status || '')}</span>` : (a.staff_role ? '' : '<span class="tag">Sem empresa</span>'),
+      a.confirmed ? '' : '<span class="tag tag-warn">E-mail não confirmado</span>',
+      a.has_2fa ? '<span class="tag">Código do celular ativo</span>' : '',
+      a.blocked ? '<span class="tag" style="background:#FEE2E2;color:#9A3412">Bloqueada</span>' : '',
+      eu ? '<span class="tag">Você</span>' : '',
+    ].filter(Boolean).join('');
+    const botoes = [
+      a.has_2fa && (pode || (eu && papel === 'superadmin')) ? '<button type="button" class="btn btn-line btn-sm" data-acao="2fa">Tirar código do celular</button>' : '',
+      pode && !a.confirmed ? '<button type="button" class="btn btn-line btn-sm" data-acao="confirmar">Confirmar e-mail</button>' : '',
+      pode && a.confirmed && !a.blocked ? '<button type="button" class="btn btn-line btn-sm" data-acao="senha">Enviar link de nova senha</button>' : '',
+      pode ? `<button type="button" class="btn btn-line btn-sm" data-acao="${a.blocked ? 'desbloquear' : 'bloquear'}">${a.blocked ? 'Desbloquear' : 'Bloquear acesso'}</button>` : '',
+      pode && papel === 'superadmin' && !a.staff_role ? '<button type="button" class="btn btn-danger btn-sm" data-acao="apagar">Apagar conta</button>' : '',
+    ].filter(Boolean).join('');
+    return `<div class="card row" data-acc="${esc(a.user_id)}" style="gap:10px">
+      <span style="flex:1 1 300px;display:flex;flex-direction:column;gap:5px"><strong style="font-size:16px;word-break:break-all">${esc(a.email)}</strong>
+      <span class="tags">${tags}</span>
+      <span class="muted" style="font-size:13px">Criada em ${dataBR(a.created_at)}. Último acesso: ${dataBR(a.last_sign_in_at)}.</span></span>
+      ${botoes ? `<span class="row" style="gap:8px">${botoes}</span>` : ''}</div>`;
+  }).join('') : '<p class="muted">Nenhuma conta encontrada.</p>';
+}
+$('#busca-conta').addEventListener('input', renderContas);
+
+// Ações que não dá para desfazer sozinho pedem dois toques.
+const DOIS_TOQUES = { '2fa': 'Toque de novo: a pessoa terá que ativar o código outra vez', bloquear: 'Toque de novo para bloquear', apagar: 'Toque de novo: apaga a conta, a empresa e as vagas dela' };
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-acao]'); if (!b) return;
+  const card = b.closest('[data-acc]'); const a = contas.find((x) => x.user_id === card.dataset.acc); if (!a) return;
+  const acao = b.dataset.acao;
+  if (DOIS_TOQUES[acao] && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = DOIS_TOQUES[acao]; return; }
+  b.disabled = true;
+  try {
+    if (acao === '2fa') { await adminReset2fa(a.user_id); toast('Código do celular removido. No próximo login a pessoa entra só com a senha.'); }
+    else if (acao === 'confirmar') { await adminConfirmEmail(a.user_id); toast('E-mail confirmado'); }
+    else if (acao === 'senha') {
+      if (captchaContas.missing()) { b.disabled = false; toast(captchaContas.failed() ? 'A verificação de segurança falhou. Recarregue a página.' : 'Aguarde a verificação de segurança e toque de novo.'); return; }
+      await adminSendReset(a.email, captchaContas.token()); captchaContas.reset();
+      toast('Link enviado para ' + a.email + '. Ele vale por 1 hora.');
+    }
+    else if (acao === 'bloquear' || acao === 'desbloquear') { await adminBlock(a.user_id, acao === 'bloquear'); toast(acao === 'bloquear' ? 'Conta bloqueada: não consegue mais entrar' : 'Conta desbloqueada'); }
+    else if (acao === 'apagar') { await adminDeleteAccount(a.user_id); toast('Conta apagada'); }
+    await loadContas();
+  } catch (err) { b.disabled = false; captchaContas?.reset(); toast('Não foi possível: ' + (err.message || 'erro')); }
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-tirar]'); if (!b) return;
+  const row = b.closest('[data-email]');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para tirar'; return; }
+  b.disabled = true;
+  try { await staffRemove(row.dataset.staff || null, row.dataset.email); toast('Pessoa tirada da equipe'); await loadContas(); }
+  catch (err) { b.disabled = false; toast('Não foi possível: ' + (err.message || 'erro')); }
+});
+$('#f-equipe').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = e.target.email.value.trim(), role = e.target.role.value;
+  try {
+    const r = await staffSet(email, role);
+    $('#m-equipe').innerHTML = `<div class="alert alert-ok">${r === 'convite' ? `Convite criado. Peça para ${esc(email)} abrir esta página (sebuscapy.github.io/admin/), tocar em “Primeiro acesso” e usar este e-mail.` : `${esc(email)} agora é ${esc(PAPEL[role])}.`}</div>`;
+    e.target.reset(); await loadContas();
+  } catch (err) { $('#m-equipe').innerHTML = `<div class="alert alert-err">Não foi possível: ${esc(err.message || 'erro')}</div>`; }
+});
 
 async function loadVagas() {
   const [jobs, totals] = await Promise.all([adminAllJobs(), jobTotals()]);
@@ -266,13 +401,13 @@ async function loadAll() {
       <span style="font-size:14px;line-height:1.55;white-space:pre-line">${esc(r.message)}</span>
       ${r.jobs ? `<details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(r.jobs.description)}</p></details>` : ''}
       <span class="muted" style="font-size:13px">Enviado em ${new Date(r.created_at).toLocaleString('pt-BR')}</span></span>
-      <label class="f" style="flex:1 1 100%;font-size:13px">Sua resposta (a empresa vê)<input class="input" data-answer maxlength="1000" placeholder="Opcional"></label>
-      <span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-accept>Aceitar e desfazer</button><button class="btn btn-danger btn-sm" data-deny>Negar</button>
+      <label class="f" data-so="gestor" style="flex:1 1 100%;font-size:13px">Sua resposta (a empresa vê)<input class="input" data-answer maxlength="1000" placeholder="Opcional"></label>
+      <span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-so="gestor" data-accept>Aceitar e desfazer</button><button class="btn btn-danger btn-sm" data-so="gestor" data-deny>Negar</button>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${String(c.whatsapp || '').replace(/[^0-9]/g, '')}" target="_blank" rel="noopener">Chamar no WhatsApp</a></span></div>`;
   }).join('') : '<p class="muted">Nenhum recurso esperando resposta.</p>';
   $('#suspensas').innerHTML = suspensas.length ? suspensas.map((c) => `<div class="card row" data-s="${c.id}">
       <span style="flex:1 1 320px;display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${esc(c.name)}</strong><span style="font-size:14px">Sem publicar ${when(c.suspended_until)}</span>${c.suspension_reason ? `<span class="muted" style="font-size:13px">${esc(c.suspension_reason)}</span>` : ''}</span>
-      <button class="btn btn-line btn-sm" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
+      <button class="btn btn-line btn-sm" data-so="gestor" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
   $('#b-aprov').textContent = contas.length + retidas.length;
   $('#b-den').textContent = den.length;
   const mesmoRuc = await adminByRuc(contas.map((c) => c.ruc)).catch(() => []);
@@ -284,10 +419,10 @@ async function loadAll() {
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
-      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
+      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
-      <button class="btn btn-dark btn-sm" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-reject>Recusar</button></span></div>`;
+      <button class="btn btn-dark btn-sm" data-so="gestor" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-so="gestor" data-reject>Recusar</button></span></div>`;
   }).join('') : '<p class="muted">Nenhuma conta esperando aprovação.</p>';
   $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" data-company="${j.company_id || ''}">
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
