@@ -137,7 +137,12 @@ export async function updatePassword(password) {
 }
 export async function signOut() {
   if (DEMO) { demoState().session = null; return; }
-  const c = await sb(); await c.auth.signOut();
+  // Nunca deja la persona trabada: si Supabase no responde en 3 s, borra la sesión de este navegador igual.
+  try {
+    const c = await Promise.race([sb(), new Promise((r) => setTimeout(r, 3000))]);
+    if (c) await Promise.race([c.auth.signOut({ scope: 'local' }), new Promise((r) => setTimeout(r, 3000))]);
+  } catch { /* se borra abajo */ }
+  try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* sin acceso al almacenamiento */ }
 }
 
 export async function myCompany() {

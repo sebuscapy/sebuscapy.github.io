@@ -9,6 +9,12 @@ import { $, esc, toast, daysUntil, daysSince, isSuspended } from './lib.js';
 import { bindSalary, readSalary, fillSalary } from './salary.js';
 
 boot({ page: 'empresas' });
+// «Salir» funciona aunque el resto de la página no haya terminado de cargar.
+$('#salir').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  await signOut();
+  location.href = '../';
+});
 if (!(await session())) location.replace('ingresar.html?expirada=1');
 const py = await loadCities();
 let company = null, jobs = [], appeals = [];
@@ -61,19 +67,47 @@ async function load() {
   const clicks = jobs.reduce((a, j) => a + (j.clicks || 0), 0);
   const views = jobs.reduce((a, j) => a + (j.views || 0), 0);
   $('#stats').innerHTML = [[t('Publicadas'), pub], [t('En revisión'), rev], [t('Lecturas'), views], [t('Clics en «Postularme»'), clicks]].map(([l, v]) => `<div class="stat"><span>${esc(l)}</span><b>${v}</b></div>`).join('');
-  $('#tabla').innerHTML = jobs.length ? jobs.map((j) => {
-    const [lab, cls] = STATUS[j.status] || [j.status, ''];
-    const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
-    return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
-      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
-      <td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
-      <td style="white-space:nowrap">${['published', 'review'].includes(j.status) && !suspended ? `<button class="btn btn-line btn-sm" data-edit="${j.id}">${esc(t('Editar'))}</button> ` : ''}${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}${['rejected', 'removed'].includes(j.status) ? '' : ` <button class="btn btn-danger btn-sm" data-delete="${j.id}">${esc(t('Eliminar'))}</button>`}</td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="muted">${esc(t('Todavía no publicaste vacancias.'))}</td></tr>`;
+  renderTabla();
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
       <span style="flex:1 1 320px"><strong style="font-family:var(--display);font-size:19px;display:block">«${esc(j.title)}» ${esc(t(j.status === 'closed' ? 'fue cerrada' : 'venció'))}</strong><span style="font-size:14px;color:#C5CDE2">${esc(t('¿Contrataste a alguien que llegó por Se Busca PY? Tu respuesta es anónima en las estadísticas.'))}</span></span>
       <span class="row" style="gap:8px"><button class="btn btn-bright btn-sm" data-hire="si">${esc(t('Sí, contraté'))}</button><button class="btn btn-sm" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="no">${esc(t('No'))}</button><button class="btn btn-sm" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="aun">${esc(t('Todavía no sé'))}</button></span></section>`).join('');
 }
+
+// Filtros y búsqueda de la tabla «Mis vacancias».
+const FILTROS = [
+  ['todas', 'Todas', () => true],
+  ['published', 'Publicadas', (j) => j.status === 'published'],
+  ['review', 'En revisión', (j) => j.status === 'review'],
+  ['fin', 'Vencidas y cerradas', (j) => ['expired', 'closed'].includes(j.status)],
+  ['mod', 'Rechazadas y retiradas', (j) => ['rejected', 'removed'].includes(j.status)],
+];
+let filtro = 'todas';
+const fmtDay = (d) => (d ? new Date(d).toLocaleDateString(lang() === 'pt' ? 'pt-BR' : 'es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+const sinAcentos = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function renderTabla() {
+  const suspended = isSuspended(company);
+  const visibles = FILTROS.filter(([id, , f]) => id === 'todas' || id === filtro || jobs.some(f));
+  if (!visibles.some(([id]) => id === filtro)) filtro = 'todas';
+  $('#filtros').innerHTML = visibles.map(([id, label, f]) => `<button type="button" data-filtro="${id}" aria-pressed="${id === filtro}">${esc(t(label))} (${jobs.filter(f).length})</button>`).join('');
+  const q = sinAcentos($('#buscar').value.trim());
+  const pasa = FILTROS.find(([id]) => id === filtro)[2];
+  const rows = jobs.filter((j) => pasa(j) && (!q || sinAcentos(j.title).includes(q)));
+  $('#tabla').innerHTML = rows.length ? rows.map((j) => {
+    const [lab, cls] = STATUS[j.status] || [j.status, ''];
+    const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
+    return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
+      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
+      <td style="white-space:nowrap">${esc(fmtDay(j.published_at || j.created_at))}</td><td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
+      <td style="white-space:nowrap">${['published', 'review'].includes(j.status) && !suspended ? `<button class="btn btn-line btn-sm" data-edit="${j.id}">${esc(t('Editar'))}</button> ` : ''}${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}${['rejected', 'removed'].includes(j.status) ? '' : ` <button class="btn btn-danger btn-sm" data-delete="${j.id}">${esc(t('Eliminar'))}</button>`}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="muted">${esc(t(jobs.length ? 'Ninguna vacancia con ese filtro.' : 'Todavía no publicaste vacancias.'))}</td></tr>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-filtro]'); if (!b) return;
+  filtro = b.dataset.filtro; renderTabla();
+});
+$('#buscar').addEventListener('input', () => renderTabla());
+document.addEventListener('langchange', () => { if (company) renderTabla(); });
 
 function punishedJob(j) {
   const why = j.admin_note ? small(`${esc(t('Motivo'))}: ${esc(j.admin_note)}`) : '';
@@ -213,7 +247,6 @@ form.addEventListener('submit', async (e) => {
   } finally { btn.disabled = false; }
 });
 
-$('#salir').addEventListener('click', async () => { await signOut(); location.href = '../'; });
 $('#descargar').addEventListener('click', async () => {
   const data = await exportData();
   const a = document.createElement('a');
@@ -225,5 +258,6 @@ $('#eliminar').addEventListener('click', async (e) => {
   if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('Tocá de nuevo para eliminar la cuenta y todas tus vacancias'); return; }
   await deleteAccount(); location.href = '../';
 });
-await load();
+try { await load(); }
+catch { $('#estado').innerHTML = `<div class="alert alert-err">${esc(t('No pudimos cargar tus vacancias. Recargá la página.'))}</div>`; }
 applyI18n();
