@@ -195,6 +195,11 @@ export function jobPageBody(j, root, rosette = '') {
       <div style="display:flex;gap:12px">${ICO('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M12 8v5 M12 16h.01', '#C2410C')}<span><strong style="display:block;margin-bottom:4px;font-size:15px" data-i18n>Postularse es gratis</strong><span data-i18n>Ninguna empresa debe cobrarte para postularte, para una entrevista ni por un curso.</span> <a href="${root}seguridad.html" style="font-weight:700;color:#9A3412" data-i18n>Cómo evitar estafas</a></span></div>
       <div id="denuncia"><button class="btn btn-danger btn-sm" type="button" id="abrir-denuncia" data-i18n>Denunciar esta vacancia</button></div>
     </div>
+    <div class="panel" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:10px;align-items:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg><strong style="font-size:16px" data-i18n>Vacancias nuevas todos los días</strong></div>
+      <span style="font-size:14px;color:#3D4760;line-height:1.55" data-i18n>Seguí a Se Busca PY en LinkedIn y enterate primero.</span>
+      <a class="btn btn-li btn-sm" href="https://www.linkedin.com/company/sebuscapy/" target="_blank" rel="noopener" style="align-self:flex-start"><span data-i18n>Seguir en LinkedIn</span></a>
+    </div>
     <div class="band grain" style="border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:8px;position:relative">
       <strong style="font-family:var(--display);font-size:18px" data-i18n>¿Venís de otro país?</strong>
       <span style="font-size:14px;color:#C5CDE2;line-height:1.55" data-i18n>Mirá qué documentos necesitás para trabajar en Paraguay.</span>

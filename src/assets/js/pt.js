@@ -1,5 +1,10 @@
 // Traducciones al portugués (clave: texto en español)
 export default {
+"Seguinos en LinkedIn": "Siga-nos no LinkedIn",
+"Recibí las vacancias nuevas todos los días en LinkedIn": "Receba as vagas novas todos os dias no LinkedIn",
+"Seguir en LinkedIn": "Seguir no LinkedIn",
+"Vacancias nuevas todos los días": "Vagas novas todos os dias",
+"Seguí a Se Busca PY en LinkedIn y enterate primero.": "Siga o Se Busca PY no LinkedIn e fique sabendo primeiro.",
 "Gratis para empresas": "Grátis para empresas",
 "Publicá tus vacancias sin costo": "Publique suas vagas sem custo",
 "Gratis para quien busca trabajo": "Grátis para quem procura emprego",
