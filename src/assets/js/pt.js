@@ -286,7 +286,7 @@ export default {
 "Vacancias cerca tuyo": "Vagas perto de você",
 "Vacancias de todo el Paraguay, gratis para candidatos y empresas. Hecho en la Triple Frontera.": "Vagas de todo o Paraguai, grátis para candidatos e empresas. Feito na Tríplice Fronteira.",
 "Vacancias en las 263 ciudades del Paraguay": "Vagas nas 263 cidades do Paraguai",
-"Vacancias revisadas una por una. Te postulás directo con la empresa y nunca pagás nada. Para paraguayos y brasileños.": "Vagas revisadas uma por uma. Você se candidata direto com a empresa e nunca paga nada. Para paraguaios e brasileiros.",
+"Vacancias revisadas una por una. Postularte es gratis, nunca pagás nada. Para paraguayos y brasileños.": "Vagas revisadas uma por uma. Candidatar-se é grátis, você nunca paga nada. Para paraguaios e brasileiros.",
 "Vence": "Vence",
 "Vence en": "Vence em",
 "Vence hoy": "Vence hoje",

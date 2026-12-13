@@ -33,7 +33,7 @@ export function ogSvg({ title, chips = [], rosette, footer = 'Se Busca PY' }) {
   <rect x="64" y="${pillY}" width="150" height="46" rx="23" fill="#F76707"/><text x="88" y="${pillY + 32}" font-family="Bricolage Grotesque" font-weight="800" font-size="24" fill="#10204A">Se busca</text>
   ${lines.map((l, i) => `<text x="64" y="${titleY + i * size * 1.02}" font-family="Bricolage Grotesque" font-weight="800" font-size="${size}" fill="#FFFFFF" letter-spacing="-1.5">${esc(l)}</text>`).join('')}
   <g transform="translate(0 ${titleY + (lines.length - 1) * size * 1.02 + 34})">${chipSvg}</g>
-  <text x="64" y="560" font-family="Instrument Sans" font-weight="600" font-size="24" fill="#C5CDE2">Postulate gratis, directo con la empresa</text>
+  <text x="64" y="560" font-family="Instrument Sans" font-weight="600" font-size="24" fill="#C5CDE2">Gratis para vos. Mirá cómo postularte</text>
   <text x="64" y="594" font-family="Instrument Sans" font-weight="600" font-size="24" fill="#FFFFFF">${esc(footer)}</text>
 </svg>`;
 }
