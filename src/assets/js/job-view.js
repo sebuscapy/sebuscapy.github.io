@@ -11,18 +11,34 @@ export const DOCS = {
   no_especifica: null,
 };
 export const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
-const PALETTE = [['#FFE8D6', '#C2410C'], ['#E3F4F6', '#0C6B7A'], ['#ECE6FB', '#5F3DC4'], ['#FBE4EC', '#A61E4D'], ['#FFF1CC', '#8F5A00'], ['#E5EBFA', '#1E3A8A']];
 const LOCK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
 export function companyLabel(j, t = id) {
   if (j.confidential) return t('Empresa confidencial verificada');
   return j.company_name || t('Empresa');
 }
+// Ícono de cada área: [fondo, color, dibujo]. La tarjeta de cada vacancia muestra el ícono de su área.
+export const AREA_ICONS = {
+  'Compras y logística': ['#FFE8D6', '#C2410C', 'M3 4h2l2.4 11h10.2L20 7H6.2 M7.5 19.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M15.5 19.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'],
+  'Ventas': ['#FBE4EC', '#A61E4D', 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z M7.5 7.5h.01'],
+  'Administración': ['#ECE6FB', '#5F3DC4', 'M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 9h6 M9 13h6 M9 17h4'],
+  'Atención al cliente': ['#E3F4F6', '#0C6B7A', 'M4 15v-3a8 8 0 0 1 16 0v3 M4 15h3v5H5a1 1 0 0 1-1-1z M20 15h-3v5h2a1 1 0 0 0 1-1z'],
+  'Tecnología': ['#E5EBFA', '#1E3A8A', 'M8 8l-4 4 4 4 M16 8l4 4-4 4 M13.5 5l-3 14'],
+  'Producción y maquila': ['#FFF1CC', '#8F5A00', 'M3 21V10l6 4v-4l6 4V5h6v16z M7 17h2 M12 17h2 M17 17h2'],
+  'Salud': ['#FDE8E8', '#C81E1E', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
+  'Educación': ['#E6F4EA', '#2B7A3D', 'M22 10L12 5 2 10l10 5 10-5z M6 12v5c3 2 9 2 12 0v-5'],
+  'Construcción': ['#FFEFD9', '#B45309', 'M2 18h20 M4 18v-2a8 8 0 0 1 16 0v2 M10 9V5h4v4'],
+  'Gastronomía y turismo': ['#FDECE6', '#B5381A', 'M6 3v7a2 2 0 0 0 4 0V3 M8 10v11 M17 21V3c-2.2 0-3.5 3-3.5 7.5H17'],
+  'Otros': ['#EEF1F7', '#3D4760', 'M4 8h16v11H4z M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2 M4 13h16'],
+};
+export function areaIcon(area, size = '46%') {
+  const [bg, fg, d] = AREA_ICONS[area] || AREA_ICONS.Otros;
+  return { bg, svg: `<svg style="width:${size};height:${size}" viewBox="0 0 24 24" fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>` };
+}
 export function avatar(j) {
   if (j.confidential) return `<span class="avatar" style="background:#10204A">${LOCK}</span>`;
-  const name = j.company_name || j.title;
-  const [bg, fg] = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
-  return `<span class="avatar" style="background:${bg};color:${fg}" aria-hidden="true">${esc((name.replace(/[^\p{L}]/gu, '')[0] || '?').toUpperCase())}</span>`;
+  const { bg, svg } = areaIcon(j.area);
+  return `<span class="avatar" style="background:${bg}" aria-hidden="true">${svg}</span>`;
 }
 // Fecha de publicación en el sitio, en hora de Paraguay: DD/MM/AAAA (ej. 11/12/2026).
 const PY_DATE = (() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { return null; } })();
