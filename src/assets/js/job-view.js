@@ -63,6 +63,14 @@ export function expiresLabel(iso, t = id) {
   return `${t('Vence en')} ${d} ${t('días')}`;
 }
 export function jobUrl(j, root = '') { return `${root}vacancia/${encodeURIComponent(j.slug)}/`; }
+// Página pública de cada empresa verificada (empresas/<nombre>/), con todas sus vacancias abiertas.
+// La misma función arma la dirección en el sitio generado, en la vacancia y en el panel de la empresa.
+export function companySlug(name) {
+  return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'empresa';
+}
+export const hasCompanyPage = (j) => !!(j.verified && !j.confidential && j.company_name);
+export function companyUrl(name, root = '') { return `${root}empresas/${companySlug(name)}/`; }
 
 export function jobRow(j, root = '', t = id) {
   const doc = DOCS[j.documents];
@@ -196,6 +204,7 @@ export function jobPageBody(j, root, rosette = '') {
       <div style="display:flex;gap:12px;align-items:center">${avatar(j)}<span><strong>${esc(company)}</strong><br>${j.verified ? `<small style="color:#166534;font-weight:600">✓ ${I(j.confidential ? 'Verificada por Se Busca PY' : 'Empresa verificada')}</small>` : `<small class="muted">${I('Información de la fuente original')}</small>`}</span></div>
       ${j.company_industry ? `<span class="muted" style="font-size:14px">${esc(j.company_industry)}</span>` : ''}
       ${j.company_website ? `<a href="${esc(j.company_website)}" target="_blank" rel="noopener nofollow" style="font-weight:600;font-size:14px">${I('Sitio web de la empresa')}</a>` : ''}
+      ${hasCompanyPage(j) ? `<a href="${companyUrl(j.company_name, root)}" style="font-weight:600;font-size:14px">${I('Ver todas las vacancias de esta empresa')}</a>` : ''}
     </div>
     <div class="safe-box">
       <div style="display:flex;gap:12px">${ICO('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M12 8v5 M12 16h.01', '#C2410C')}<span><strong style="display:block;margin-bottom:4px;font-size:15px" data-i18n>Postularse es gratis</strong><span data-i18n>Ninguna empresa debe cobrarte para postularte, para una entrevista ni por un curso.</span> <a href="${root}seguridad.html" style="font-weight:700;color:#9A3412" data-i18n>Cómo evitar estafas</a></span></div>
@@ -214,4 +223,38 @@ export function jobPageBody(j, root, rosette = '') {
   </aside>
 </div>
 ${applyDialog(j, company)}`;
+}
+
+// Página pública de la empresa: encabezado y lista de vacancias (el navegador actualiza la lista al abrir).
+export function companyPageBody(name, jobs, root, url) {
+  const first = jobs[0] || {};
+  const n = jobs.length;
+  const wa = `https://wa.me/?text=${encodeURIComponent(`Vacancias de ${name} en Se Busca PY: ${url}`)}`;
+  return `
+<section class="web-bg" style="background-color:#fff;border-bottom:1px solid var(--line);position:relative;overflow:hidden">
+  <div class="glow deco" aria-hidden="true" style="width:520px;height:520px;right:-140px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.18),rgba(12,133,153,.10) 50%,transparent 72%)"></div>
+  <div class="wrap" style="padding-top:clamp(28px,4vw,56px);padding-bottom:28px;position:relative">
+    <nav class="crumbs" aria-label="Ruta" style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / <a href="${root}vacancias.html" style="color:var(--ink-2)">${I('Vacancias')}</a> / <span>${esc(name)}</span></nav>
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px">
+      <span class="avatar" style="flex-basis:64px;height:64px;border-radius:18px;background:#10204A;color:#fff;font-family:var(--display);font-weight:800;font-size:28px" aria-hidden="true">${esc((String(name).match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase())}</span>
+      <div style="flex:1;min-width:240px">
+        <h1 style="font-weight:800;font-size:clamp(30px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em">${esc(name)}</h1>
+        <p style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:15px">
+          <span class="tag tag-ok">✓ ${I('Empresa verificada por Se Busca PY')}</span>
+          ${first.company_industry ? `<span class="muted">${esc(first.company_industry)}</span>` : ''}
+          ${first.company_website ? `<a href="${esc(first.company_website)}" target="_blank" rel="noopener nofollow" style="font-weight:600">${I('Sitio web de la empresa')}</a>` : ''}
+        </p>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px">
+      <p class="muted" id="conteo" aria-live="polite" style="margin:0 12px 0 0;font-size:15px;font-weight:600">${n} ${I(n === 1 ? 'vacancia abierta' : 'vacancias abiertas')}</p>
+      <a class="btn btn-wa btn-sm" href="${esc(wa)}" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>
+      <button class="btn btn-line btn-sm" type="button" id="copiar">${I('Copiar enlace')}</button>
+    </div>
+  </div>
+</section>
+<div class="wrap" style="padding-top:28px;padding-bottom:72px">
+  <div id="lista" data-empresa="${esc(name)}">${jobs.map((j) => jobCard(j, root)).join('')}</div>
+  <div id="vacio" class="empty" ${n ? 'hidden' : ''}><strong data-i18n>Esta empresa no tiene vacancias abiertas en este momento</strong><a class="btn btn-dark" href="${root}vacancias.html" data-i18n>Ver todas las vacancias</a></div>
+</div>`;
 }

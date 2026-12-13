@@ -7,7 +7,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, placeName } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, placeName, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,7 +95,7 @@ await mkdir(OUT, { recursive: true });
 const pages = [];
 for (const f of await walk(SRC)) {
   const rel = relative(SRC, f);
-  if (rel.startsWith('partials') || rel === '_vacancia.html') continue;
+  if (rel.startsWith('partials') || rel === '_vacancia.html' || rel === '_empresa.html') continue;
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) continue;   // el JavaScript lo genera esbuild (más abajo), ya empaquetado
   const dest = join(OUT, rel);
   await mkdir(dirname(dest), { recursive: true });
@@ -120,7 +120,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',
@@ -168,11 +168,33 @@ for (const j of jobs) {
   await writeFile(join(OUT, 'vacancia', j.slug, 'index.html'), html.replace('<script type="application/ld+json"></script>\n', ''));
 }
 
+// Una página por empresa verificada con vacancias abiertas (empresas/<nombre>/). Las confidenciales no entran.
+const porEmpresa = new Map();
+for (const j of jobs.filter(hasCompanyPage)) {
+  const slug = companySlug(j.company_name);
+  if (!porEmpresa.has(slug)) porEmpresa.set(slug, { name: j.company_name, jobs: [] });
+  porEmpresa.get(slug).jobs.push(j);
+}
+const tplEmpresa = withCsp(withSocial(fill(await readFile(join(SRC, '_empresa.html'), 'utf8'), '../../')));
+for (const [slug, { name, jobs: list }] of porEmpresa) {
+  const url = `${SITE}/empresas/${slug}/`;
+  const n = list.length;
+  const values = {
+    title: esc(`Vacancias de ${name} en Paraguay | Se Busca PY`),
+    description: esc(`${n} ${n === 1 ? 'vacancia abierta' : 'vacancias abiertas'} de ${name}, empresa verificada por Se Busca PY: ${list.slice(0, 3).map((j) => `${j.title} en ${placeName(j.city)}`).join(', ')}${n > 3 ? ' y más' : ''}.`),
+    url,
+    body: companyPageBody(name, list, '../../', url),
+  };
+  await mkdir(join(OUT, 'empresas', slug), { recursive: true });
+  await writeFile(join(OUT, 'empresas', slug, 'index.html'), tplEmpresa.replace(/\{\{(title|description|url|body)\}\}/g, (_, k) => values[k]));
+}
+
 // sitemap y robots
 const today = new Date().toISOString().slice(0, 10);
 const urls = [...pages.map((p) => ({ loc: `${SITE}/${p}` })),
-  ...jobs.map((j) => ({ loc: `${SITE}/vacancia/${j.slug}/`, lastmod: String(j.updated_at || j.published_at || today).slice(0, 10) }))];
+  ...jobs.map((j) => ({ loc: `${SITE}/vacancia/${j.slug}/`, lastmod: String(j.updated_at || j.published_at || today).slice(0, 10) })),
+  ...[...porEmpresa.keys()].map((slug) => ({ loc: `${SITE}/empresas/${slug}/` }))];
 await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
-console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${Object.keys(og).length} imágenes para compartir.`);
+console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size} páginas de empresa, ${Object.keys(og).length} imágenes para compartir.`);

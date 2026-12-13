@@ -1,7 +1,7 @@
 import './noframe.js';
 import { boot } from './app.js';
 import { mfaState, session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, deleteMyJob, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
-import { AREAS } from './job-view.js';
+import { AREAS, companyUrl } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { openStats } from './stats.js';
 import { t, lang, applyI18n } from './i18n.js';
@@ -68,6 +68,11 @@ async function load() {
   const views = jobs.reduce((a, j) => a + (j.views || 0), 0);
   $('#stats').innerHTML = [[t('Publicadas'), pub], [t('En revisión'), rev], [t('Lecturas'), views], [t('Clics en «Postularme»'), clicks]].map(([l, v]) => `<div class="stat"><span>${esc(l)}</span><b>${v}</b></div>`).join('');
   renderTabla();
+  // Página pública con las vacancias abiertas: existe cuando hay al menos una publicada que no es confidencial.
+  const pagina = $('#mi-pagina');
+  pagina.hidden = !(company.status === 'approved' && jobs.some((j) => j.status === 'published' && !j.confidential));
+  pagina.href = companyUrl(company.name, '../');
+  pagina.title = t('Las vacancias nuevas aparecen en la página en hasta 30 minutos.');
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
       <span style="flex:1 1 320px"><strong style="font-family:var(--display);font-size:19px;display:block">«${esc(j.title)}» ${esc(t(j.status === 'closed' ? 'fue cerrada' : 'venció'))}</strong><span style="font-size:14px;color:#C5CDE2">${esc(t('¿Contrataste a alguien que llegó por Se Busca PY? Tu respuesta es anónima en las estadísticas.'))}</span></span>

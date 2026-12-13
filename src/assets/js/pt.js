@@ -422,4 +422,10 @@ export default {
 "Rechazadas y retiradas": "Recusadas e retiradas",
 "Ninguna vacancia con ese filtro.": "Nenhuma vaga com esse filtro.",
 "No pudimos cargar tus vacancias. Recargá la página.": "Não foi possível carregar as suas vagas. Recarregue a página.",
+"Ver todas las vacancias de esta empresa": "Ver todas as vagas desta empresa",
+"Empresa verificada por Se Busca PY": "Empresa verificada pelo Se Busca PY",
+"Esta empresa no tiene vacancias abiertas en este momento": "Esta empresa não tem vagas abertas no momento",
+"Copiá el enlace:": "Copie o link:",
+"Ver mi página pública": "Ver minha página pública",
+"Las vacancias nuevas aparecen en la página en hasta 30 minutos.": "As vagas novas aparecem na página em até 30 minutos.",
 };

@@ -56,6 +56,12 @@ export async function getJob(slug) {
   return data;
 }
 
+// Vacancias abiertas de una empresa verificada (no incluye las confidenciales ni las de la búsqueda diaria).
+export async function companyJobs(name) {
+  if (DEMO) return DEMO_JOBS.filter((j) => j.verified && !j.confidential && j.company_name === name);
+  const c = await sb();
+  return must(await c.from('public_jobs').select('*').eq('company_name', name).eq('verified', true).eq('confidential', false).order('published_at', { ascending: false }));
+}
 export async function counts() {
   if (DEMO) {
     const cities = {}, areas = {};
