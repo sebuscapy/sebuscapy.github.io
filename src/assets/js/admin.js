@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword } from './api.js';
 import { AREAS } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -273,7 +273,20 @@ if (!(await session())) {
 } else if (!(papel = (await claimInvite().catch(() => null), await myRole()))) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
-  $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é da equipe do site.</div>');
+  if (await staffMembership().catch(() => null)) {
+    // Da equipe, mas sem o código do celular: é obrigatório antes de usar o painel.
+    try {
+      novoFator = await mfaEnroll();
+      showMfa();
+      $('#mfa-novo').insertAdjacentHTML('afterbegin', '<div class="alert alert-warn"><strong>O código do celular é obrigatório para a equipe.</strong> Ative agora para entrar no painel.</div>');
+      const sair = $('#mfa-voltar').cloneNode(true); // sem o «Voltar» antigo: aqui o botão sai da conta
+      sair.textContent = 'Sair';
+      $('#mfa-voltar').replaceWith(sair);
+      sair.addEventListener('click', async () => { sair.disabled = true; await signOut(); location.reload(); });
+    } catch (err) { $('#contenido').insertAdjacentHTML('afterbegin', `<div class="alert alert-err">Não foi possível iniciar a ativação do código: ${esc(err.message || 'erro')}. Recarregue a página.</div>`); }
+  } else {
+    $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é da equipe do site.</div>');
+  }
 } else {
   $('#contenido').closest('.app').classList.remove('sem-acesso');
   document.body.dataset.papel = papel;
@@ -347,7 +360,7 @@ document.addEventListener('click', async (e) => {
   if (DOIS_TOQUES[acao] && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = DOIS_TOQUES[acao]; return; }
   b.disabled = true;
   try {
-    if (acao === '2fa') { await adminReset2fa(a.user_id); toast('Código do celular removido. No próximo login a pessoa entra só com a senha.'); }
+    if (acao === '2fa') { await adminReset2fa(a.user_id); toast(a.staff_role ? 'Código removido. No próximo acesso o painel pede para ativar um código novo.' : 'Código do celular removido. No próximo login a pessoa entra só com a senha.'); }
     else if (acao === 'confirmar') { await adminConfirmEmail(a.user_id); toast('E-mail confirmado'); }
     else if (acao === 'senha') {
       if (captchaContas.missing()) { b.disabled = false; toast(captchaContas.failed() ? 'A verificação de segurança falhou. Recarregue a página.' : 'Aguarde a verificação de segurança e toque de novo.'); return; }
@@ -372,7 +385,7 @@ $('#f-equipe').addEventListener('submit', async (e) => {
   const email = e.target.email.value.trim(), role = e.target.role.value;
   try {
     const r = await staffSet(email, role);
-    $('#m-equipe').innerHTML = `<div class="alert alert-ok">${r === 'convite' ? `Convite criado. Peça para ${esc(email)} abrir esta página (sebuscapy.github.io/admin/), tocar em “Primeiro acesso” e usar este e-mail.` : `${esc(email)} agora é ${esc(PAPEL[role])}.`}</div>`;
+    $('#m-equipe').innerHTML = `<div class="alert alert-ok">${r === 'convite' ? `Convite criado. Peça para ${esc(email)} abrir esta página (sebuscapy.github.io/admin/), tocar em “Primeiro acesso” e usar este e-mail. No primeiro acesso ela ativa o código do celular, obrigatório para a equipe.` : `${esc(email)} agora é ${esc(PAPEL[role])}. Se ainda não usa o código do celular, o painel vai pedir a ativação no próximo acesso.`}</div>`;
     e.target.reset(); await loadContas();
   } catch (err) { $('#m-equipe').innerHTML = `<div class="alert alert-err">Não foi possível: ${esc(err.message || 'erro')}</div>`; }
 });

@@ -266,6 +266,13 @@ export async function myRole() {
   if (!error) return data || null;
   return (await isAdmin()) ? 'superadmin' : null;
 }
+// Pessoa da equipe que ainda não ativou o código do celular (o papel só vale depois do código).
+export async function staffMembership() {
+  if (DEMO) return null;
+  const c = await sb();
+  const { data } = await c.rpc('my_staff_membership');
+  return data || null;
+}
 export async function claimInvite() {
   if (DEMO) return null;
   const c = await sb();
