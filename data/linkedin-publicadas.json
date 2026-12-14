@@ -265,6 +265,66 @@
       "em": "2026-12-14T18:35:10.130Z",
       "urn": "make-2026-12-14T18:35:10.129Z",
       "slug": "senior-client-partner-chatgpt-ads-asuncion-71accb"
+    },
+    "4d512b32-3b63-49fc-b4cb-43e364cdebe0": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "recruiter-remoto-asuncion-4d512b",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "8549fd92-569c-4c79-b050-44b876fbb7fd": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "tecnico-en-mantenimiento-mariano-roque-alonso-8549fd",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "d909c362-62fe-4761-acbe-f0555bafa1d5": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "gerente-de-aseguramiento-y-control-de-calidad-qa-qc-asuncion-d909c3",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "42a9845a-56f6-4c83-9a10-c6f5deebe413": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "coordinador-a-de-experiencia-del-cliente-y-hospitalidad-asuncion-42a984",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "91d4ae74-4325-4204-a19e-b351af2e0784": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "jefe-de-planta-asuncion-91d4ae",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "2e321244-9061-4de6-8be5-316678d8c59e": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "director-a-tecnico-a-san-lorenzo-2e3212",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "94966796-f88a-41e7-95e4-0d9555f88899": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "gerente-de-proyecto-de-obra-civil-estaciones-y-paradas-para-licitacion-949667",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "bc21ae0e-f61d-43ff-883f-d46fccb42f26": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "gerente-de-construccion-posicion-para-licitacion-ciudad-no-informada-bc21ae",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "807f9851-6d1a-4650-8028-7e9e5c8bd03f": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "gerente-de-contratos-y-reclamaciones-posicion-para-licitacion-ciudad-n-807f98",
+      "resumo": "2026-12-14-resumo-manha"
+    },
+    "ee0b5b86-d59d-46c2-9d88-13487fa91b18": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
+      "slug": "capacitador-a-asuncion-ee0b5b",
+      "resumo": "2026-12-14-resumo-manha"
     }
   },
   "resumos": {
@@ -276,6 +336,11 @@
     "2026-12-13-resumo-noite": {
       "em": "2026-12-14T13:00:12.072Z",
       "urn": "make-2026-12-14T13:00:12.071Z",
+      "vagas": 10
+    },
+    "2026-12-14-resumo-manha": {
+      "em": "2026-12-14T19:30:21.335Z",
+      "urn": "make-2026-12-14T19:30:21.335Z",
       "vagas": 10
     }
   }
