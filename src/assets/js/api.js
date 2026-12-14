@@ -274,6 +274,17 @@ export async function staffMembership() {
   const { data } = await c.rpc('my_staff_membership');
   return data || null;
 }
+// Avisos por e-mail da própria pessoa da equipe (painel > Sistema).
+export async function myEmailNotices() {
+  if (DEMO) return demoState().avisos ?? true;
+  const c = await sb();
+  return must(await c.rpc('my_email_notices'));
+}
+export async function setMyEmailNotices(on) {
+  if (DEMO) return (demoState().avisos = !!on);
+  const c = await sb();
+  return must(await c.rpc('set_my_email_notices', { p_on: !!on }));
+}
 export async function claimInvite() {
   if (DEMO) return null;
   const c = await sb();

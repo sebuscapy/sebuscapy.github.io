@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -301,7 +301,22 @@ if (!(await session())) {
   $('#mfa-aviso').hidden = hasFactor;
   $('#mfa-estado').textContent = hasFactor ? 'Ativo: além da senha, o painel pede o código do celular.' : 'Desativado: só a senha protege o painel.';
   $('#mfa-botao').hidden = hasFactor;
+  carregarAvisos();
   await loadAll();
+}
+
+// ---------- Avisos por e-mail (cada pessoa liga ou desliga os seus) ----------
+async function carregarAvisos() {
+  const caixa = $('#avisos-email'), estado = $('#avisos-estado');
+  const mostra = (on) => { caixa.checked = on; estado.textContent = on ? 'Ligado: você recebe os avisos.' : 'Desligado: você não recebe os avisos.'; };
+  try { mostra((await myEmailNotices()) !== false); caixa.disabled = false; }
+  catch { estado.textContent = 'Não foi possível ler a sua preferência. Recarregue a página.'; return; }
+  caixa.addEventListener('change', async () => {
+    caixa.disabled = true;
+    try { mostra(await setMyEmailNotices(caixa.checked)); }
+    catch { caixa.checked = !caixa.checked; estado.textContent = 'Não foi possível salvar. Tente de novo.'; }
+    caixa.disabled = false;
+  });
 }
 
 // ---------- Contas e equipe (superadmin e administrador) ----------

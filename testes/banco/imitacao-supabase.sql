@@ -12,7 +12,7 @@ create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(), email text, encrypted_password text,
   email_confirmed_at timestamptz, confirmation_sent_at timestamptz, raw_user_meta_data jsonb default '{}',
-  created_at timestamptz default now(), last_sign_in_at timestamptz, banned_until timestamptz);
+  created_at timestamptz default now(), last_sign_in_at timestamptz, banned_until timestamptz, deleted_at timestamptz);
 create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade,
   factor_type text default 'totp', status text, friendly_name text, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$

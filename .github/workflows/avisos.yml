@@ -1,0 +1,67 @@
+# Avisos por e-mail para a equipe: empresas para aprovar, vagas em revisão, denúncias e recursos.
+# Quem decide a hora é a base (pg_cron «avisos-email», função agendador.avisos_verificar).
+# Necesita los secretos del repositorio (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL       la "connection string" de Supabase (la misma de la copia de seguridad)
+#   AVISOS_EMAIL_SENHA    la "contraseña de aplicación" de la cuenta de Yahoo que envía los avisos
+# Para probar: Actions > Avisos por e-mail > Run workflow, con «teste» marcado.
+name: Avisos por e-mail
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Mandar um e-mail de teste para a equipe, mesmo sem pendências'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+env:
+  REMETENTE: sebuscapy.avisos@yahoo.com
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar secretos
+        id: segredos
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          # Sem a senha do e-mail os avisos ficam parados, sem dar erro (até alguém cadastrar o segredo).
+          if [ -z "$DB" ] || [ -z "$SENHA" ]; then echo "::warning::Avisos parados: faltan los secretos SUPABASE_DB_URL y AVISOS_EMAIL_SENHA"; echo "ok=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+      - name: Ver o que há para avisar
+        id: montar
+        if: steps.segredos.outputs.ok == '1'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          TESTE: ${{ inputs.teste && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aviso"
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.avisos_conteudo($TESTE)" > "$RUNNER_TEMP/aviso/conteudo.json"
+          node scripts/avisos-email.mjs "$RUNNER_TEMP/aviso/conteudo.json" "$RUNNER_TEMP/aviso"
+      - name: Enviar
+        if: steps.montar.outputs.enviar == '1'
+        env:
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          set -euo pipefail
+          rcpt=()
+          while IFS= read -r d; do [ -n "$d" ] && rcpt+=(--mail-rcpt "$d"); done < "$RUNNER_TEMP/aviso/destinatarios.txt"
+          # Os destinatários vão só no envelope (como cópia oculta): ninguém vê o e-mail dos outros.
+          printf 'user = "%s:%s"\n' "$REMETENTE" "$SENHA" > "$RUNNER_TEMP/aviso/curl.cfg"
+          curl -sS --fail --retry 2 --ssl-reqd --url 'smtps://smtp.mail.yahoo.com:465' -K "$RUNNER_TEMP/aviso/curl.cfg" \
+            --mail-from "$REMETENTE" "${rcpt[@]}" --upload-file "$RUNNER_TEMP/aviso/mensagem.eml"
+          rm -f "$RUNNER_TEMP/aviso/curl.cfg"
+          echo "E-mail enviado."
+      - name: Registrar o envio
+        if: steps.montar.outputs.enviar == '1' && !inputs.teste
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.avisos_registrar()"
