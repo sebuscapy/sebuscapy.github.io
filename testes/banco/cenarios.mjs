@@ -340,6 +340,15 @@ const volta = await cadastrar('nova@beta.test', 'Beta Nova', '80098765-1');
 const compVolta = volta.erro ? null : await um(SUPER, 'select status, suspended_until from companies where owner = $1', [volta.id]);
 ok('Ao voltar com o mesmo RUC, a suspensão continua valendo', !!volta.erro || compVolta?.suspended_until != null, JSON.stringify(compVolta || volta.erro));
 
+titulo('13b. Pergunta «contratou alguém?» e estatísticas');
+r = await como(a, `insert into hire_answers (job_id, answer) values ($1, 'si') on conflict (job_id) do update set answer = excluded.answer returning answer`, [vagaPendente]);
+ok('Empresa responde se contratou pela vaga dela', r.rows?.[0]?.answer === 'si', r.erro);
+r = await como(a, `insert into hire_answers (job_id, answer) values ($1, 'no')`, [vagaB]);
+ok('Empresa não responde pela vaga de outra', !!r.erro || r.count === 0);
+await como(anon, `insert into events (kind, job_id) values ('job_view', $1)`, [vagaPendente]);
+r = await como(a, 'select * from job_totals()');
+ok('Empresa vê leituras só das próprias vagas', r.rows?.length >= 1 && r.rows.every((x) => x.job_id !== vagaB), r.erro);
+
 titulo('14. Rotinas automáticas');
 await sys(`update jobs set expires_at = now() - interval '1 hour' where id = $1`, [vagaPendente]);
 r = await sys('select expire_jobs()');
