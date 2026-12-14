@@ -35,6 +35,9 @@ const MAX_RESUMO = Number(process.env.LINKEDIN_MAX_RESUMO ?? 10);      // vagas 
 const MODO = process.env.LINKEDIN_MODO || 'individual';
 const ATE = process.env.LINKEDIN_ATE || '';
 const WEBHOOK = process.env.MAKE_WEBHOOK_URL || '';
+// Segunda trava: com o segredo MAKE_CHAVE no GitHub, cada envio leva a chave e o Make recusa pedidos sem ela
+// (webhook com «API Key authentication», cabeçalho x-make-apikey). Sem o segredo, o envio segue como antes.
+const CHAVE = process.env.MAKE_CHAVE || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
 if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUSA=true). Nada a fazer.'); process.exit(0); }
@@ -72,7 +75,7 @@ async function postar(j, texto, imagem) {
   if (!img?.ok) { const e = new Error(`imagem ainda não está no site (${image})`); e.semImagem = true; throw e; }
   const r = await fetch(WEBHOOK, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(CHAVE ? { 'x-make-apikey': CHAVE } : {}) },
     body: JSON.stringify({ id: j.id, slug: j.slug, title: j.title, city: j.city, link, image, text: texto }),
   });
   if (!r.ok) {

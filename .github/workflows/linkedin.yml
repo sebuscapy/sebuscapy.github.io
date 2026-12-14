@@ -41,8 +41,9 @@ jobs:
         if: ${{ inputs.teste }}
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          MAKE_CHAVE: ${{ secrets.MAKE_CHAVE }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "x-make-apikey: ${MAKE_CHAVE}" \
             --data '{"id":"teste","slug":"teste","title":"Teste","city":"Asunción","link":"https://sebuscapy.github.io/?utm_source=linkedin","image":"https://sebuscapy.github.io/assets/img/og-default.png","text":"Prueba técnica de publicación automática de Se Busca PY. Esta publicación será eliminada.\n\nVacancias gratis para Paraguay: https://sebuscapy.github.io/?utm_source=linkedin"}' \
             "$MAKE_WEBHOOK_URL")
           echo "Resposta do Make: HTTP $code"
@@ -52,6 +53,7 @@ jobs:
         run: node scripts/linkedin-postar.mjs
         env:
           MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          MAKE_CHAVE: ${{ secrets.MAKE_CHAVE }}
           LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
           LINKEDIN_ENSAIO: ${{ inputs.ensaio }}
           LINKEDIN_MODO: ${{ inputs.modo || 'individual' }}
