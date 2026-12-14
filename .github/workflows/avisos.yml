@@ -55,6 +55,8 @@ jobs:
           rcpt=()
           while IFS= read -r d; do [ -n "$d" ] && rcpt+=(--mail-rcpt "$d"); done < "$RUNNER_TEMP/aviso/destinatarios.txt"
           # Os destinatários vão só no envelope (como cópia oculta): ninguém vê o e-mail dos outros.
+          # A senha de app do Yahoo são 16 letras: espaços ou quebras de linha coladas junto são removidos.
+          SENHA=$(printf '%s' "$SENHA" | tr -d '[:space:]')
           printf 'user = "%s:%s"\n' "$REMETENTE" "$SENHA" > "$RUNNER_TEMP/aviso/curl.cfg"
           curl -sS --fail --retry 2 --ssl-reqd --url 'smtps://smtp.mail.yahoo.com:465' -K "$RUNNER_TEMP/aviso/curl.cfg" \
             --mail-from "$REMETENTE" "${rcpt[@]}" --upload-file "$RUNNER_TEMP/aviso/mensagem.eml"
