@@ -185,12 +185,77 @@
       "em": "2026-12-14T12:05:09.416Z",
       "urn": "make-2026-12-14T12:05:09.416Z",
       "slug": "modelador-a-bim-de-instalaciones-electricas-revit-remoto-asuncion-fdc974"
+    },
+    "a733de72-a100-4f4e-8bed-cabaae34ba9b": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "auxiliar-area-administrativa-asuncion-a733de",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "d56d64a5-c574-4f0b-abdf-8be85c6c8188": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "jefe-a-de-produccion-sector-carnicos-coronel-oviedo-d56d64",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "279bfc62-97c1-4e6c-abfd-8faee71dd1d3": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "especialista-en-ppc-meta-google-y-tiktok-remoto-asuncion-279bfc",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "79b2e7b9-2364-45ba-91bd-42f2cf52607d": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "cocinero-a-mariano-roque-alonso-79b2e7",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "52f46a3b-cea5-4c2e-98d5-5af947602b8f": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "agente-inmobiliario-a-a-comision-asuncion-52f46a",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "26073893-760c-4237-9c63-56d0aca87b1e": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "abogado-a-de-legales-y-marco-regulatorio-asuncion-260738",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "30994941-e03e-40c0-b672-7fc01cf4f2e0": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "project-manager-sistemas-embebidos-ubuntu-remoto-asuncion-309949",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "185d2f9b-3241-414c-8f4f-e779fd819355": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "ingeniero-a-devops-senior-en-azure-remoto-asuncion-185d2f",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "40410553-7fc4-4c89-920b-ced3d474ecae": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "vendedor-a-mayorista-de-autorrepuestos-casa-central-asuncion-404105",
+      "resumo": "2026-12-13-resumo-noite"
+    },
+    "7c0f66d0-dd63-40dd-9dc8-dac793c3f9bf": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
+      "slug": "jefe-a-de-recursos-humanos-asuncion-7c0f66",
+      "resumo": "2026-12-13-resumo-noite"
     }
   },
   "resumos": {
     "2026-12-12-resumo-noite": {
       "em": "2026-12-13T13:00:10.117Z",
       "urn": "make-2026-12-13T13:00:10.117Z",
+      "vagas": 10
+    },
+    "2026-12-13-resumo-noite": {
+      "em": "2026-12-14T13:00:12.072Z",
+      "urn": "make-2026-12-14T13:00:12.071Z",
       "vagas": 10
     }
   }
