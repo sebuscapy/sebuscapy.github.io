@@ -30,7 +30,8 @@ export async function listJobs(f = {}) {
     return { rows: rows.slice(offset, offset + limit), total: rows.length };
   }
   const c = await sb();
-  let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).range(offset, offset + limit - 1);
+  // Desempate pelo id: vagas publicadas no mesmo instante (lotes da busca diária) não podem repetir nem sumir ao tocar «Ver más».
+  let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + limit - 1);
   if (f.q) { const t = f.q.replace(/[%,()]/g, ' ').trim(); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
   if (f.cities?.length) {
     const cs = f.cities.filter((x) => x !== 'Remoto');

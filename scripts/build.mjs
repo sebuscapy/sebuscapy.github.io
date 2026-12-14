@@ -82,7 +82,7 @@ async function fetchJobs() {
   if (!SB_URL || !SB_KEY) { console.warn('Sin Supabase configurado: no se generan páginas de vacancias.'); return []; }
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const r = await fetch(`${SB_URL}/rest/v1/public_jobs?select=*&order=published_at.desc`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Range: `${from}-${from + 999}` } });
+    const r = await fetch(`${SB_URL}/rest/v1/public_jobs?select=*&order=published_at.desc,id.asc`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Range: `${from}-${from + 999}` } });
     if (!r.ok) throw new Error(`Supabase respondió ${r.status}: ${await r.text()}`);
     const page = await r.json(); rows.push(...page);
     if (page.length < 1000) break;
