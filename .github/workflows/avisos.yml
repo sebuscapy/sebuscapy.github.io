@@ -2,7 +2,7 @@
 # Quem decide a hora é a base (pg_cron «avisos-email», função agendador.avisos_verificar).
 # Necesita los secretos del repositorio (Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_URL       la "connection string" de Supabase (la misma de la copia de seguridad)
-#   AVISOS_EMAIL_SENHA    la "contraseña de aplicación" de la cuenta de Yahoo que envía los avisos
+#   AVISOS_EMAIL_SENHA    la "contraseña de aplicación" de la cuenta (Gmail o Yahoo) que envía los avisos (REMETENTE)
 # Para probar: Actions > Avisos por e-mail > Run workflow, con «teste» marcado.
 name: Avisos por e-mail
 on:
@@ -58,7 +58,12 @@ jobs:
           # A senha de app do Yahoo são 16 letras: espaços ou quebras de linha coladas junto são removidos.
           SENHA=$(printf '%s' "$SENHA" | tr -d '[:space:]')
           printf 'user = "%s:%s"\n' "$REMETENTE" "$SENHA" > "$RUNNER_TEMP/aviso/curl.cfg"
-          curl -sS --fail --retry 2 --ssl-reqd --url 'smtps://smtp.mail.yahoo.com:465' -K "$RUNNER_TEMP/aviso/curl.cfg" \
+          case "$REMETENTE" in
+            *@gmail.com) SMTP='smtps://smtp.gmail.com:465' ;;
+            *@yahoo.com|*@ymail.com) SMTP='smtps://smtp.mail.yahoo.com:465' ;;
+            *) echo "::error::Provedor de e-mail desconhecido para o remetente"; exit 1 ;;
+          esac
+          curl -sS --fail --retry 2 --ssl-reqd --url "$SMTP" -K "$RUNNER_TEMP/aviso/curl.cfg" \
             --mail-from "$REMETENTE" "${rcpt[@]}" --upload-file "$RUNNER_TEMP/aviso/mensagem.eml"
           rm -f "$RUNNER_TEMP/aviso/curl.cfg"
           echo "E-mail enviado."
