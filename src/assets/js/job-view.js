@@ -94,8 +94,25 @@ const mailHref = (j) => `mailto:${encodeURIComponent(j.apply_email).replace(/%40
 export function isLinkedIn(url) {
   try { return /(^|\.)linkedin\.com$/i.test(new URL(url).hostname); } catch { return false; }
 }
+// Vacancias que solo dan un número: el botón abre una conversación de WhatsApp (sin mensaje armado).
+export function isWhatsApp(url) {
+  try { return /(^|\.)(wa\.me|whatsapp\.com)$/i.test(new URL(url).hostname); } catch { return false; }
+}
+// Número paraguayo en cualquier formato («0982 173 213», «+595 982...», «982173213») → «595982173213».
+export function waNumber(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '595' + d.slice(1);
+  else if (d.length === 9 && d.startsWith('9')) d = '595' + d;
+  return /^[1-9]\d{10,14}$/.test(d) ? d : null;
+}
+export const waLink = (phone) => { const n = waNumber(phone); return n ? `https://wa.me/${n}` : null; };
+const waHref = (j) => (j.apply_whatsapp ? `https://wa.me/${j.apply_whatsapp}` : null);
+// Solo WhatsApp (o un enlace wa.me): la página explica cómo escribir.
+const soloWhatsApp = (j) => !j.apply_email && (!j.apply_url ? !!j.apply_whatsapp : isWhatsApp(j.apply_url));
+const applyLabel = (url) => (isWhatsApp(url) ? 'Postularme por WhatsApp' : isLinkedIn(url) ? 'Postularme en LinkedIn' : 'Postularme en el sitio de la empresa');
 // Sin JavaScript el botón sigue funcionando: abre el correo o, si no hay, el enlace.
-export function applyHref(j) { return j.apply_email ? mailHref(j) : j.apply_url; }
+export function applyHref(j) { return j.apply_email ? mailHref(j) : j.apply_url || waHref(j); }
 
 // Ventana «Postularme»: muestra el correo de la empresa y, si lo hay, el enlace de LinkedIn o de su sitio.
 function applyDialog(j, company) {
@@ -118,7 +135,8 @@ function applyDialog(j, company) {
     <div class="mail-options">${webmail.map(([cls, label, href]) => `<a class="btn btn-line ${cls}" href="${esc(href)}" target="_blank" rel="noopener nofollow">${I(label)}</a>`).join('')}<a class="btn btn-line mail-app" href="${esc(mailHref(j))}">${I('Abrir mi app de correo')}</a></div>
     <p class="muted solo-pc" style="margin:0;font-size:13px">${I('«Mi app de correo» abre el programa de correo de tu computadora, como Outlook.')}</p>
     <p class="muted solo-cel" style="margin:0;font-size:13px">${I('En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.')}</p>
-    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(j.apply_url)}" target="_blank" rel="noopener nofollow">${I(isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
+    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(j.apply_url)}" target="_blank" rel="noopener nofollow">${I(isWhatsApp(j.apply_url) ? 'Escribir por WhatsApp' : isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
+    ${j.apply_whatsapp ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés escribir por WhatsApp')}</span><a class="btn btn-wa" style="align-self:flex-start" href="${esc(waHref(j))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a></div>` : ''}
     <p style="margin:0;font-size:13px;font-weight:600;color:#9A3412">${I('Nunca pagues para postularte.')}</p>
     <form method="dialog"><button class="btn btn-line btn-sm">${I('Volver a la vacancia')}</button></form>
   </div>
@@ -187,9 +205,10 @@ export function jobPageBody(j, root, rosette = '') {
     ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
     ${doc ? `<h2>${I('Documentos')}</h2><div class="docs-box">${ICO(P_DOC, '#0C6B7A')}<span style="display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.55"><strong>${I(doc.long)}</strong><a href="${root}guia.html?situacion=ext" style="font-weight:600">${I('Qué documentos necesitás')}</a></span></div>` : ''}
     <h2>${I('Cómo postularse')}</h2>
-    <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
+    <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${soloWhatsApp(j) ? `${I('Se abre una conversación de WhatsApp con el número del anuncio. Presentate, contá para qué puesto escribís y preguntá cómo enviar tu currículum.')} <strong style="color:#9A3412">${I('Nunca pagues nada para postularte.')}</strong>` : j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
     <div class="apply-bar">
-      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : isLinkedIn(j.apply_url) ? 'Postularme en LinkedIn' : 'Postularme en el sitio de la empresa')}</a>
+      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : j.apply_url ? applyLabel(j.apply_url) : 'Postularme por WhatsApp')}</a>
+      ${j.apply_whatsapp && (j.apply_email || j.apply_url) ? `<a class="btn btn-wa" style="flex:0 1 auto;min-height:52px" href="${esc(waHref(j))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a>` : ''}
     </div>
     ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(j.source_url)}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
     <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">

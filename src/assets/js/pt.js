@@ -439,4 +439,13 @@ export default {
 "Vacancias de trabajo en Paraguay hoy | Se Busca PY": "Vagas de emprego no Paraguai hoje | Se Busca PY",
 "Vacancias en las 263 ciudades del Paraguay | Se Busca PY": "Vagas nas 263 cidades do Paraguai | Se Busca PY",
 "Painel de administração | Se Busca PY": "Painel de administração | Se Busca PY",
+"Postularme por WhatsApp": "Candidatar-me pelo WhatsApp",
+"Escribir por WhatsApp": "Escrever pelo WhatsApp",
+"Se abre una conversación de WhatsApp con el número del anuncio. Presentate, contá para qué puesto escribís y preguntá cómo enviar tu currículum.": "Abre uma conversa de WhatsApp com o número do anúncio. Apresente-se, diga para qual vaga está escrevendo e pergunte como enviar seu currículo.",
+"Nunca pagues nada para postularte.": "Nunca pague nada para se candidatar.",
+"También podés escribir por WhatsApp": "Você também pode escrever pelo WhatsApp",
+"WhatsApp para recibir las postulaciones": "WhatsApp para receber as candidaturas",
+"Opcional. Los candidatos te escriben; vos ves el mensaje en tu WhatsApp.": "Opcional. Os candidatos escrevem para você; você vê a mensagem no seu WhatsApp.",
+"Indicá un correo, un link o un WhatsApp para postularse.": "Informe um e-mail, um link ou um WhatsApp para a candidatura.",
+"El número de WhatsApp no es válido. Ejemplo: 0981 123 456.": "O número de WhatsApp não é válido. Exemplo: 0981 123 456.",
 };

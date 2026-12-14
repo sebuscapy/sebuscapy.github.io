@@ -1,7 +1,7 @@
 import './noframe.js';
 import { boot } from './app.js';
 import { mfaState, session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, deleteMyJob, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
-import { AREAS, companyUrl } from './job-view.js';
+import { AREAS, companyUrl, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { openStats } from './stats.js';
 import { t, lang, applyI18n } from './i18n.js';
@@ -200,6 +200,7 @@ function startEdit(j) {
   for (const k of ['title', 'area', 'city', 'modality', 'documents', 'apply_email', 'apply_url', 'description', 'requirements']) {
     if (j[k] != null) form.elements[k].value = j[k];
   }
+  form.apply_whatsapp.value = j.apply_whatsapp ? `+${j.apply_whatsapp}` : '';
   form.wants_portuguese.checked = !!j.wants_portuguese;
   form.confidential.checked = !!j.confidential;
   fillSalary(form, j);
@@ -225,7 +226,9 @@ form.addEventListener('submit', async (e) => {
   const errs = [];
   if (!form.checkValidity()) errs.push(t('Completá los campos marcados.'));
   if (!city) errs.push(t('Elegí la ciudad de la lista.'));
-  if (!d.apply_url && !d.apply_email) errs.push(t('Indicá un link o un correo para postularse.'));
+  const wa = d.apply_whatsapp.trim() ? waNumber(d.apply_whatsapp) : null;
+  if (d.apply_whatsapp.trim() && !wa) errs.push(t('El número de WhatsApp no es válido. Ejemplo: 0981 123 456.'));
+  if (!d.apply_url && !d.apply_email && !d.apply_whatsapp.trim()) errs.push(t('Indicá un correo, un link o un WhatsApp para postularse.'));
   const pay = readSalary(form);
   if (pay.error) errs.push(t(pay.error));
   if (errs.length) { $('#msg').innerHTML = `<div class="alert alert-err">${errs.map(esc).join('<br>')}</div>`; form.querySelector(':invalid')?.focus(); return; }
@@ -235,7 +238,7 @@ form.addEventListener('submit', async (e) => {
       ...(editing ? { id: editing } : {}),
       title: d.title.trim(), area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality,
       ...pay.values, documents: d.documents, description: d.description.trim(), requirements: d.requirements.trim() || null,
-      apply_url: d.apply_url.trim() || null, apply_email: d.apply_email.trim() || null,
+      apply_url: d.apply_url.trim() || null, apply_email: d.apply_email.trim() || null, apply_whatsapp: wa,
       wants_portuguese: !!d.wants_portuguese, confidential: !!d.confidential,
       ...(d.days ? { expires_at: new Date(Date.now() + (+d.days) * 86400000).toISOString() } : {}),
     });

@@ -115,7 +115,7 @@ ok('Área fora da lista é recusada', !!r.erro);
 r = await publicar(a, compA.id, { description: 'curta' });
 ok('Descrição curta demais é recusada', !!r.erro);
 r = await publicar(a, compA.id, { apply_email: null });
-ok('Vaga sem e-mail nem link para se candidatar é recusada', !!r.erro);
+ok('Vaga sem e-mail, link nem WhatsApp para se candidatar é recusada', !!r.erro);
 r = await publicar(a, compA.id, { expires_at: new Date(Date.now() + 400 * 86400000).toISOString() });
 const dias = r.rows?.[0] ? Math.round((new Date(r.rows[0].expires_at) - Date.now()) / 86400000) : null;
 ok('Prazo maior que 60 dias é cortado para 60', dias === 60, `dias=${dias}`);
@@ -128,6 +128,16 @@ ok('Empresa A não consegue publicar em nome da empresa B', !!r.erro);
 r = await publicar(a, compA.id, { source: 'daily', source_company: 'Coca-Cola', source_name: 'LinkedIn' });
 const forjada = await um(SUPER, 'select source, source_company from jobs where id = $1', [r.rows?.[0]?.id]);
 ok('Empresa não consegue fingir que a vaga é de outra fonte', forjada?.source === 'company' && forjada?.source_company == null);
+
+r = await publicar(a, compA.id, { title: 'Repartidor/a', description: 'Reparto de pedidos en moto por la zona céntrica, de lunes a sábado.', apply_email: null, apply_whatsapp: '595981556654' });
+ok('Vaga só com WhatsApp é aceita e publicada', r.rows?.[0]?.status === 'published', JSON.stringify(r.rows?.[0] || r.erro));
+const vagaWa = r.rows?.[0]?.id;
+r = await publicar(a, compA.id, { apply_email: null, apply_whatsapp: '0981 556 654' });
+ok('Número de WhatsApp fora do padrão (sem código do país) é recusado', !!r.erro);
+r = await como(anon, 'select apply_whatsapp from public_jobs where id = $1', [vagaWa]);
+ok('Candidato vê o WhatsApp da vaga', r.rows?.[0]?.apply_whatsapp === '595981556654', JSON.stringify(r.rows || r.erro));
+r = await como(a, `update jobs set apply_whatsapp = '595999999999' where id = $1 returning status, review_reason`, [vagaWa]);
+ok('Trocar o WhatsApp de uma vaga publicada manda para revisão', r.rows?.[0]?.status === 'review' && r.rows?.[0]?.review_reason === 'edit', JSON.stringify(r.rows?.[0] || r.erro));
 
 titulo('5. Editar, fechar, renovar');
 r = await como(a, `update jobs set description = 'Nueva descripción del puesto con más detalles sobre el horario y el salario.' where id = $1 returning status, review_reason`, [vagaCaixa]);

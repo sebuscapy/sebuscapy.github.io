@@ -61,6 +61,7 @@ if (jobId) {
     dialog.showModal();
   });
   dialog?.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  document.querySelectorAll('[data-apply-extra]').forEach((a) => a.addEventListener('click', () => countOnce('apply', jobId)));
   document.getElementById('copiar-correo')?.addEventListener('click', async (e) => {
     const button = e.currentTarget;
     try {
