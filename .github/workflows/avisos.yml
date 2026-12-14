@@ -2,7 +2,8 @@
 # Quem decide a hora é a base (pg_cron «avisos-email», função agendador.avisos_verificar).
 # Necesita los secretos del repositorio (Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_URL       la "connection string" de Supabase (la misma de la copia de seguridad)
-#   AVISOS_EMAIL_SENHA    la "contraseña de aplicación" de la cuenta (Gmail o Yahoo) que envía los avisos (REMETENTE)
+#   AVISOS_EMAIL_CONTA    la dirección (Gmail o Yahoo) que envía los avisos
+#   AVISOS_EMAIL_SENHA    la "contraseña de aplicación" de esa cuenta
 # Para probar: Actions > Avisos por e-mail > Run workflow, con «teste» marcado.
 name: Avisos por e-mail
 on:
@@ -18,7 +19,8 @@ concurrency:
   group: avisos
   cancel-in-progress: false
 env:
-  REMETENTE: sebuscapy.avisos@yahoo.com
+  # Conta que envia: o segredo AVISOS_EMAIL_CONTA (fica fora do repositório público).
+  REMETENTE: ${{ secrets.AVISOS_EMAIL_CONTA || 'sebuscapy.avisos@yahoo.com' }}
 jobs:
   avisar:
     runs-on: ubuntu-latest
