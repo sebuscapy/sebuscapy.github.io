@@ -1,0 +1,35 @@
+# Simula visitantes, empresas e equipe numa base de teste descartável sempre que as regras do banco mudam.
+# Não usa segredos nem toca a base real.
+name: Testes do banco
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', 'testes/banco/**', '.github/workflows/testes-banco.yml']
+  pull_request:
+    paths: ['supabase/migrations/**', 'testes/banco/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGPASSWORD: teste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save pg@8
+      - run: testes/banco/montar.sh
+      - run: node testes/banco/cenarios.mjs

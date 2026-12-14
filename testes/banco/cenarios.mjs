@@ -1,0 +1,359 @@
+// Simulação de pessoas reais usando o Se Busca PY, numa base de teste montada com as mesmas regras da produção
+// (testes/banco/montar.sh). Cada ação roda com o mesmo papel e as mesmas credenciais que o site usa
+// (anon / authenticated + JWT, com ou sem o código do celular). Nada aqui toca a base real.
+// Uso: testes/banco/montar.sh && node testes/banco/cenarios.mjs
+import pg from 'pg';
+const c = new pg.Client({ database: 'teste', user: 'postgres' }); // PGHOST, PGPORT e PGPASSWORD vêm do ambiente
+await c.connect();
+
+const res = [];
+let secao = '';
+const ok = (nome, cond, detalhe = '') => res.push({ secao, nome, ok: !!cond, detalhe });
+const titulo = (t) => { secao = t; };
+
+// Executa como uma pessoa: visitante (anon) ou conta logada (authenticated) com ou sem o código do celular (aal2).
+async function como(p, sql, params = []) {
+  await c.query('begin');
+  try {
+    if (p) {
+      const claims = p.anon ? { role: 'anon' } : { sub: p.id, role: 'authenticated', aal: p.aal || 'aal1', email: p.email };
+      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      await c.query(`set local role ${p.anon ? 'anon' : 'authenticated'}`);
+    }
+    const r = await c.query(sql, params);
+    await c.query('commit');
+    return { rows: r.rows, count: r.rowCount };
+  } catch (e) {
+    await c.query('rollback');
+    return { erro: e.message };
+  }
+}
+const sys = (sql, params) => como(null, sql, params);         // tarefas internas / conferência
+const um = async (p, sql, params) => (await como(p, sql, params)).rows?.[0];
+
+// Cadastro como o site faz (signUp com os dados da empresa) + confirmação do e-mail.
+async function cadastrar(email, empresa, ruc, confirmar = true) {
+  const meta = empresa ? { company_name: empresa, ruc, city: 'Ciudad del Este', website: '', industry: 'Comercio', recruiter_name: 'Ana Pérez', whatsapp: '+595 981 123456', consent_version: '2026-12-10' } : {};
+  const r = await sys(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, confirmation_sent_at) values ($1, $2, ${confirmar ? 'now()' : 'null'}, now()) returning id`, [email, meta]);
+  if (r.erro) return { erro: r.erro };
+  return { id: r.rows[0].id, email };
+}
+const vaga = (extra = {}) => ({ title: 'Vendedor de mostrador', area: 'Ventas', city: 'Ciudad del Este', modality: 'presencial', description: 'Atención al público en el local, manejo de caja y reposición de productos.', apply_email: 'rrhh@empresa-teste.com.py', ...extra });
+async function publicar(p, compId, extra) {
+  const v = vaga(extra);
+  const cols = Object.keys(v);
+  return como(p, `insert into jobs (company_id, ${cols.join(',')}) values ($1, ${cols.map((_, i) => '$' + (i + 2)).join(',')}) returning id, status, review_reason, flags, published_at, salary, expires_at, slug`, [compId, ...Object.values(v)]);
+}
+const anon = { anon: true };
+
+// ---------------------------------------------------------------- pessoas
+const dono = await cadastrar('dono@sebusca.test', null);       // superadmin
+await sys(`insert into admins (user_id, role) values ($1, 'superadmin')`, [dono.id]);
+await sys(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [dono.id]);
+const SUPER = { ...dono, aal: 'aal2' };
+const SUPER_SEM_CODIGO = { ...dono, aal: 'aal1' };
+
+titulo('1. Cadastro de empresas');
+const a = await cadastrar('rrhh@alfa.test', 'Alfa Comercial S.A.', '80012345-6');
+const compA = await um({ ...a }, 'select * from companies where owner = auth.uid()');
+ok('Cadastro cria a empresa automaticamente', compA?.name === 'Alfa Comercial S.A.');
+ok('Empresa nova fica «aguardando aprovação»', compA?.status === 'pending');
+ok('O e-mail de contato é o do login (não dá para inventar outro)', compA?.contact_email === 'rrhh@alfa.test');
+const b = await cadastrar('selecao@beta.test', 'Beta Logística', '80098765-1');
+const compB = await um(b, 'select * from companies where owner = auth.uid()');
+ok('Segunda empresa cadastrada', compB?.status === 'pending');
+const semRuc = await cadastrar('ruim@gama.test', 'Gama', 'abc');
+ok('RUC inválido é recusado no cadastro', !!semRuc.erro);
+const duas = await como(a, `insert into companies (owner, name, ruc, city, recruiter_name, contact_email, whatsapp) values (auth.uid(), 'Alfa 2', '80011111-1', 'Luque', 'Ana', 'x@alfa.test', '+595981000000')`);
+ok('Uma conta não consegue criar uma segunda empresa', !!duas.erro);
+
+titulo('2. Empresa aguardando aprovação');
+let r = await publicar(a, compA.id);
+ok('Pode cadastrar vaga, mas ela fica em revisão', r.rows?.[0]?.status === 'review', r.erro);
+const vagaPendente = r.rows?.[0]?.id;
+r = await como(a, `update companies set status = 'approved', ruc_checked = true where id = $1`, [compA.id]);
+const depois = await um(a, 'select status, ruc_checked from companies where id = $1', [compA.id]);
+ok('Não consegue se aprovar sozinha', depois?.status === 'pending' && depois?.ruc_checked === false);
+r = await como(a, `update jobs set status = 'published' where id = $1`, [vagaPendente]);
+ok('Não consegue forçar a vaga para «publicada»', (await um(a, 'select status from jobs where id = $1', [vagaPendente]))?.status === 'review');
+ok('Vaga de empresa não aprovada não aparece no site', (await como(anon, 'select count(*)::int n from public_jobs')).rows?.[0]?.n === 0);
+
+titulo('3. Aprovação pela equipe');
+r = await como(SUPER, `update companies set status = 'approved', ruc_checked = true where id = $1 returning status, approved_at`, [compA.id]);
+ok('Superadmin aprova a empresa', r.rows?.[0]?.status === 'approved' && r.rows?.[0]?.approved_at, r.erro);
+r = await como(SUPER, `update jobs set status = 'published' where id = $1 returning status`, [vagaPendente]);
+ok('Equipe publica a vaga que estava esperando', r.rows?.[0]?.status === 'published', r.erro);
+ok('A vaga aparece no site para os candidatos', (await como(anon, 'select count(*)::int n from public_jobs')).rows?.[0]?.n === 1);
+r = await como(SUPER, `update companies set status = 'approved' where id = $1`, [compB.id]);
+
+titulo('4. Empresa aprovada publicando vagas');
+r = await publicar(a, compA.id, { title: 'Cajero/a', description: 'Atención en caja en el turno tarde, con experiencia en cobros y arqueo.' });
+ok('Vaga normal (sem link externo) sai publicada na hora', r.rows?.[0]?.status === 'published' && r.rows?.[0]?.published_at, r.erro);
+const vagaCaixa = r.rows?.[0]?.id;
+ok('Endereço da vaga (slug) gerado pelo sistema', /^cajero-a-ciudad-del-este-/.test(r.rows?.[0]?.slug || ''));
+r = await publicar(a, compA.id, { title: 'Promotor', description: 'Para ingresar tenés que pagar el curso de capacitación antes de la entrevista.' });
+ok('Vaga que pede pagamento do candidato fica retida', r.rows?.[0]?.status === 'review' && r.rows?.[0]?.flags?.length > 0, JSON.stringify(r.rows?.[0]?.flags));
+r = await publicar(a, compA.id, { title: 'Repositor', description: 'Reposición de góndolas. Requisito: depositá 50.000 Gs. para el uniforme.' });
+ok('Pedido de depósito disfarçado («depositá») é detectado', r.rows?.[0]?.status === 'review', JSON.stringify(r.rows?.[0]?.flags));
+r = await publicar(a, compA.id, { title: 'Vendedor externo', description: 'Venta en la calle con comisión. Pago por p.i.x o transferencia.' });
+ok('«p.i.x» com pontos também é detectado', (r.rows?.[0]?.flags || []).includes('pix'), JSON.stringify(r.rows?.[0]?.flags));
+r = await publicar(a, compA.id, { title: 'Diseñador gráfico', description: 'Diseño de piezas para redes, manejo de pixel art y Photoshop avanzado.' });
+ok('Palavras normais («pixel») não geram alarme falso', r.rows?.[0]?.status === 'published', JSON.stringify(r.rows?.[0]?.flags));
+const d = await cadastrar('rh@delta.test', 'Delta Servicios', '80033333-3');
+const compD = await um(d, 'select * from companies where owner = auth.uid()');
+await como(SUPER, `update companies set status = 'approved' where id = $1`, [compD.id]);
+r = await publicar(d, compD.id, { title: 'Analista de datos', apply_email: null, apply_url: 'https://delta.test/vagas/1' });
+ok('Primeiras vagas com link externo passam por revisão', r.rows?.[0]?.status === 'review' && r.rows?.[0]?.review_reason === 'link', JSON.stringify(r.rows?.[0] || r.erro));
+r = await publicar(a, compA.id, { title: 'Analista de datos', apply_email: null, apply_url: 'https://alfa.test/vagas/1' });
+ok('Empresa com 3 vagas já publicadas publica link externo direto', r.rows?.[0]?.status === 'published', JSON.stringify(r.rows?.[0] || r.erro));
+r = await publicar(a, compA.id, { apply_email: null, apply_url: 'javascript:alert(1)' });
+ok('Link perigoso (javascript:) é recusado', !!r.erro);
+r = await publicar(a, compA.id, { city: 'Cidade Inventada' });
+ok('Cidade fora da lista do Paraguai é recusada', !!r.erro);
+r = await publicar(a, compA.id, { area: 'Área inventada' });
+ok('Área fora da lista é recusada', !!r.erro);
+r = await publicar(a, compA.id, { description: 'curta' });
+ok('Descrição curta demais é recusada', !!r.erro);
+r = await publicar(a, compA.id, { apply_email: null });
+ok('Vaga sem e-mail nem link para se candidatar é recusada', !!r.erro);
+r = await publicar(a, compA.id, { expires_at: new Date(Date.now() + 400 * 86400000).toISOString() });
+const dias = r.rows?.[0] ? Math.round((new Date(r.rows[0].expires_at) - Date.now()) / 86400000) : null;
+ok('Prazo maior que 60 dias é cortado para 60', dias === 60, `dias=${dias}`);
+r = await publicar(a, compA.id, { salary_currency: 'PYG', salary_min: 3000000, salary_max: 4000000 });
+ok('Salário é montado pelo sistema a partir dos números', /3\.000\.000/.test(r.rows?.[0]?.salary || ''), r.rows?.[0]?.salary);
+r = await publicar(a, compA.id, { salary: 'Gs. 99.999.999 + carro + casa' });
+ok('Texto livre no salário é ignorado (evita promessa falsa)', r.rows?.[0]?.salary == null, r.rows?.[0]?.salary);
+r = await publicar(a, compB.id);
+ok('Empresa A não consegue publicar em nome da empresa B', !!r.erro);
+r = await publicar(a, compA.id, { source: 'daily', source_company: 'Coca-Cola', source_name: 'LinkedIn' });
+const forjada = await um(SUPER, 'select source, source_company from jobs where id = $1', [r.rows?.[0]?.id]);
+ok('Empresa não consegue fingir que a vaga é de outra fonte', forjada?.source === 'company' && forjada?.source_company == null);
+
+titulo('5. Editar, fechar, renovar');
+r = await como(a, `update jobs set description = 'Nueva descripción del puesto con más detalles sobre el horario y el salario.' where id = $1 returning status, review_reason`, [vagaCaixa]);
+ok('Editar vaga publicada manda de volta para revisão', r.rows?.[0]?.status === 'review' && r.rows?.[0]?.review_reason === 'edit', r.erro);
+await como(SUPER, `update jobs set status = 'published' where id = $1`, [vagaCaixa]);
+r = await como(a, `update jobs set status = 'closed', apply_email = 'golpe@fraude.test' where id = $1 returning status, review_reason`, [vagaCaixa]);
+ok('Fechar a vaga funciona', r.rows?.[0]?.status === 'closed', r.erro);
+r = await como(a, `update jobs set status = 'review', expires_at = now() + interval '30 days' where id = $1 returning status, review_reason`, [vagaCaixa]);
+ok('Truque «fechar, trocar o texto e renovar» não escapa da revisão', r.rows?.[0]?.status === 'review', JSON.stringify(r.rows?.[0] || r.erro));
+r = await como(a, `update jobs set slug = 'outro-endereco', published_at = now() - interval '300 days', created_at = '2020-01-01' where id = $1 returning slug, created_at`, [vagaCaixa]);
+ok('Endereço e datas da vaga não podem ser alterados pela empresa', r.rows?.[0] && r.rows[0].slug !== 'outro-endereco' && new Date(r.rows[0].created_at).getFullYear() > 2020);
+r = await como(a, `update jobs set company_id = $2 where id = $1 returning company_id`, [vagaCaixa, compB.id]);
+ok('Não dá para «doar» a vaga para outra empresa', r.rows?.[0]?.company_id === compA.id);
+
+titulo('6. Uma empresa tentando mexer na outra');
+const vagaB = (await publicar(b, compB.id, { title: 'Chofer', description: 'Chofer de reparto con licencia categoría B y conocimiento de la zona.' })).rows?.[0]?.id;
+ok('Empresa B publica a vaga dela', !!vagaB);
+r = await como(a, 'select * from jobs where id = $1', [vagaB]);
+ok('A não vê os dados internos das vagas de B', r.rows?.length === 0);
+r = await como(a, `update jobs set title = 'Hackeado' where id = $1`, [vagaB]);
+ok('A não consegue editar a vaga de B', r.count === 0 || !!r.erro);
+r = await como(a, 'select delete_my_job($1)', [vagaB]);
+ok('A não consegue apagar a vaga de B', !!r.erro);
+r = await como(a, 'select * from companies where id = $1', [compB.id]);
+ok('A não vê o cadastro de B (WhatsApp, RUC, e-mail)', r.rows?.length === 0);
+r = await como(a, `update companies set whatsapp = '+595 999 999999' where id = $1`, [compB.id]);
+ok('A não consegue alterar o cadastro de B', r.count === 0 || !!r.erro);
+r = await como(a, 'select job_stats($1)', [vagaB]);
+ok('A não vê as estatísticas das vagas de B', !!r.erro);
+r = await como(a, 'select send_appeal($1, $2)', [vagaB, 'Quiero apelar la decisión sobre esta vacancia porque es injusta.']);
+ok('A não consegue apelar no lugar de B', !!r.erro);
+r = await como(a, 'select export_my_data() d');
+ok('«Baixar meus dados» só traz os dados da própria empresa', JSON.stringify(r.rows?.[0]?.d || {}).includes('Alfa') && !JSON.stringify(r.rows?.[0]?.d || {}).includes('Beta'));
+
+titulo('7. Visitantes (candidatos) e robôs');
+r = await como(anon, 'select title, company_name, apply_email from public_jobs');
+ok('Visitante vê as vagas publicadas', r.rows?.length >= 3, `vê ${r.rows?.length}`);
+ok('Visitante não vê vagas em revisão (com golpe retido)', !r.rows?.some((x) => /Promotor|Repositor/.test(x.title)));
+for (const t of ['companies', 'jobs', 'admins', 'reports', 'appeals', 'events', 'staff_invites', 'hire_answers', 'ruc_blocks']) {
+  r = await como(anon, `select * from ${t} limit 1`);
+  ok(`Visitante não lê a tabela interna «${t}»`, !!r.erro || r.rows.length === 0);
+}
+r = await como(anon, `insert into jobs (title, area, city, description, apply_email, source, status) values ('Golpe', 'Ventas', 'Asunción', 'Texto qualquer para tentar publicar sem conta.', 'a@b.co', 'daily', 'published')`);
+ok('Visitante não publica vaga', !!r.erro);
+r = await como(anon, `insert into admins (user_id, role) values ($1, 'superadmin')`, [a.id]);
+ok('Visitante não vira administrador', !!r.erro);
+for (const f of ['admin_accounts()', 'admin_stats(90)', 'staff_list()', "staff_set('x@y.com','superadmin')", 'my_role()', 'claim_staff_invite()']) {
+  r = await como(anon, `select ${f}`);
+  ok(`Visitante não executa ${f.split('(')[0]}`, !!r.erro);
+}
+r = await como(anon, `insert into reports (job_id, reason, details) values ($1, 0, 'Me pidieron dinero')`, [vagaB]);
+ok('Visitante consegue denunciar uma vaga', !r.erro, r.erro);
+let aceitas = 0;
+for (let i = 0; i < 25; i++) { const x = await como(anon, 'insert into reports (job_id, reason) values ($1, 1)', [vagaB]); if (!x.erro && x.count === 1) aceitas++; }
+ok('Robô de denúncias: no máximo 20 por vaga por dia', aceitas === 19, `aceitas=${aceitas} (+1 anterior)`);
+const outra = await como(anon, 'insert into reports (job_id, reason) values ($1, 2)', [vagaCaixa]);
+ok('Ataque de denúncias numa vaga não bloqueia denúncia em outra vaga', !outra.erro && outra.count === 1);
+r = await como(anon, `insert into reports (job_id, reason, status) values ($1, 0, 'archived')`, [vagaCaixa]);
+ok('Visitante não consegue registrar denúncia já arquivada', !!r.erro);
+r = await como(anon, `insert into events (kind, job_id, page, source) values ('job_view', $1, '/vacancia/x/', 'google')`, [vagaB]);
+ok('Visita é registrada (estatística sem cookies)', !r.erro, r.erro);
+
+titulo('8. Equipe: superadmin, administrador e analista');
+r = await como(SUPER_SEM_CODIGO, 'select my_role() papel, is_admin() equipe');
+ok('Superadmin sem o código do celular não tem poder nenhum', r.rows?.[0]?.papel == null && r.rows?.[0]?.equipe === false);
+r = await como(SUPER_SEM_CODIGO, 'select my_staff_membership() m');
+ok('…mas o painel sabe que deve pedir o código', r.rows?.[0]?.m === 'superadmin');
+r = await como(SUPER, "select staff_set('analista@sebusca.test', 'analista') r");
+ok('Superadmin convida um analista (ainda sem conta)', r.rows?.[0]?.r === 'convite', r.erro);
+r = await como(SUPER, "select staff_set('admin@sebusca.test', 'admin') r");
+ok('Superadmin convida um administrador', r.rows?.[0]?.r === 'convite', r.erro);
+const intruso = await cadastrar('analista@sebusca.test', null, null, false);
+r = await como(intruso, 'select claim_staff_invite() r');
+ok('Quem cria conta com o e-mail do convite SEM confirmar o e-mail não ganha o papel', r.rows?.[0]?.r == null);
+await sys('update auth.users set email_confirmed_at = now() where id = $1', [intruso.id]);
+const analista = { ...intruso };
+r = await como(analista, 'select claim_staff_invite() r');
+ok('Com o e-mail confirmado, o convite vira papel de analista', r.rows?.[0]?.r === 'analista', r.erro);
+r = await como(analista, 'select my_role() r');
+ok('Analista sem o código do celular ainda não tem poder', r.rows?.[0]?.r == null);
+await sys(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [analista.id]);
+const ANALISTA = { ...analista, aal: 'aal2' };
+ok('Analista com o código: papel ativo', (await um(ANALISTA, 'select my_role() r'))?.r === 'analista');
+const adm = await cadastrar('admin@sebusca.test', null);
+await como(adm, 'select claim_staff_invite()');
+await sys(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [adm.id]);
+const ADMIN = { ...adm, aal: 'aal2' };
+ok('Administrador com o código: papel ativo', (await um(ADMIN, 'select my_role() r'))?.r === 'admin');
+
+// analista
+const vagaGolpe = (await publicar(b, compB.id, { title: 'Promotora', description: 'Hay que pagar la inscripción de Gs. 100.000 antes de empezar a trabajar.' })).rows?.[0]?.id;
+r = await como(ANALISTA, `update jobs set status = 'rejected', admin_note = 'Cobra do candidato' where id = $1 returning status`, [vagaGolpe]);
+ok('Analista recusa vaga com golpe', r.rows?.[0]?.status === 'rejected', r.erro);
+r = await como(ANALISTA, 'select * from admin_reports()');
+ok('Analista vê as denúncias', r.rows?.length >= 1, r.erro);
+r = await como(ANALISTA, `update reports set status = 'archived' where job_id = $1`, [vagaCaixa]);
+ok('Analista arquiva denúncia', r.count >= 1, r.erro);
+r = await como(ANALISTA, `update companies set status = 'approved' where id = $1`, [compB.id]);
+const bDepois = await um(SUPER, 'select status from companies where id = $1', [compB.id]);
+ok('Analista não aprova/altera empresas', (r.count === 0 || !!r.erro));
+r = await como(ANALISTA, 'select admin_suspend($1, 7, $2, null)', [compB.id, 'teste']);
+ok('Analista não suspende empresas', !!r.erro);
+r = await como(ANALISTA, 'select * from admin_accounts()');
+ok('Analista não vê a lista de contas', !!r.erro);
+r = await como(ANALISTA, "select staff_set('x@y.test', 'superadmin')");
+ok('Analista não mexe na equipe', !!r.erro);
+r = await como(ANALISTA, `insert into companies (owner, name, ruc, city, recruiter_name, contact_email, whatsapp, status) values (auth.uid(), 'Empresa do Analista', '80055555-5', 'Luque', 'Ana', 'x@x.test', '+595981000000', 'approved') returning status`);
+ok('Analista não cria empresa já aprovada para si', !!r.erro || r.rows?.[0]?.status === 'pending', JSON.stringify(r.rows?.[0] || r.erro));
+
+// administrador
+r = await como(ADMIN, 'select admin_suspend($1, 7, $2, $3)', [compB.id, 'Vaga cobrando dos candidatos', vagaGolpe]);
+ok('Administrador suspende a empresa B por 7 dias', !r.erro, r.erro);
+r = await como(ADMIN, 'select count(*)::int n from admin_accounts()');
+ok('Administrador vê todas as contas', r.rows?.[0]?.n >= 5, r.erro);
+r = await como(ADMIN, 'select admin_reset_2fa($1)', [SUPER.id]);
+ok('Administrador NÃO tira o código do celular do superadmin', !!r.erro);
+r = await como(ADMIN, 'select admin_delete_account($1)', [a.id]);
+ok('Administrador não apaga contas (só o superadmin)', !!r.erro);
+r = await como(ADMIN, "select staff_set('y@y.test', 'admin')");
+ok('Administrador não mexe na equipe', !!r.erro);
+r = await como(ADMIN, 'select admin_block_account($1, true)', [ANALISTA.id]);
+ok('Administrador não bloqueia gente da equipe', !!r.erro);
+
+titulo('8b. Empresa comum tentando usar funções da equipe (mesmo com código do celular)');
+for (const aal of ['aal1', 'aal2']) {
+  const E = { ...a, aal };
+  for (const [nome, sql, p] of [
+    ['virar superadmin', "select staff_set('rrhh@alfa.test','superadmin')", []],
+    ['ver a equipe', 'select * from staff_list()', []],
+    ['ver todas as contas', 'select * from admin_accounts()', []],
+    ['suspender outra empresa', 'select admin_suspend($1, 30, null, null)', [compD.id]],
+    ['apagar a conta de outra empresa', 'select admin_delete_account($1)', [d.id]],
+    ['tirar o código do celular de outra conta', 'select admin_reset_2fa($1)', [d.id]],
+    ['bloquear outra conta', 'select admin_block_account($1, true)', [d.id]],
+    ['ver estatísticas do site', 'select admin_stats(90)', []],
+    ['ver denúncias', 'select * from admin_reports()', []],
+  ]) {
+    const x = await como(E, sql, p);
+    ok(`[${aal}] empresa não consegue ${nome}`, !!x.erro);
+  }
+}
+
+titulo('9. Empresa suspensa e apelação');
+r = await publicar(b, compB.id);
+ok('Empresa suspensa não publica vaga nova', !!r.erro);
+r = await como(b, `update jobs set title = 'Chofer de reparto' where id = $1`, [vagaB]);
+ok('Empresa suspensa não edita vaga', !!r.erro);
+r = await como(b, `update jobs set status = 'closed' where id = $1 returning status`, [vagaB]);
+ok('…mas pode fechar a vaga', r.rows?.[0]?.status === 'closed', r.erro);
+r = await como(b, `update companies set suspended_until = null where id = $1`, [compB.id]);
+ok('Empresa suspensa não tira a própria suspensão', (await um(SUPER, 'select suspended_until from companies where id = $1', [compB.id]))?.suspended_until != null);
+r = await como(b, 'select send_appeal(null, $1)', ['Somos una empresa seria, fue un error del redactor. Corregimos el texto.']);
+ok('Empresa suspensa envia apelação', !r.erro, r.erro);
+r = await como(b, 'select send_appeal(null, $1)', ['Segunda apelación repetida para insistir con lo mismo de antes.']);
+ok('Não dá para mandar apelação repetida enquanto a primeira está aberta', !!r.erro);
+const ap = await um(ADMIN, `select id from appeals where company_id = $1 and status = 'open'`, [compB.id]);
+r = await como(ANALISTA, 'select admin_answer_appeal($1, true, null)', [ap?.id]);
+ok('Analista não responde apelação', !!r.erro);
+r = await como(ADMIN, 'select admin_answer_appeal($1, true, $2)', [ap?.id, 'Aceptado. Cuidado con el texto.']);
+ok('Administrador aceita a apelação', !r.erro, r.erro);
+ok('Aceitar a apelação encerra a suspensão', (await um(SUPER, 'select suspended_until from companies where id = $1', [compB.id]))?.suspended_until == null);
+
+titulo('10. Excluir vaga');
+const vagaLimpa = (await publicar(a, compA.id, { title: 'Ayudante de depósito', description: 'Carga y descarga de mercadería, orden del depósito y control de stock.' })).rows?.[0]?.id;
+r = await como(a, 'select delete_my_job($1) r', [vagaLimpa]);
+ok('Empresa apaga vaga própria sem denúncia', r.rows?.[0]?.r === 'ok', r.erro);
+ok('A vaga apagada sumiu de verdade', (await um(SUPER, 'select count(*)::int n from jobs where id = $1', [vagaLimpa]))?.n === 0);
+r = await como(a, 'select delete_my_job($1) r', [vagaCaixa]);
+ok('Vaga com denúncia não pode ser apagada (preserva a prova)', r.rows?.[0]?.r === 'denunciada', JSON.stringify(r.rows?.[0] || r.erro));
+const vagaRecusada = (await publicar(a, compA.id, { title: 'Promotora de eventos', description: 'Se abona una seña de Gs. 50.000 para reservar el puesto de trabajo.' })).rows?.[0]?.id;
+await como(ANALISTA, `update jobs set status = 'removed', admin_note = 'Cobra seña' where id = $1`, [vagaRecusada]);
+r = await como(a, 'select delete_my_job($1) r', [vagaRecusada]);
+ok('Vaga retirada pela moderação não pode ser apagada (preserva a prova)', r.rows?.[0]?.r === 'moderada', JSON.stringify(r.rows?.[0] || r.erro));
+ok('Aceitar a apelação devolve a vaga que tinha causado a suspensão', ['published', 'review'].includes((await um(SUPER, 'select status from jobs where id = $1', [vagaGolpe]))?.status));
+r = await como(a, 'delete from jobs where id = $1', [vagaCaixa]);
+ok('Apagar direto, fora do botão, não funciona', !!r.erro || r.count === 0);
+
+titulo('11. Mudanças no cadastro da empresa');
+r = await como(a, `update companies set website = 'https://site-falso.test' where id = $1 returning status`, [compA.id]);
+ok('Trocar o site volta a empresa para aprovação', r.rows?.[0]?.status === 'pending', JSON.stringify(r.rows?.[0] || r.erro));
+ok('…e as vagas dela saem do site até nova aprovação', (await como(anon, `select count(*)::int n from public_jobs where company_name = 'Alfa Comercial S.A.'`)).rows?.[0]?.n === 0);
+await como(SUPER, `update companies set status = 'approved' where id = $1`, [compA.id]);
+r = await como(a, `update companies set contact_email = 'outro@x.test', owner = $2 where id = $1 returning contact_email, owner`, [compA.id, b.id]);
+ok('Empresa não troca o e-mail de contato nem o dono', r.rows?.[0]?.contact_email === 'rrhh@alfa.test' && r.rows?.[0]?.owner === a.id);
+r = await como(a, `update companies set website = 'javascript:alert(1)' where id = $1`, [compA.id]);
+ok('Site com link perigoso é recusado', !!r.erro);
+
+titulo('12. Contas: recuperação, bloqueio e exclusão');
+r = await como(ADMIN, 'select admin_reset_2fa($1)', [b.id]);
+await sys(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [b.id]);
+r = await como(ADMIN, 'select admin_reset_2fa($1)', [b.id]);
+ok('Administrador tira o código do celular de uma empresa que perdeu o aparelho', !r.erro && (await sys('select count(*)::int n from auth.mfa_factors where user_id = $1', [b.id])).rows?.[0]?.n === 0, r.erro);
+r = await como(ADMIN, 'select admin_block_account($1, true)', [b.id]);
+ok('Administrador bloqueia uma conta', !r.erro && (await sys('select banned_until from auth.users where id = $1', [b.id])).rows?.[0]?.banned_until != null, r.erro);
+await como(ADMIN, 'select admin_block_account($1, false)', [b.id]);
+r = await como(SUPER, 'select admin_delete_account($1)', [ANALISTA.id]);
+ok('Superadmin não apaga conta da equipe sem antes tirar da equipe', !!r.erro);
+r = await como(SUPER, 'select staff_remove($1, null)', [SUPER.id]);
+ok('O último superadmin não pode se tirar da equipe', !!r.erro);
+r = await como(SUPER, "select staff_set('dono@sebusca.test', 'analista')");
+ok('O último superadmin não pode se rebaixar', !!r.erro);
+r = await como(SUPER, 'select staff_remove($1, null)', [ANALISTA.id]);
+ok('Superadmin tira o analista da equipe', !r.erro && (await um(ANALISTA, 'select my_role() r'))?.r == null, r.erro);
+
+titulo('13. Empresa que apaga a conta para fugir da suspensão');
+await como(ADMIN, 'select admin_suspend($1, 30, $2, null)', [compB.id, 'Reincidente']);
+r = await como(b, 'select delete_my_account()');
+ok('Empresa suspensa consegue apagar a própria conta', !r.erro, r.erro);
+const volta = await cadastrar('nova@beta.test', 'Beta Nova', '80098765-1');
+const compVolta = volta.erro ? null : await um(SUPER, 'select status, suspended_until from companies where owner = $1', [volta.id]);
+ok('Ao voltar com o mesmo RUC, a suspensão continua valendo', !!volta.erro || compVolta?.suspended_until != null, JSON.stringify(compVolta || volta.erro));
+
+titulo('14. Rotinas automáticas');
+await sys(`update jobs set expires_at = now() - interval '1 hour' where id = $1`, [vagaPendente]);
+r = await sys('select expire_jobs()');
+ok('Vaga vencida sai do ar sozinha', (await um(SUPER, 'select status from jobs where id = $1', [vagaPendente]))?.status === 'expired', r.erro);
+r = await como(anon, 'select public_counts() c');
+ok('Contagem pública de vagas funciona', r.rows?.[0]?.c?.total >= 1, r.erro);
+
+// ---------------------------------------------------------------- resultado
+const falhas = res.filter((x) => !x.ok);
+let atual = '';
+for (const x of res) {
+  if (x.secao !== atual) { atual = x.secao; console.log('\n' + atual); }
+  console.log(`  ${x.ok ? 'OK   ' : 'FALHA'} ${x.nome}${!x.ok && x.detalhe ? '  [' + x.detalhe + ']' : ''}`);
+}
+console.log(`\nTotal: ${res.length} testes, ${res.length - falhas.length} OK, ${falhas.length} falhas`);
+await c.end();
+process.exit(falhas.length ? 1 : 0);
