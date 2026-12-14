@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'individual = 1 vacancia; resumo-manha / resumo-noite = varias vacancias en un post'
+        description: 'individual = 1 vacancia; resumo-manha / resumo-noite = varias vacancias en un post; lote = próximo post de data/linkedin-lote.json'
         type: choice
-        options: [individual, resumo-manha, resumo-noite]
+        options: [individual, resumo-manha, resumo-noite, lote]
         default: individual
       teste:
         description: 'Enviar UMA publicação de teste ao Make (publica de verdade na página do LinkedIn)'

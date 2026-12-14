@@ -11,6 +11,8 @@
 //  - individual (padrão): 1 vaga por execução, no máximo 8 por dia.
 //  - resumo-manha (16h30): um post com até 10 vagas que entraram hoje entre 0h e 13h e ainda não saíram.
 //  - resumo-noite (10h): um post com até 10 vagas que entraram ontem entre 13h e 23h59 e ainda não saíram.
+//  - lote: o próximo post ainda não publicado de data/linkedin-lote.json (5 vagas escolhidas a dedo + 1 imagem).
+//    Um post por execução. As vagas reservadas para um lote não ganham post individual.
 //  Horários no fuso do Paraguai (igual ao de Brasília). Vaga que entra num resumo não ganha post individual.
 //  Depois de LINKEDIN_ATE (AAAA-MM-DD) não publica mais nada.
 //
@@ -41,7 +43,7 @@ const CHAVE = process.env.MAKE_CHAVE || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
 if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUSA=true). Nada a fazer.'); process.exit(0); }
-if (!['individual', 'resumo-manha', 'resumo-noite'].includes(MODO)) { console.error(`Modo desconhecido: ${MODO}`); process.exit(1); }
+if (!['individual', 'resumo-manha', 'resumo-noite', 'lote'].includes(MODO)) { console.error(`Modo desconhecido: ${MODO}`); process.exit(1); }
 
 // Data e hora no Paraguai, como texto 'AAAA-MM-DDTHH:MM' (dá para comparar como texto).
 const PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -89,11 +91,36 @@ const estado = await lerEstado();
 estado.publicadas ||= {};
 estado.resumos ||= {};
 const base = CONFIG.SITE_URL.replace(/\/$/, '');
-const todas = (await vagas()).map((j) => ({ ...j, status: 'published' }))   // public_jobs só mostra vagas publicadas e não vencidas
-  .filter((j) => canPost(j) && !estado.publicadas[j.id] && j.published_at)
+const LOTE = await readFile(process.env.LOTE_JSON || 'data/linkedin-lote.json', 'utf8').then(JSON.parse).catch(() => ({ posts: [] }));
+const lotePendente = (LOTE.posts || []).filter((p) => !estado.resumos[p.chave]);
+const reservadas = new Set(lotePendente.flatMap((p) => p.vagas));
+const noAr = await vagas();
+const todas = noAr.map((j) => ({ ...j, status: 'published' }))   // public_jobs só mostra vagas publicadas e não vencidas
+  .filter((j) => canPost(j) && !estado.publicadas[j.id] && !reservadas.has(j.id) && j.published_at)
   .sort((a, b) => new Date(a.published_at) - new Date(b.published_at));
 
-if (MODO === 'individual') await individual(); else await resumo();
+if (MODO === 'individual') await individual(); else if (MODO === 'lote') await lote(); else await resumo();
+
+async function lote() {
+  const p = lotePendente[0];
+  if (!p) { console.log('Lote: nenhum post pendente. Nada a fazer.'); process.exit(0); }
+  const porId = new Map(noAr.map((j) => [j.id, j]));
+  const fora = p.vagas.filter((id) => !porId.has(id));
+  if (fora.length) { console.error(`Lote ${p.chave}: ${fora.length} vaga(s) já não estão no ar (${fora.join(', ')}). Post não enviado.`); process.exit(1); }
+  console.log(`Lote ${p.chave}: ${p.vagas.length} vagas${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${p.texto}\n`);
+  if (ENSAIO) process.exit(0);
+  try {
+    const urn = await postar({ id: p.chave, slug: p.chave, title: p.titulo.join(' '), city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, p.texto, `${base}/assets/img/linkedin/${encodeURIComponent(p.imagem)}`);
+    const em = new Date().toISOString();
+    for (const id of p.vagas) estado.publicadas[id] = { em, urn, slug: porId.get(id).slug, resumo: p.chave };
+    estado.resumos[p.chave] = { em, urn, vagas: p.vagas.length };
+    await gravarEstado(estado);
+    console.log(`Lote publicado: ${p.chave} -> ${urn}`);
+  } catch (e) {
+    console.error(`Falhou o lote ${p.chave}: ${e.message}`);
+    process.exit(1);
+  }
+}
 
 async function individual() {
   // Conta só os posts individuais das últimas 24 horas (as vagas que saíram em resumo não contam).
