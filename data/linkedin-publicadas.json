@@ -370,6 +370,36 @@
       "em": "2026-12-15T00:05:13.519Z",
       "urn": "make-2026-12-15T00:05:13.519Z",
       "slug": "desarrollador-a-wordpress-senior-y-disenador-a-ux-ui-medio-tiempo-remo-16d2cd"
+    },
+    "ea3bd3cc-84a0-4813-a121-6c9b9e4d8c35": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
+      "slug": "cajero-a-atencion-al-cliente-san-lorenzo-ea3bd3",
+      "resumo": "lote-2026-12-15-ventas"
+    },
+    "4e4a0818-49d4-4e35-b562-944efc11a397": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
+      "slug": "vendedor-a-de-tienda-de-electronica-luque-luque-4e4a08",
+      "resumo": "lote-2026-12-15-ventas"
+    },
+    "5ed51b7b-8974-4de7-8cd4-16983b5174bc": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
+      "slug": "ejecutivo-a-de-ventas-b2c-asuncion-5ed51b",
+      "resumo": "lote-2026-12-15-ventas"
+    },
+    "2ed919b1-f0ab-41c1-9c85-fa198f97e00f": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
+      "slug": "vendedor-de-maquinarias-agricolas-doctor-juan-eulogio-estigarribia-2ed919",
+      "resumo": "lote-2026-12-15-ventas"
+    },
+    "e83fa447-fec8-4e87-aab2-9eca0b997d20": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
+      "slug": "vendedor-a-mayorista-de-bicicletas-loma-plata-e83fa4",
+      "resumo": "lote-2026-12-15-ventas"
     }
   },
   "resumos": {
@@ -391,6 +421,11 @@
     "lote-2026-12-15-grandes-empresas": {
       "em": "2026-12-15T00:02:38.779Z",
       "urn": "make-2026-12-15T00:02:38.779Z",
+      "vagas": 5
+    },
+    "lote-2026-12-15-ventas": {
+      "em": "2026-12-15T00:12:21.866Z",
+      "urn": "make-2026-12-15T00:12:21.866Z",
       "vagas": 5
     }
   }
