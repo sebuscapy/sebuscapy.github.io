@@ -400,6 +400,36 @@
       "urn": "make-2026-12-15T00:12:21.866Z",
       "slug": "vendedor-a-mayorista-de-bicicletas-loma-plata-e83fa4",
       "resumo": "lote-2026-12-15-ventas"
+    },
+    "dd4c8d92-f305-4a81-918a-e9634f3b2f2b": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
+      "slug": "costurero-a-mariano-roque-alonso-dd4c8d",
+      "resumo": "lote-2026-12-15-produccion-oficina"
+    },
+    "1965e45a-7f6b-4a7e-a0c7-6eb269c49944": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
+      "slug": "operador-de-maquina-de-corte-cnc-por-plasma-oxigas-luque-1965e4",
+      "resumo": "lote-2026-12-15-produccion-oficina"
+    },
+    "7fefce24-539a-4139-8393-621430634f51": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
+      "slug": "analista-de-nomina-asuncion-7fefce",
+      "resumo": "lote-2026-12-15-produccion-oficina"
+    },
+    "152efa60-cb5f-4cf6-98d7-f28278432054": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
+      "slug": "analista-financiero-ciudad-del-este-152efa",
+      "resumo": "lote-2026-12-15-produccion-oficina"
+    },
+    "1a86d499-2ee8-4016-a802-b7417fd2ba91": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
+      "slug": "contador-auditor-senior-ciudad-del-este-1a86d4",
+      "resumo": "lote-2026-12-15-produccion-oficina"
     }
   },
   "resumos": {
@@ -426,6 +456,11 @@
     "lote-2026-12-15-ventas": {
       "em": "2026-12-15T00:12:21.866Z",
       "urn": "make-2026-12-15T00:12:21.866Z",
+      "vagas": 5
+    },
+    "lote-2026-12-15-produccion-oficina": {
+      "em": "2026-12-15T00:13:53.452Z",
+      "urn": "make-2026-12-15T00:13:53.451Z",
       "vagas": 5
     }
   }
