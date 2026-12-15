@@ -335,6 +335,36 @@
       "em": "2026-12-14T22:35:09.979Z",
       "urn": "make-2026-12-14T22:35:09.979Z",
       "slug": "vendedor-a-de-motos-y-scooters-curuguaty-b53600"
+    },
+    "487969b4-b0c7-4c77-b826-51d3ea782bda": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "slug": "chofer-corporativo-asuncion-487969",
+      "resumo": "lote-2026-12-15-grandes-empresas"
+    },
+    "29597f1e-ea13-43ce-a774-34d1e2219f83": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "slug": "almacenero-carlos-antonio-lopez-carlos-antonio-lopez-29597f",
+      "resumo": "lote-2026-12-15-grandes-empresas"
+    },
+    "8919143a-9c81-4a68-8480-d364af25be87": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "slug": "operador-de-produccion-ac-manual-guarambare-891914",
+      "resumo": "lote-2026-12-15-grandes-empresas"
+    },
+    "052fb77e-ba5e-4186-9cc8-87e4ddfe5be8": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "slug": "asistente-comercial-hernandarias-052fb7",
+      "resumo": "lote-2026-12-15-grandes-empresas"
+    },
+    "977eff1b-d25b-4888-bf21-b770cae3f205": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "slug": "order-management-lead-asuncion-977eff",
+      "resumo": "lote-2026-12-15-grandes-empresas"
     }
   },
   "resumos": {
@@ -352,6 +382,11 @@
       "em": "2026-12-14T19:30:21.335Z",
       "urn": "make-2026-12-14T19:30:21.335Z",
       "vagas": 10
+    },
+    "lote-2026-12-15-grandes-empresas": {
+      "em": "2026-12-15T00:02:38.779Z",
+      "urn": "make-2026-12-15T00:02:38.779Z",
+      "vagas": 5
     }
   }
 }
