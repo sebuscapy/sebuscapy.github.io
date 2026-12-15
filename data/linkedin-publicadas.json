@@ -435,6 +435,66 @@
       "em": "2026-12-15T12:05:15.461Z",
       "urn": "make-2026-12-15T12:05:15.461Z",
       "slug": "encargado-a-de-sucursal-ciudad-no-informada-328494"
+    },
+    "3ab5746c-3ad0-46bb-9a50-0dc34e2e32db": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "coordinador-de-campo-asuncion-3ab574",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "76cd375d-e330-4209-895d-76d840e1065b": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "jefe-de-distribucion-nemby-76cd37",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "9a198466-e74e-4412-b0da-a59e1ed9478b": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "virtual-assistant-to-ceo-asuncion-9a1984",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "4fdbf28b-2990-4510-9b81-10ef54df6c4a": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "asesor-inmobiliario-asuncion-4fdbf2",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "1f8f9957-c63d-43af-8edb-709db3c8c220": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "asistente-comercial-inmobiliario-asuncion-1f8f99",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "38eccd11-0ed5-4061-9a69-78f68fa37adf": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "vendedora-mayorista-repositora-asuncion-38eccd",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "a780493e-118e-4568-bcfb-6725f31b6112": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "analista-de-logistica-asuncion-a78049",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "0bee11a9-d658-4e6f-8d49-96201a6b90c3": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "jefe-de-compras-y-logistica-asuncion-0bee11",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "049dd727-24ad-4815-8afe-be0000c0e20b": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "agente-inmobiliario-asuncion-049dd7",
+      "resumo": "2026-12-14-resumo-noite"
+    },
+    "44d2b1b1-bdac-4e1c-b4b0-6d58c52fe1a5": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "slug": "auditoria-de-stock-ciudad-no-informada-44d2b1",
+      "resumo": "2026-12-14-resumo-noite"
     }
   },
   "resumos": {
@@ -467,6 +527,11 @@
       "em": "2026-12-15T00:13:53.452Z",
       "urn": "make-2026-12-15T00:13:53.451Z",
       "vagas": 5
+    },
+    "2026-12-14-resumo-noite": {
+      "em": "2026-12-15T13:00:16.183Z",
+      "urn": "make-2026-12-15T13:00:16.183Z",
+      "vagas": 10
     }
   }
 }
