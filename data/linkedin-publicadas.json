@@ -510,6 +510,66 @@
       "em": "2026-12-15T18:35:11.809Z",
       "urn": "make-2026-12-15T18:35:11.808Z",
       "slug": "vendedor-a-freelance-de-comercio-internacional-a-comision-asuncion-6f49a1"
+    },
+    "7e2619c6-7ba1-4d67-83e4-019119dc3cee": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "auxiliares-de-servicios-asuncion-7e2619",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "e27007e1-4a1c-4ca1-8a39-60c41c833fd8": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "analista-de-compras-mariano-roque-alonso-e27007",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "40b343b3-294f-4354-be0b-d9ea5fda2338": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "tecnico-en-mantenimiento-asuncion-40b343",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "2499a89a-50e5-4eb3-9d0c-ab5425f04890": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "vendedor-a-freelance-de-comercio-internacional-asuncion-2499a8",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "c5e8613d-c089-4125-853c-b6f63d4d5207": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "laravel-developer-react-remoto-asuncion-c5e861",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "d4f10426-52ca-4c44-9901-4af44a154479": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "react-engineer-remoto-asuncion-d4f104",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "2dab043c-dfbd-44bc-aa65-4866538efd8e": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "senior-software-engineer-python-flask-react-remoto-asuncion-2dab04",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "a04244e5-f927-48d1-a57e-0c43880ae214": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "account-executive-technology-consulting-remoto-latinoamerica-encarnaci-a04244",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "37533090-54a8-42ca-9ca4-a8aa24c256db": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "technical-account-manager-senior-remoto-asuncion-375330",
+      "resumo": "2026-12-15-resumo-manha"
+    },
+    "e0e7f1e3-7c09-4705-aa8d-f3d77d6f1f59": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
+      "slug": "asistente-de-asuntos-regulatorios-asuncion-e0e7f1",
+      "resumo": "2026-12-15-resumo-manha"
     }
   },
   "resumos": {
@@ -546,6 +606,11 @@
     "2026-12-14-resumo-noite": {
       "em": "2026-12-15T13:00:16.183Z",
       "urn": "make-2026-12-15T13:00:16.183Z",
+      "vagas": 10
+    },
+    "2026-12-15-resumo-manha": {
+      "em": "2026-12-15T19:30:11.982Z",
+      "urn": "make-2026-12-15T19:30:11.982Z",
       "vagas": 10
     }
   }
