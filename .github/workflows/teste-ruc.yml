@@ -1,0 +1,57 @@
+# Teste temporário: a lista pública de RUC da DNIT pode ser baixada e usada? Só imprime totais.
+name: Teste RUC DNIT
+on:
+  push:
+    branches: [teste-ruc-dnit]
+permissions:
+  contents: read
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar
+        run: |
+          set -u
+          UA='Mozilla/5.0 (compatible; SeBuscaPY/1.0; +https://sebuscapy.github.io/)'
+          P='https://www.dnit.gov.py/web/portal-institucional/listado-de-ruc-con-sus-equivalencias'
+          curl -sS -L --max-time 60 -A "$UA" -o pagina.html -w 'pagina %{http_code} %{size_download}b\n' "$P" || true
+          grep -oE '/documents/[^"'"'"' ]*ruc[0-9]\.zip[^"'"'"' ]*' pagina.html | sed 's/&amp;/\&/g' | sort -u > links.txt || true
+          wc -l links.txt; grep -oE 'Actualizado al [0-9-]+' pagina.html | sort | uniq -c || true
+          i=0; while read -r l; do n=$(echo "$l" | grep -oE 'ruc[0-9]\.zip' | head -1); [ -f "$n" ] && continue; curl -sS -L --max-time 120 -A "$UA" -o "$n" -w "$n %{http_code} %{size_download}b %{time_total}s\n" "https://www.dnit.gov.py$l" || true; done < links.txt
+          for z in ruc*.zip; do unzip -oq "$z" -d d || true; done; ls -la d | head -20; file d/* | head -12
+      - name: Analisar
+        run: |
+          cat > a.py <<'PY'
+          import glob,collections,re
+          def dv(r):
+              s=0
+              for i,c in enumerate(reversed(r)): s+=int(c)*(i%10+2)
+              m=s%11; return 11-m if m>1 else 0
+          tot=0; ok=0; bad=0; cols=collections.Counter(); est=collections.Counter(); pj=0; pjest=collections.Counter(); pjbytes=0; enc=collections.Counter(); pref=collections.Counter(); lens=collections.Counter(); dz=collections.defaultdict(collections.Counter)
+          alvo=re.compile(r'^(URBIA|CHACOMER|LAMINOR|GRUPO TOYOTOSHI|TOYOTOSHI|CERVEPAR|ITAU PARAGUAY|BANCO ITAU|ADM PARAGUAY|RETAIL S\.?A|STOCK S\.?A)')
+          for f in sorted(glob.glob('d/*')):
+              b=open(f,'rb').read()
+              try: t=b.decode('utf8'); enc['utf8']+=1
+              except UnicodeDecodeError: t=b.decode('latin-1'); enc['latin1']+=1
+              for l in t.splitlines():
+                  p=l.rstrip('|').split('|') if l.strip() else None
+                  if not p: continue
+                  tot+=1; cols[len(p)]+=1
+                  r=p[0].strip()
+                  dz[f[-6:]][('ini'+r[:1])+'/fim'+r[-1:]]+=1
+                  if len(p)<3 or not r.isdigit(): bad+=1; continue
+                  d=p[2].strip()
+                  if d.isdigit() and int(d)==dv(r): ok+=1
+                  else: bad+=1
+                  e=p[4].strip() if len(p)>4 else '?'; est[e]+=1
+                  if len(r)==8 and r.startswith('80'):
+                      pj+=1; pjest[e]+=1; pjbytes+=len(p[1])
+                      if alvo.match(p[1].strip().upper()): print('ex:', r+'-'+d, '|', p[1].strip(), '|', e)
+                  lens[len(r)]+=1
+          print('linhas',tot,'dv ok',ok,'ruins',bad,'colunas',dict(cols),'enc',dict(enc))
+          print('estados',est.most_common(8)); print('tamanhos',dict(lens))
+          print('pessoas juridicas (80xxxxxx):',pj,pjest.most_common(6),'bytes nomes',pjbytes)
+          for k in sorted(dz): print(k,dz[k].most_common(3))
+          PY
+          python3 a.py
