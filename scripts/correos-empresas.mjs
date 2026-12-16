@@ -20,7 +20,7 @@ const conPunto = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 const APELAR = 'Si creés que fue un error, podés apelar desde tu panel con el botón «Apelar esta decisión».';
 
 // Cada hecho: asunto, título, párrafos y botón.
-function hecho(e, suspendida) {
+function hecho(e, suspendida, yaSalieron) {
   const titulo = limpio(e.titulo, 140);
   const motivo = limpio(e.motivo);
   const apelar = APELAR;
@@ -32,8 +32,8 @@ function hecho(e, suspendida) {
         titulo: '¡Tu empresa fue aprobada!',
         parrafos: ['Ya podés publicar todas las vacancias que quieras, gratis y sin límite por día.',
           e.primera ? 'Revisamos tu primera vacancia antes de publicarla y te avisamos por correo cuando salga. Después, las siguientes salen al instante.'
-            : n === 1 ? 'La vacancia que ya cargaste está en revisión. Te avisamos por correo cuando salga.'
-              : n > 1 ? `Las ${n} vacancias que ya cargaste están en revisión. Te avisamos por correo cuando salgan.` : ''],
+            : n === 1 ? `${yaSalieron ? 'Otra vacancia que cargaste sigue' : 'La vacancia que ya cargaste está'} en revisión. Te avisamos por correo cuando esté lista.`
+              : n > 1 ? `${yaSalieron ? `Otras ${n} vacancias que cargaste siguen` : `Las ${n} vacancias que ya cargaste están`} en revisión. Te avisamos por correo cuando estén listas.` : ''],
         boton: ['Publicar una vacancia', PANEL] };
     }
     case 'vacante_publicada': return {
@@ -74,7 +74,7 @@ export function correo({ empresa, eventos }) {
   const nombre = limpio(empresa, 120);
   const suspendida = eventos.some((e) => e.tipo === 'cuenta_suspendida');
   const publicadas = eventos.filter((e) => e.tipo === 'vacante_publicada');
-  const hechos = eventos.filter((e) => e.tipo !== 'vacante_publicada' || publicadas.length === 1).map((e) => hecho(e, suspendida));
+  const hechos = eventos.filter((e) => e.tipo !== 'vacante_publicada' || publicadas.length === 1).map((e) => hecho(e, suspendida, publicadas.length > 0));
   // Varias vacancias publicadas juntas van en una sola lista.
   if (publicadas.length > 1) {
     const t = `${publicadas.length} de tus vacancias ya están publicadas`;

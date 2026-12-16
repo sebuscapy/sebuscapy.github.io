@@ -81,8 +81,8 @@ ok('Vaga de empresa não aprovada não aparece no site', (await como(anon, 'sele
 titulo('3. Aprovação pela equipe');
 r = await como(SUPER, `update companies set status = 'approved', ruc_checked = true where id = $1 returning status, approved_at`, [compA.id]);
 ok('Superadmin aprova a empresa', r.rows?.[0]?.status === 'approved' && r.rows?.[0]?.approved_at, r.erro);
-r = await como(SUPER, `update jobs set status = 'published' where id = $1 returning status`, [vagaPendente]);
-ok('Equipe publica a vaga que estava esperando', r.rows?.[0]?.status === 'published', r.erro);
+r = { rows: [await um(SUPER, 'select status, published_at from jobs where id = $1', [vagaPendente])] };
+ok('A vaga que só esperava a aprovação sai junto', r.rows[0]?.status === 'published' && !!r.rows[0].published_at, r.erro);
 ok('A vaga aparece no site para os candidatos', (await como(anon, 'select count(*)::int n from public_jobs')).rows?.[0]?.n === 1);
 r = await como(SUPER, `update companies set status = 'approved' where id = $1`, [compB.id]);
 
@@ -530,7 +530,7 @@ const correos = async () => (await sys('select agendador.empresas_correos() c'))
 await limpa(); await sys('update agendador.avisos_estado set empresas_disparado_em = null');
 const e1 = await cadastrar('rrhh@correo1.test', 'Correo Uno S.A.', '80077001-1');
 const e1c = (await sys('select * from companies where owner = $1', [e1.id])).rows[0];
-const v1 = (await publicar(e1, e1c.id, { title: 'Espera uno' })).rows[0];
+const v1 = (await publicar(e1, e1c.id, { title: 'Espera uno', apply_url: 'https://correo1.test/vaga' })).rows[0];
 ok('Cadastro e vaga nova não geram e-mail', (await fila(e1c.id)).length === 0);
 await como(SUPER, `update companies set status = 'approved' where id = $1`, [e1c.id]);
 ok('Conta aprovada entra na fila de e-mails', (await fila(e1c.id)).map((x) => x.tipo).join() === 'cuenta_aprobada');
@@ -564,6 +564,37 @@ ok('O «publicada» que deixou de valer é descartado', (await fila(e1c.id)).fin
 await limpa(); await como(SUPER, 'select admin_lift_suspension($1)', [e1c.id]);
 await como(SUPER, 'select admin_suspend($1, null, null, null)', [e1c.id]); await passa(); ce = await correos();
 ok('Suspensão definitiva vai sem prazo', ce?.[0]?.eventos[0]?.definitiva === true && !ce[0].eventos[0].hasta, JSON.stringify(ce));
+
+await limpa();
+const e4 = await cadastrar('rrhh@correo4.test', 'Correo Cuatro S.A.', '80077004-1');
+const e4c = (await sys('select * from companies where owner = $1', [e4.id])).rows[0];
+const est = async (t) => (await sys('select status, review_reason from jobs where company_id = $1 and title = $2', [e4c.id, t])).rows[0];
+await publicar(e4, e4c.id, { title: 'Limpia uno' }); await publicar(e4, e4c.id, { title: 'Limpia dos' });
+await publicar(e4, e4c.id, { title: 'Con link', apply_url: 'https://correo4.test/vaga' });
+await publicar(e4, e4c.id, { title: 'Con cobro', description: 'Para entrar hay que pagar un curso con costo de Gs. 150.000 por adelantado.' });
+await publicar(e4, e4c.id, { title: 'Vencida' }); await sys(`update jobs set expires_at = now() - interval '1 day' where company_id = $1 and title = 'Vencida'`, [e4c.id]);
+ok('Antes da aprovação, todas esperam', (await sys(`select count(*)::int n from jobs where company_id = $1 and status = 'review'`, [e4c.id])).rows[0].n === 5);
+r = await como(e4, `update companies set status = 'approved' where id = $1`, [e4c.id]);
+ok('A empresa não libera as próprias vagas', (await est('Limpia uno')).status === 'review');
+await como(SUPER, `update companies set status = 'approved' where id = $1`, [e4c.id]);
+ok('Ao aprovar a conta, saem as vagas sem pendência', (await est('Limpia uno')).status === 'published' && (await est('Limpia dos')).status === 'published');
+ok('A de link externo e a de palavra de risco continuam em revisão', (await est('Con link')).review_reason === 'link' && (await est('Con link')).status === 'review' && (await est('Con cobro')).status === 'review');
+ok('Vaga vencida não volta', (await est('Vencida')).status !== 'published');
+await passa(); ce = await correos();
+const t4 = ce?.[0]?.eventos.map((x) => x.tipo) || [];
+ok('Um e-mail só: conta aprovada e vagas publicadas', ce?.length === 1 && t4[0] === 'cuenta_aprobada' && t4.filter((x) => x === 'vacante_publicada').length === 2 && ce[0].eventos[0].en_revision === 3, JSON.stringify(ce));
+const k5 = await cadastrarCorp('rrhh@corpvuelve.com.py', await rucAtivo(), 'https://corpvuelve.com.py');
+const k5v = (await publicar(k5, k5.emp.id, { title: 'Vuelve' })).rows?.[0];
+await como(SUPER, 'select admin_auto_company($1, false)', [k5.emp.id]);
+ok('Empresa que voltou para análise: a vaga segue retida', (await st(k5v.id)).status === 'review');
+await como(SUPER, `update companies set status = 'approved' where id = $1`, [k5.emp.id]);
+ok('…e sai quando você aprova a conta', (await st(k5v.id)).status === 'published');
+const e5 = await cadastrar('rrhh@correo5.test', 'Correo Cinco S.A.', '80077005-1');
+const e5c = (await sys('select * from companies where owner = $1', [e5.id])).rows[0];
+const e5v = (await publicar(e5, e5c.id, { title: 'Suspendida' })).rows[0];
+await como(SUPER, 'select admin_suspend($1, 7, null, null)', [e5c.id]);
+await como(SUPER, `update companies set status = 'approved' where id = $1`, [e5c.id]);
+ok('Conta aprovada mas suspensa não libera vagas', (await st(e5v.id)).status === 'review');
 
 await limpa();
 const e2 = await cadastrar('rrhh@correo2.test', 'Correo Dos S.A.', '80077002-1');

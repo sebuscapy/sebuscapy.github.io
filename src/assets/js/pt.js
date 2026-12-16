@@ -129,7 +129,7 @@ export default {
 "Esta vacancia va a pasar por revisión manual": "Esta vaga vai passar por revisão manual",
 "Esta vacancia ya no está disponible": "Esta vaga não está mais disponível",
 "Estado": "Status",
-"Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.": "Estamos revisando sua empresa. Vamos escrever por WhatsApp ou por e-mail para confirmar os dados. Você já pode cadastrar vagas: elas saem assim que aprovarmos a conta.",
+"Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta, salvo las que tienen link externo o mencionan cobros o trabajo en el exterior, que revisamos una por una.": "Estamos revisando sua empresa. Vamos escrever por WhatsApp ou por e-mail para confirmar os dados. Você já pode cadastrar vagas: elas saem assim que aprovarmos a conta, exceto as que têm link externo ou mencionam cobranças ou trabalho no exterior, que revisamos uma por uma.",
 "Están todos los distritos del país, de Asunción a Bahía Negra. Buscá la tuya por nombre o recorré la lista por departamento.": "Estão todos os distritos do país, de Asunción a Bahía Negra. Busque a sua pelo nome ou percorra a lista por departamento.",
 "Filtros": "Filtros",
 "Fuente": "Fonte",

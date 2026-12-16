@@ -145,7 +145,7 @@ document.addEventListener('click', async (e) => {
   const card = e.target.closest('[data-c],[data-auto],[data-j],[data-r],[data-a],[data-s],[data-t]'); if (!card) return;
   const b = e.target;
   try {
-    if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada. Ela recebe um e-mail'); }
+    if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada. As vagas sem pendência saíram junto, e ela recebe um e-mail'); }
     else if (b.matches('[data-auto-ok]')) { await adminAutoCompany(card.dataset.auto, true); toast('Empresa conferida: as vagas dela saem direto'); }
     else if (b.matches('[data-auto-voltar]')) {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para voltar'; return; }
@@ -471,10 +471,13 @@ async function loadAll() {
     const corp = sameDomain(c.website, c.contact_email);
     const outras = mesmoRuc.filter((x) => x.ruc === c.ruc && x.id !== c.id);
     const wa = String(c.whatsapp).replace(/[^0-9]/g, '');
+    const espera = retidas.filter((j) => j.company_id === c.id);
+    const saem = espera.filter((j) => (!j.review_reason || (j.review_reason === 'first' && !j.apply_url)) && !j.flags?.length).length;
     return `<div class="card row" data-c="${c.id}"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
+      ${espera.length ? `<span style="font-size:14px"><strong>Vagas esperando: ${espera.length}.</strong> ${saem === espera.length ? 'Saem junto com a aprovação.' : saem ? `${saem} ${saem === 1 ? 'sai' : 'saem'} junto com a aprovação; o resto continua em revisão.` : 'Continuam em revisão depois da aprovação.'} Confira abaixo, em «Vagas retidas».</span>` : ''}
       <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${tagDnit(dnit[c.id])}${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span>
       <label class="f" data-so="gestor" style="font-size:13px;max-width:420px">Motivo, se recusar (a empresa vê)<input class="input" data-why-conta maxlength="500" placeholder="Opcional"></label></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>

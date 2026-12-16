@@ -43,7 +43,7 @@ async function load() {
   [jobs, appeals] = await Promise.all([myJobs(), myAppeals()]);
   const suspended = isSuspended(company);
   const S = {
-    pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.')],
+    pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta, salvo las que tienen link externo o mencionan cobros o trabajo en el exterior, que revisamos una por una.')],
     approved: ['alert-ok', company.auto_hold ? t('Tu empresa está aprobada. Revisamos tu primera vacancia antes de publicarla; después, todas salen al instante.') : t('Tu empresa está verificada: tus vacancias salen al instante. Publicá todas las que tengas.')],
     rejected: ['alert-err', t('No pudimos verificar tu empresa.')],
     blocked: ['alert-err', t('Tu cuenta está bloqueada por no cumplir las reglas de publicación.')],

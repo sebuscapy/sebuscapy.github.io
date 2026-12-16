@@ -155,6 +155,7 @@ const titulo = (t) => { secao = t; };
   await p.goto(`${BASE}/admin/?demo&papel=superadmin`); await p.waitForTimeout(1500);
   ok('Painel abre como superadministrador', /Superadministrador/.test((await p.locator('#papel').first().textContent({ timeout: 2000 }).catch(() => '') || '')));
   const contas = await p.locator('#contas [data-c]').count();
+  ok('Mostra quantas vagas saem junto com a aprovação', /Vagas esperando: 2\. 1 sai junto/.test(await p.locator('#contas [data-c]').first().innerText()));
   await p.locator('#contas [data-approve]').first().click(); await p.waitForTimeout(800);
   ok('Aprovar empresa tira ela da fila', (await p.locator('#contas [data-c]').count()) === contas - 1);
   ok('Mostra as empresas aprovadas sozinhas', await p.locator('#sec-autos').isVisible() && (await p.locator('#autos [data-auto]').count()) === 1);
