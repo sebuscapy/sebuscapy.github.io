@@ -590,6 +590,30 @@
       "em": "2026-12-16T12:05:12.862Z",
       "urn": "make-2026-12-16T12:05:12.861Z",
       "slug": "atencion-al-cliente-temporal-asuncion-6087ad"
+    },
+    "3c495dd6-1d83-473a-9745-7827726fc429": {
+      "em": "2026-12-16T13:00:09.874Z",
+      "urn": "make-2026-12-16T13:00:09.874Z",
+      "slug": "asesor-a-de-ventas-tiendas-en-shopping-mariano-roque-alonso-3c495d",
+      "resumo": "2026-12-15-resumo-noite"
+    },
+    "83e81053-c163-4d59-979d-a184b88b79e6": {
+      "em": "2026-12-16T13:00:09.874Z",
+      "urn": "make-2026-12-16T13:00:09.874Z",
+      "slug": "customer-success-brasil-chile-ciudad-del-este-83e810",
+      "resumo": "2026-12-15-resumo-noite"
+    },
+    "c37f9d85-b7d0-4f64-a69a-7fa94932d374": {
+      "em": "2026-12-16T13:00:09.874Z",
+      "urn": "make-2026-12-16T13:00:09.874Z",
+      "slug": "key-account-manager-mariano-roque-alonso-c37f9d",
+      "resumo": "2026-12-15-resumo-noite"
+    },
+    "fb51c351-7485-45fe-a837-a06bbd5b525f": {
+      "em": "2026-12-16T13:00:09.874Z",
+      "urn": "make-2026-12-16T13:00:09.874Z",
+      "slug": "vendedor-a-externo-a-consumo-masivo-ciudad-del-este-fb51c3",
+      "resumo": "2026-12-15-resumo-noite"
     }
   },
   "resumos": {
@@ -632,6 +656,11 @@
       "em": "2026-12-15T19:30:11.982Z",
       "urn": "make-2026-12-15T19:30:11.982Z",
       "vagas": 10
+    },
+    "2026-12-15-resumo-noite": {
+      "em": "2026-12-16T13:00:09.874Z",
+      "urn": "make-2026-12-16T13:00:09.874Z",
+      "vagas": 4
     }
   }
 }
