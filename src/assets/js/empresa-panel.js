@@ -44,7 +44,7 @@ async function load() {
   const suspended = isSuspended(company);
   const S = {
     pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.')],
-    approved: ['alert-ok', t('Tu empresa está verificada: tus vacancias salen al instante. Publicá todas las que tengas.')],
+    approved: ['alert-ok', company.auto_hold ? t('Tu empresa está aprobada. Revisamos tu primera vacancia antes de publicarla; después, todas salen al instante.') : t('Tu empresa está verificada: tus vacancias salen al instante. Publicá todas las que tengas.')],
     rejected: ['alert-err', t('No pudimos verificar tu empresa.')],
     blocked: ['alert-err', t('Tu cuenta está bloqueada por no cumplir las reglas de publicación.')],
   }[company.status];
@@ -61,7 +61,7 @@ async function load() {
   $('#form-vacancia').hidden = suspended;
   $('#suspendida').hidden = !suspended;
   $('#ir-nueva').hidden = suspended;
-  $('#nota-publicar').textContent = company.status === 'approved' ? t('Sale al instante. Pasan por revisión las que mencionan cobros o trabajo en el exterior, las primeras con link externo y los cambios en vacancias ya publicadas.') : t('Queda en revisión hasta que aprobemos tu empresa.');
+  $('#nota-publicar').textContent = company.auto_hold ? t('Tu empresa está aprobada. Revisamos tu primera vacancia antes de publicarla; después, todas salen al instante.') : company.status === 'approved' ? t('Sale al instante. Pasan por revisión las que mencionan cobros o trabajo en el exterior, las primeras con link externo y los cambios en vacancias ya publicadas.') : t('Queda en revisión hasta que aprobemos tu empresa.');
   const pub = jobs.filter((j) => j.status === 'published').length;
   const rev = jobs.filter((j) => j.status === 'review').length;
   const clicks = jobs.reduce((a, j) => a + (j.clicks || 0), 0);
@@ -102,7 +102,7 @@ function renderTabla() {
     const [lab, cls] = STATUS[j.status] || [j.status, ''];
     const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
     return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
-      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
+      <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : j.review_reason === 'first' ? 'Estamos revisando tu primera vacancia' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
       <td style="white-space:nowrap">${esc(fmtDay(j.published_at || j.created_at))}</td><td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
       <td style="white-space:nowrap">${['published', 'review'].includes(j.status) && !suspended ? `<button class="btn btn-line btn-sm" data-edit="${j.id}">${esc(t('Editar'))}</button> ` : ''}${j.status === 'published' ? `<a href="../vacancia/${encodeURIComponent(j.slug)}/" class="btn btn-line btn-sm">${esc(t('Ver'))}</a> <button class="btn btn-line btn-sm" data-close="${j.id}">${esc(t('Cerrar'))}</button>` : ''}${['expired', 'closed'].includes(j.status) && !isSuspended(company) ? `<button class="btn btn-line btn-sm" data-renew="${j.id}">${esc(t('Renovar 30 días'))}</button>` : ''}${['rejected', 'removed'].includes(j.status) ? '' : ` <button class="btn btn-danger btn-sm" data-delete="${j.id}">${esc(t('Eliminar'))}</button>`}</td></tr>`;
   }).join('') : `<tr><td colspan="7" class="muted">${esc(t(jobs.length ? 'Ninguna vacancia con ese filtro.' : 'Todavía no publicaste vacancias.'))}</td></tr>`;
@@ -247,7 +247,7 @@ form.addEventListener('submit', async (e) => {
     const done = edited
       ? (row.status === 'published' ? t('Cambios guardados. La página de la vacancia se actualiza en hasta 30 minutos.') : t('Cambios guardados. La vacancia queda en revisión antes de aparecer en el sitio.'))
       : (row.status === 'published' ? t('¡Publicada! Ya aparece en el sitio.')
-        : row.review_reason === 'link' ? t('Recibida. Las primeras vacancias con link externo se revisan antes de salir.') : t('Recibida. La revisamos y te avisamos.'));
+        : row.review_reason === 'first' ? t('Recibida. Revisamos la primera vacancia de tu empresa antes de publicarla; las siguientes salen al instante.') : row.review_reason === 'link' ? t('Recibida. Las primeras vacancias con link externo se revisan antes de salir.') : t('Recibida. La revisamos y te avisamos.'));
     $('#msg').innerHTML = `<div class="alert alert-ok">${esc(done)}</div>`;
     load();
   } catch (err) {

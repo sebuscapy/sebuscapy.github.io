@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -54,6 +54,7 @@ const motivos = (j) => [
   j.companies && j.companies.status !== 'approved' ? 'Empresa ainda não aprovada' : '',
   j.review_reason === 'edit' ? 'Alterada depois de publicada: confira o texto e o link' : '',
   j.review_reason === 'link' ? 'Primeiras vagas desta empresa com link externo: abra com cuidado e confira' : '',
+  j.review_reason === 'first' ? 'Primeira vaga de uma empresa aprovada sozinha pelo e-mail corporativo: confira a empresa (RUC e site) e o texto. Depois de publicar esta, as próximas saem direto' : '',
   j.flags?.length ? 'Palavras de risco: ' + j.flags.join(', ') : '',
 ].filter(Boolean);
 
@@ -132,10 +133,15 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('click', async (e) => {
-  const card = e.target.closest('[data-c],[data-j],[data-r],[data-a],[data-s],[data-t]'); if (!card) return;
+  const card = e.target.closest('[data-c],[data-auto],[data-j],[data-r],[data-a],[data-s],[data-t]'); if (!card) return;
   const b = e.target;
   try {
     if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada'); }
+    else if (b.matches('[data-auto-ok]')) { await adminAutoCompany(card.dataset.auto, true); toast('Empresa conferida: as vagas dela saem direto'); }
+    else if (b.matches('[data-auto-voltar]')) {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para voltar'; return; }
+      await adminAutoCompany(card.dataset.auto, false); toast('A empresa voltou para a fila de aprovação');
+    }
     else if (b.matches('[data-reject]')) { await adminSetCompany(card.dataset.c, { status: 'rejected' }); toast('Empresa recusada'); }
     else if (b.matches('[data-publish]')) { await adminSetJob(card.dataset.j, { status: 'published' }); toast('Vaga publicada'); }
     else if (b.matches('[data-refuse]')) { if (!(await takeDown(b, card, card.dataset.j, 'rejected'))) return; }
@@ -420,7 +426,7 @@ async function loadVagas() {
 async function loadAll() {
   loadTaken().catch(() => { $('#retiradas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   loadVagas().catch(() => { $('#vagas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
-  const [contas, retidas, den, recursos, suspensas] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended()]);
+  const [contas, retidas, den, recursos, suspensas, autos] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended(), adminAutoCompanies()]);
   $('#b-rec').textContent = recursos.length;
   $('#recursos').innerHTML = recursos.length ? recursos.map((r) => {
     const c = r.companies || {};
@@ -439,7 +445,16 @@ async function loadAll() {
   $('#suspensas').innerHTML = suspensas.length ? suspensas.map((c) => `<div class="card row" data-s="${c.id}">
       <span style="flex:1 1 320px;display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${esc(c.name)}</strong><span style="font-size:14px">Sem publicar ${when(c.suspended_until)}</span>${c.suspension_reason ? `<span class="muted" style="font-size:13px">${esc(c.suspension_reason)}</span>` : ''}</span>
       <button class="btn btn-line btn-sm" data-so="gestor" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
-  $('#b-aprov').textContent = contas.length + retidas.length;
+  $('#b-aprov').textContent = contas.length + autos.length + retidas.length;
+  $('#sec-autos').hidden = !autos.length;
+  $('#autos').innerHTML = autos.map((c) => `<div class="card row" data-auto="${c.id}" style="border-left:5px solid #0C8599"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
+      <strong style="font-size:16px">${esc(c.name)}</strong>
+      <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}, <a href="${esc(c.website)}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a></span>
+      <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}. Aprovada sozinha em ${new Date(c.approved_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+      <span class="tags"><span class="tag tag-ok">E-mail confirmado no domínio do site</span></span></span>
+      <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
+      <a class="btn btn-wa btn-sm" href="https://wa.me/${String(c.whatsapp).replace(/[^0-9]/g, '')}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
+      <button class="btn btn-dark btn-sm" data-so="gestor" data-auto-ok>Está tudo certo</button><button class="btn btn-danger btn-sm" data-so="gestor" data-auto-voltar>Voltar para análise</button></span></div>`).join('');
   $('#b-den').textContent = den.length;
   const mesmoRuc = await adminByRuc(contas.map((c) => c.ruc)).catch(() => []);
   $('#contas').innerHTML = contas.length ? contas.map((c) => {

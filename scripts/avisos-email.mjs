@@ -22,6 +22,7 @@ const n = (x) => Number(x) || 0;
 const plural = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 const itens = [
   [n(c.empresas), plural(n(c.empresas), 'empresa aguardando aprovação', 'empresas aguardando aprovação'), plural(n(c.empresas), 'empresa por aprobar', 'empresas por aprobar')],
+  [n(c.auto), plural(n(c.auto), 'empresa aprovada sozinha pelo e-mail corporativo, para conferir', 'empresas aprovadas sozinhas pelo e-mail corporativo, para conferir'), plural(n(c.auto), 'empresa aprobada por su correo corporativo, para revisar', 'empresas aprobadas por su correo corporativo, para revisar')],
   [n(c.vagas), plural(n(c.vagas), 'vaga em revisão', 'vagas em revisão'), plural(n(c.vagas), 'vacancia en revisión', 'vacancias en revisión')],
   [n(c.denuncias), plural(n(c.denuncias), 'denúncia aberta', 'denúncias abertas'), plural(n(c.denuncias), 'denuncia abierta', 'denuncias abiertas')],
   [n(c.recursos), plural(n(c.recursos), 'recurso aberto', 'recursos abertos'), plural(n(c.recursos), 'apelación abierta', 'apelaciones abiertas')],

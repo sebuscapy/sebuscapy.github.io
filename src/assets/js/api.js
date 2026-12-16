@@ -335,6 +335,17 @@ export async function adminCompanies(status = 'pending') {
   const c = await sb();
   return must(await c.from('companies').select('*').eq('status', status).order('created_at'));
 }
+// Empresas que el sistema aprobó por su correo corporativo y el equipo todavía no miró.
+export async function adminAutoCompanies() {
+  if (DEMO) return demoState().autoCompanies;
+  const c = await sb();
+  return must(await c.from('companies').select('*').eq('status', 'approved').eq('auto_hold', true).order('approved_at'));
+}
+export async function adminAutoCompany(id, ok) {
+  if (DEMO) { const st = demoState(); st.autoCompanies = st.autoCompanies.filter((x) => x.id !== id); return; }
+  const c = await sb();
+  must(await c.rpc('admin_auto_company', { p_company: id, p_ok: ok }));
+}
 export async function adminByRuc(rucs) {
   if (DEMO || !rucs.length) return [];
   const c = await sb();
@@ -506,6 +517,7 @@ function demoState() {
     suspended: [{ id: 's1', name: '[Empresa de ejemplo D]', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }],
     appeals: [{ id: 1, company_id: 's1', job_id: null, message: 'Los datos son verdaderos. Podemos enviar los documentos de la empresa.', status: 'open', created_at: new Date().toISOString(), companies: { name: '[Empresa de ejemplo D]', status: 'approved', whatsapp: '+595 981 222222', recruiter_name: 'Diana', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }, jobs: null }],
     pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion@ejemplo.com.py', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
+    autoCompanies: [{ id: 'a1', name: '[Empresa de ejemplo E]', ruc: '80000002-9', city: 'Asunción', contact_email: 'rrhh@empresa-ejemplo.com.py', whatsapp: '+595 981 333333', recruiter_name: 'Elena', website: 'https://www.empresa-ejemplo.com.py', status: 'approved', approved_auto: true, auto_hold: true, approved_at: new Date().toISOString() }],
     held: [{ id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' }],
     reports: [{ job_id: 'd6', title: 'Vendedor/a técnico', company: '[Empresa de ejemplo]', slug: 'vendedor-a-tecnico-luque-d6', total: 2, top_reason: 0, first_at: new Date().toISOString(), last_at: new Date().toISOString() }],
   };

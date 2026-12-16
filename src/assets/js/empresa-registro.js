@@ -39,7 +39,7 @@ f.addEventListener('submit', async (e) => {
   try {
     d.website = d.website ? (/^https?:\/\//.test(d.website) ? d.website : 'https://' + d.website) : '';
     await signUp(d, captcha.token());
-    f.innerHTML = `<div class="alert alert-ok" role="status" style="font-size:16px"><span><strong style="display:block;font-size:18px;margin-bottom:6px">${esc(t('Revisá tu correo'))}</strong>${esc(t('Te enviamos un enlace a'))} <strong>${esc(d.email)}</strong>. ${esc(t('Al confirmarlo, revisamos tu empresa y te escribimos por WhatsApp o por correo. Si el enlace no llega en unos minutos, mirá en la carpeta de spam.'))}</span></div>`;
+    f.innerHTML = `<div class="alert alert-ok" role="status" style="font-size:16px"><span><strong style="display:block;font-size:18px;margin-bottom:6px">${esc(t('Revisá tu correo'))}</strong>${esc(t('Te enviamos un enlace a'))} <strong>${esc(d.email)}</strong>. ${esc(t('Si usaste el correo corporativo de tu empresa, la cuenta se aprueba al confirmarlo. Si no, te escribimos por WhatsApp o por correo. Si el enlace no llega en unos minutos, mirá en la carpeta de spam.'))}</span></div>`;
   } catch (err) {
     captcha.reset();
     btn.disabled = false; btn.textContent = t('Crear cuenta');

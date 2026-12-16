@@ -369,6 +369,76 @@ await como(anon, `insert into events (kind, job_id) values ('job_view', $1)`, [v
 r = await como(a, 'select * from job_totals()');
 ok('Empresa vê leituras só das próprias vagas', r.rows?.length >= 1 && r.rows.every((x) => x.job_id !== vagaB), r.erro);
 
+titulo('13c. Aprovação automática por e-mail corporativo');
+// RUCs com dígito verificador certo. Cadastro sem confirmar e, depois, o clique no link do e-mail.
+async function cadastrarCorp(email, ruc, website, { quem = null, nome = 'Corporativa S.A.' } = {}) {
+  const meta = { company_name: nome, ruc, city: 'Asunción', website, industry: '', recruiter_name: 'Ana Pérez', whatsapp: '+595 981 123456', consent_version: '2026-12-10' };
+  const u = await sys(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, confirmation_sent_at) values ($1, $2, null, now()) returning id`, [email, meta]);
+  const p = { id: u.rows[0].id, email };
+  p.antes = (await sys('select status from companies where owner = $1', [p.id])).rows[0].status;
+  const cf = quem ? await como(quem, 'select admin_confirm_email($1)', [p.id]) : await sys('update auth.users set email_confirmed_at = now() where id = $1 returning email_confirmed_at', [p.id]);
+  p.erro = cf.erro;
+  p.emp = (await sys('select * from companies where owner = $1', [p.id])).rows[0];
+  return p;
+}
+const aprovada = (p) => p.emp?.status === 'approved' && p.emp.approved_auto && p.emp.auto_hold;
+const naFila = (p) => !p.erro && p.emp?.status === 'pending' && !p.emp.approved_auto && !p.emp.auto_hold;
+const k1 = await cadastrarCorp('rrhh@corpuno.com.py', '80002201-7', 'https://www.corpuno.com.py/contacto');
+ok('Antes de confirmar o e-mail, a conta fica na fila', k1.antes === 'pending');
+ok('E-mail do mesmo domínio do site, confirmado: aprovada sozinha', aprovada(k1) && k1.emp.approved_at, JSON.stringify(k1.emp));
+ok('Gmail não é aprovado sozinho', naFila(await cadastrarCorp('corpdos@gmail.com', '80013744-2', 'https://gmail.com')));
+ok('E-mail de provedor de internet não é aprovado sozinho', naFila(await cadastrarCorp('x@tigo.com.py', '80013744-2', 'https://tigo.com.py')));
+ok('Domínio diferente do site não é aprovado sozinho', naFila(await cadastrarCorp('rrhh@otracosa.com.py', '80022234-2', 'https://corptres.com.py')));
+ok('Sem site informado, vai para a fila', naFila(await cadastrarCorp('rrhh@sinsitio.com.py', '80016096-7', '')));
+ok('E-mail de universidade vai para a fila', naFila(await cadastrarCorp('alumno@uni.edu.py', '80086846-3', 'https://uni.edu.py')));
+ok('RUC com dígito errado vai para a fila', naFila(await cadastrarCorp('rrhh@corpcuatro.com.py', '80003128-7', 'https://corpcuatro.com.py')));
+ok('RUC que já está em outra conta vai para a fila', naFila(await cadastrarCorp('rrhh@corpcinco.com.py', '80002201-7', 'https://corpcinco.com.py')));
+ok('Confirmação feita à mão pela equipe não aprova sozinha', naFila(await cadastrarCorp('rrhh@corpseis.com.py', '80126207-0', 'https://corpseis.com.py', { quem: SUPER })));
+await sys(`insert into ruc_blocks (ruc, suspended_until, reason) values ('80060527-6', now() + interval '30 days', 'teste')`);
+const kS = await cadastrarCorp('rrhh@corpsiete.com.py', '80060527-6', 'https://corpsiete.com.py');
+ok('RUC suspenso vai para a fila e o e-mail confirma igual', kS.emp.status === 'pending' && !kS.erro);
+
+r = await publicar(k1, k1.emp.id, { title: 'Primera A' });
+const pA = r.rows?.[0];
+ok('A primeira vaga espera a conferência', pA?.status === 'review' && pA?.review_reason === 'first', r.erro || JSON.stringify(pA));
+const pB = (await publicar(k1, k1.emp.id, { title: 'Primera B' })).rows?.[0];
+const pLink = (await publicar(k1, k1.emp.id, { title: 'Primera link', apply_email: null, apply_url: 'https://corpuno.com.py/vaga' })).rows?.[0];
+const pRisco = (await publicar(k1, k1.emp.id, { title: 'Primera riesgo', description: 'Para entrar hay que pagar un curso con costo de Gs. 150.000 por adelantado.' })).rows?.[0];
+ok('Enquanto isso, as outras também esperam', [pB, pLink, pRisco].every((x) => x?.status === 'review' && x?.review_reason === 'first'));
+await como(k1, `update companies set auto_hold = false, approved_auto = false where id = $1`, [k1.emp.id]);
+ok('A empresa não consegue tirar a trava', (await um(SUPER, 'select auto_hold and approved_auto v from companies where id = $1', [k1.emp.id]))?.v === true);
+await como(k1, `update jobs set review_reason = null, status = 'published', description = 'Otra descripción del puesto, con horario y tareas bien detalladas.' where id = $1`, [pB.id]);
+ok('…nem publicar editando a vaga', (await um(SUPER, 'select status, review_reason from jobs where id = $1', [pB.id]))?.review_reason === 'first');
+r = await como(k1, 'select admin_auto_company($1, true)', [k1.emp.id]);
+ok('…nem usar o botão da equipe', !!r.erro);
+r = await como(k1, 'select liberar_auto($1)', [k1.emp.id]);
+ok('…nem a função interna', !!r.erro);
+const an2 = await cadastrar('analista2@sebusca.test', null);
+await sys(`insert into admins (user_id, role) values ($1, 'analista')`, [an2.id]);
+await sys(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [an2.id]);
+const AN2 = { ...an2, aal: 'aal2' };
+r = await como(AN2, 'select admin_auto_company($1, false)', [k1.emp.id]);
+ok('O analista não mexe na aprovação da empresa', !!r.erro);
+r = await como(AN2, `update jobs set status = 'published' where id = $1 returning status`, [pA.id]);
+ok('O analista publica a primeira vaga', r.rows?.[0]?.status === 'published', r.erro);
+const st = async (id) => um(SUPER, 'select status, review_reason from jobs where id = $1', [id]);
+ok('As que só esperavam isso saem junto', (await st(pB.id))?.status === 'published' && (await st(pB.id))?.review_reason == null);
+ok('A que tem link externo continua em revisão', (await st(pLink.id))?.status === 'review' && (await st(pLink.id))?.review_reason === 'link');
+ok('A que tem palavra de risco continua em revisão', (await st(pRisco.id))?.status === 'review');
+ok('A próxima vaga sai direto', (await publicar(k1, k1.emp.id, { title: 'Siguiente' })).rows?.[0]?.status === 'published');
+r = await como(k1, `update companies set website = 'https://otro.com.py' where id = $1 returning status, approved_auto`, [k1.emp.id]);
+ok('Trocar o site tira a aprovação automática e volta para a fila', r.rows?.[0]?.status === 'pending' && r.rows[0].approved_auto === false, r.erro);
+
+const k2 = await cadastrarCorp('rrhh@corpocho.com.py', '80020100-0', 'https://corpocho.com.py');
+const k2v = (await publicar(k2, k2.emp.id)).rows?.[0];
+r = await como(SUPER, 'select admin_auto_company($1, true)', [k2.emp.id]);
+ok('«Está tudo certo» libera as vagas da empresa', (await st(k2v.id))?.status === 'published', r.erro);
+const k3 = await cadastrarCorp('rrhh@corpnueve.com.py', '80003128-8', 'https://corpnueve.com.py');
+r = await como(SUPER, 'select admin_auto_company($1, false)', [k3.emp.id]);
+ok('«Voltar para análise» devolve a empresa para a fila', (await um(SUPER, 'select status from companies where id = $1', [k3.emp.id]))?.status === 'pending', r.erro);
+await como(SUPER, `update companies set status = 'rejected' where id = $1`, [k3.emp.id]);
+ok('Domínio de empresa já recusada não é aprovado sozinho', naFila(await cadastrarCorp('otro@corpnueve.com.py', '80013744-2', 'https://corpnueve.com.py')));
+
 titulo('14. Rotinas automáticas');
 await sys(`update jobs set expires_at = now() - interval '1 hour' where id = $1`, [vagaPendente]);
 r = await sys('select expire_jobs()');
@@ -423,6 +493,19 @@ r = await como(anon, 'select agendador.avisos_verificar()');
 ok('Visitante não dispara avisos', !!r.erro);
 r = await sys(`select agendador.disparar('qualquer.yml')`);
 ok('A base só dispara tarefas conhecidas do GitHub', !!r.erro);
+// Só uma empresa aprovada sozinha esperando conferência: um aviso, sem lembrete todo dia.
+await sys(`update companies set status = 'rejected' where status = 'pending'`);
+await sys(`update jobs set status = 'closed' where status = 'review'`);
+await sys(`update reports set status = 'archived' where status = 'open'`);
+await sys(`delete from appeals where status = 'open'`);
+await zera();
+const k9 = await cadastrarCorp('rrhh@corpaviso.com.py', '80012345-0', 'https://corpaviso.com.py');
+ok('Aprovação automática gera aviso para a equipe', aprovada(k9) && (await motivo()) === 'novo', JSON.stringify(k9.emp));
+cont = await conteudo();
+ok('O e-mail conta as aprovadas sozinhas', cont?.auto === 1 && cont.empresas === 0, JSON.stringify(cont));
+await sys('select agendador.avisos_registrar()');
+await sys(`update agendador.avisos_estado set enviado_em = now() - interval '5 hours', lembrete_em = null`);
+ok('Sem lembrete diário só por causa dela', (await motivo()) == null);
 await sys(`update admins set email_notices = false`);
 await zera();
 ok('Sem ninguém para receber, não dispara nada', (await motivo()) == null);
