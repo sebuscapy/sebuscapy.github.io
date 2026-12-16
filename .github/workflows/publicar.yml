@@ -1,13 +1,6 @@
-# Compila y publica el sitio. Corre al subir cambios, cada 30 minutos y a mano.
-# Cada 30 minutos: genera las páginas de vacancias nuevas, saca las vencidas (y del Google)
-# y, de paso, mantiene activa la base de Supabase del plan gratis.
-# Las vacancias vencidas las marca la propia base cada hora (pg_cron, tarea expire-jobs-hourly).
+# SITIO EN PAUSA (16/12/2026): publica solo el aviso de pausa/. Para volver, revertir este commit.
 name: Publicar sitio
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '7,37 * * * *'   # fuera de las horas en punto, cuando GitHub va más cargado
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,19 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Compilar
-        run: node scripts/build.mjs
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: pausa
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -45,16 +29,3 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
-  # Si el sitio publicado no responde, esta corrida falla y GitHub avisa por correo.
-  verificar:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          SITE: ${{ needs.deploy.outputs.url }}
-        run: |
-          set -eu
-          for p in '' vacancias.html empresa/ingresar.html admin/ assets/js/vendor/supabase-js.js; do
-            curl -fsS --retry 5 --retry-delay 15 --retry-all-errors -o /dev/null "${SITE%/}/$p"
-            echo "OK /$p"
-          done
