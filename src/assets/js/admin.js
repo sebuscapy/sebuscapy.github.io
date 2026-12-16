@@ -145,13 +145,13 @@ document.addEventListener('click', async (e) => {
   const card = e.target.closest('[data-c],[data-auto],[data-j],[data-r],[data-a],[data-s],[data-t]'); if (!card) return;
   const b = e.target;
   try {
-    if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada'); }
+    if (b.matches('[data-approve]')) { await adminSetCompany(card.dataset.c, { status: 'approved', ruc_checked: card.querySelector('[data-ruc]').checked }); toast('Empresa aprovada. Ela recebe um e-mail'); }
     else if (b.matches('[data-auto-ok]')) { await adminAutoCompany(card.dataset.auto, true); toast('Empresa conferida: as vagas dela saem direto'); }
     else if (b.matches('[data-auto-voltar]')) {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para voltar'; return; }
       await adminAutoCompany(card.dataset.auto, false); toast('A empresa voltou para a fila de aprovação');
     }
-    else if (b.matches('[data-reject]')) { await adminSetCompany(card.dataset.c, { status: 'rejected' }); toast('Empresa recusada'); }
+    else if (b.matches('[data-reject]')) { const why = card.querySelector('[data-why-conta]').value.trim(); await adminSetCompany(card.dataset.c, { status: 'rejected', ...(why ? { suspension_reason: why } : {}) }); toast('Empresa recusada. Ela recebe um e-mail'); }
     else if (b.matches('[data-publish]')) { await adminSetJob(card.dataset.j, { status: 'published' }); toast('Vaga publicada'); }
     else if (b.matches('[data-refuse]')) { if (!(await takeDown(b, card, card.dataset.j, 'rejected'))) return; }
     else if (b.matches('[data-remove]')) { if (!(await takeDown(b, card, card.dataset.r, 'removed'))) return; await adminArchiveReports(card.dataset.r); }
@@ -475,7 +475,8 @@ async function loadAll() {
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
-      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${tagDnit(dnit[c.id])}${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
+      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${tagDnit(dnit[c.id])}${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span>
+      <label class="f" data-so="gestor" style="font-size:13px;max-width:420px">Motivo, se recusar (a empresa vê)<input class="input" data-why-conta maxlength="500" placeholder="Opcional"></label></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-so="gestor" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-so="gestor" data-reject>Recusar</button></span></div>`;

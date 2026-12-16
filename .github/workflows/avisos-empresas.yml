@@ -1,0 +1,72 @@
+# Correos para las empresas: cuenta aprobada, rechazada o suspendida, y vacancia retenida que se publica, se rechaza o se retira.
+# Quien decide la hora es la base (pg_cron «correos-empresas», función agendador.empresas_verificar).
+# Usa los mismos secretos que «Avisos por e-mail»: SUPABASE_DB_URL, AVISOS_EMAIL_CONTA y AVISOS_EMAIL_SENHA.
+# Opcional: el secreto EMPRESAS_RESPONDER_A, con la dirección donde querés recibir las respuestas de las empresas.
+# El registro es público: no se muestran nombres, direcciones ni motivos.
+name: Correos para empresas
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: correos-empresas
+  cancel-in-progress: false
+env:
+  # La misma cuenta que envía los avisos de la equipe.
+  REMETENTE: ${{ secrets.AVISOS_EMAIL_CONTA || 'sebuscapy.avisos@yahoo.com' }}
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar secretos
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$SENHA" ]; then echo "::error::Faltan los secretos SUPABASE_DB_URL o AVISOS_EMAIL_SENHA"; exit 1; fi
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+      - name: Armar los correos
+        id: armar
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          RESPONDER_A: ${{ secrets.EMPRESAS_RESPONDER_A }}
+        run: |
+          set -euo pipefail
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.empresas_correos()" > "$RUNNER_TEMP/contenido.json"
+          node scripts/correos-empresas.mjs "$RUNNER_TEMP/contenido.json" "$RUNNER_TEMP/correos"
+          rm -f "$RUNNER_TEMP/contenido.json"
+      - name: Enviar
+        if: steps.armar.outputs.enviar != '0'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          set -uo pipefail
+          umask 077
+          cfg="$RUNNER_TEMP/curl.cfg"
+          trap 'rm -rf "$cfg" "$RUNNER_TEMP/correos"' EXIT
+          SENHA=$(printf '%s' "$SENHA" | tr -d '[:space:]')
+          printf 'user = "%s:%s"\n' "$REMETENTE" "$SENHA" > "$cfg"
+          case "$REMETENTE" in
+            *@gmail.com) SMTP='smtps://smtp.gmail.com:465' ;;
+            *@yahoo.com|*@ymail.com) SMTP='smtps://smtp.mail.yahoo.com:465' ;;
+            *) echo "::error::Proveedor de correo desconocido"; exit 1 ;;
+          esac
+          bien=0; mal=0
+          for f in "$RUNNER_TEMP"/correos/*.eml; do
+            b="${f%.eml}"; rcpt=()
+            while IFS= read -r d; do [ -n "$d" ] && rcpt+=(--mail-rcpt "$d"); done < "$b.rcpt"
+            if curl -s --ssl-reqd --max-time 60 --url "$SMTP" -K "$cfg" --mail-from "$REMETENTE" "${rcpt[@]}" --upload-file "$f" >/dev/null; then
+              ok=true; bien=$((bien + 1))
+            else
+              echo "Envío fallido (curl $?)"; ok=false; mal=$((mal + 1))
+            fi
+            ids=$(tr -cd '0-9,' < "$b.ids")
+            psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.empresas_registrar('{$ids}', $ok)" >/dev/null || echo "::error::No se pudo registrar un envío"
+            sleep 2
+          done
+          echo "Enviados: $bien. Fallidos: $mal (se reintentan solos, hasta 5 veces)."
+          # Si no salió ninguno, el problema es la cuenta de correo: que GitHub avise.
+          [ "$bien" -gt 0 ] || exit 1

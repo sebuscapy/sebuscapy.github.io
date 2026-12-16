@@ -56,7 +56,7 @@ async function load() {
   const won = appeals.find((x) => x.status === 'accepted' && daysSince(x.answered_at) <= 7);
   $('#estado').innerHTML = (won ? `<div class="alert alert-ok" style="margin-bottom:12px"><span><strong>${esc(t('Tu apelación fue aceptada.'))}</strong>${won.response ? `<div>${esc(won.response)}</div>` : ''}</span></div>` : '')
     + (punished
-      ? `<div class="alert alert-err"><span><strong>${esc(suspended ? until : S[1])}</strong>${suspended ? why : ''}${appealState(null)}</span></div>`
+      ? `<div class="alert alert-err"><span><strong>${esc(suspended ? until : S[1])}</strong>${why}${appealState(null)}</span></div>`
       : `<div class="alert ${S[0]}">${esc(S[1])}</div>`);
   $('#form-vacancia').hidden = suspended;
   $('#suspendida').hidden = !suspended;
@@ -247,7 +247,7 @@ form.addEventListener('submit', async (e) => {
     const done = edited
       ? (row.status === 'published' ? t('Cambios guardados. La página de la vacancia se actualiza en hasta 30 minutos.') : t('Cambios guardados. La vacancia queda en revisión antes de aparecer en el sitio.'))
       : (row.status === 'published' ? t('¡Publicada! Ya aparece en el sitio.')
-        : row.review_reason === 'first' ? t('Recibida. Revisamos la primera vacancia de tu empresa antes de publicarla; las siguientes salen al instante.') : row.review_reason === 'link' ? t('Recibida. Las primeras vacancias con link externo se revisan antes de salir.') : t('Recibida. La revisamos y te avisamos.'));
+        : row.review_reason === 'first' ? t('Recibida. Revisamos la primera vacancia de tu empresa antes de publicarla y te avisamos por correo; las siguientes salen al instante.') : row.review_reason === 'link' ? t('Recibida. Las primeras vacancias con link externo se revisan antes de salir. Te avisamos por correo.') : t('Recibida. La revisamos y te avisamos por correo.'));
     $('#msg').innerHTML = `<div class="alert alert-ok">${esc(done)}</div>`;
     load();
   } catch (err) {
