@@ -123,6 +123,16 @@ r = await publicar(a, compA.id, { salary_currency: 'PYG', salary_min: 3000000, s
 ok('Salário é montado pelo sistema a partir dos números', /3\.000\.000/.test(r.rows?.[0]?.salary || ''), r.rows?.[0]?.salary);
 r = await publicar(a, compA.id, { salary: 'Gs. 99.999.999 + carro + casa' });
 ok('Texto livre no salário é ignorado (evita promessa falsa)', r.rows?.[0]?.salary == null, r.rows?.[0]?.salary);
+const antesLote = (await um(SUPER, 'select count(*)::int n from jobs where company_id = $1', [compD.id])).n;
+r = await como(d, `insert into jobs (company_id, title, area, city, description, apply_email) select $1, 'Lote ' || g, 'Ventas', 'Luque', 'Descripción limpia de la vacancia de prueba.', 'rh@delta.test' from generate_series(1, 45) g returning status`, [compD.id]);
+ok('Empresa aprovada publica mais de 30 vagas no mesmo dia', r.rows?.length === 45 && r.rows.every((x) => x.status === 'published'), r.erro);
+await sys(`delete from jobs where company_id = $1 and title like 'Lote %'`, [compD.id]);
+ok('O lote de teste foi desfeito', (await um(SUPER, 'select count(*)::int n from jobs where company_id = $1', [compD.id])).n === antesLote);
+const pend = await cadastrar('rh@pendente.test', 'Pendente S.A.', '80077777-1');
+const compPend = await um(pend, 'select * from companies where owner = auth.uid()');
+r = await como(pend, `insert into jobs (company_id, title, area, city, description, apply_email) select $1, 'Lote ' || g, 'Ventas', 'Luque', 'Descripción limpia de la vacancia de prueba.', 'rh@pendente.test' from generate_series(1, 31) g`, [compPend.id]);
+ok('Empresa ainda não aprovada continua com teto de 30 por dia', /Límite diario/.test(r.erro || ''), r.erro);
+await sys(`delete from auth.users where id = $1`, [pend.id]);
 r = await publicar(a, compB.id);
 ok('Empresa A não consegue publicar em nome da empresa B', !!r.erro);
 r = await publicar(a, compA.id, { source: 'daily', source_company: 'Coca-Cola', source_name: 'LinkedIn' });

@@ -387,9 +387,8 @@ update jobs set status = 'published' where title in ('Link 1', 'Link 2', 'Link 3
 reset role; set role authenticated; select t_as('00000000-0000-0000-0000-000000000007');
 insert into jobs (company_id, title, area, city, description, apply_url) select id, 'Link 5', 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'https://nueva.com.py/5' from companies where owner = auth.uid();
 select t_ok('107. Con 3 vacancias publicadas, la siguiente con link sale al instante', (select status = 'published' from jobs where title = 'Link 5'));
-select t_ok('108. No entran más de 30 vacancias por día, ni en un solo envío', t_fails($q$insert into jobs (company_id, title, area, city, description, apply_email) select c.id, 'Masiva ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies c, generate_series(1, 26) g where c.owner = auth.uid()$q$));
-insert into jobs (company_id, title, area, city, description, apply_email) select c.id, 'Tanda ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies c, generate_series(1, 25) g where c.owner = auth.uid();
-select t_ok('109. Hasta 30 en el día sí entran', (select count(*) = 30 from jobs where company_id in (select id from companies where owner = auth.uid())));
+insert into jobs (company_id, title, area, city, description, apply_email) select c.id, 'Tanda ' || g, 'Ventas', 'Luque', 'Descripcion limpia de la vacancia de prueba.', 'a@b.com' from companies c, generate_series(1, 40) g where c.owner = auth.uid();
+select t_ok('108. Con la cuenta aprobada entran más de 30 vacancias por día', (select count(*) = 40 from jobs where title like 'Tanda %' and status = 'published'));
 update companies set created_at = '2000-01-01', consent_version = 'falsa', contact_email = 'otro@x.com' where owner = auth.uid();
 select t_ok('110. La empresa no cambia fecha de registro, consentimiento ni correo', (select created_at > now() - interval '1 hour' and consent_version = '2026-12-10' and contact_email = 'rrhh@nueva.com.py' from companies where owner = auth.uid()));
 select t_ok('111. La empresa no lee la lista de RUC sancionados', t_fails($q$select * from ruc_blocks$q$));

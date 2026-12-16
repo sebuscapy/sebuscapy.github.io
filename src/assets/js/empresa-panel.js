@@ -43,7 +43,7 @@ async function load() {
   [jobs, appeals] = await Promise.all([myJobs(), myAppeals()]);
   const suspended = isSuspended(company);
   const S = {
-    pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.')],
+    pending: ['alert-warn', t('Estamos revisando tu empresa. Te vamos a escribir por WhatsApp o por correo para confirmar los datos. Ya podés cargar vacancias: salen apenas aprobemos la cuenta.')],
     approved: ['alert-ok', t('Tu empresa está verificada: tus vacancias salen al instante. Publicá todas las que tengas.')],
     rejected: ['alert-err', t('No pudimos verificar tu empresa.')],
     blocked: ['alert-err', t('Tu cuenta está bloqueada por no cumplir las reglas de publicación.')],
@@ -251,7 +251,7 @@ form.addEventListener('submit', async (e) => {
     $('#msg').innerHTML = `<div class="alert alert-ok">${esc(done)}</div>`;
     load();
   } catch (err) {
-    $('#msg').innerHTML = `<div class="alert alert-err">${esc(t(/límite diario/i.test(String(err?.message)) ? 'Llegaste al límite de 30 vacancias por día. Probá de nuevo mañana.' : 'No se pudo guardar la vacancia. Revisá los datos y probá de nuevo.'))}</div>`;
+    $('#msg').innerHTML = `<div class="alert alert-err">${esc(t(/límite diario/i.test(String(err?.message)) ? 'Mientras revisamos tu empresa podés cargar hasta 30 vacancias por día. Con la cuenta aprobada, no hay límite.' : 'No se pudo guardar la vacancia. Revisá los datos y probá de nuevo.'))}</div>`;
   } finally { btn.disabled = false; }
 });
 
