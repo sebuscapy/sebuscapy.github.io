@@ -3,6 +3,9 @@
 import { salaryLabel } from './salary.js';
 import { MODALITY, SIN_CIUDAD, placeName } from './job-view.js';
 
+// Frase padrão do Se Busca PY: vai no final de todos os posts (a mesma do rodapé do site e do slogan no LinkedIn).
+export const FRASE = 'Nunca pagues por conseguir un empleo. ¡Publicar es gratis para las empresas y postularte es gratis para vos!';
+
 const keep = (s) => s;
 const hashtag = (s) => '#' + String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
 
@@ -33,6 +36,7 @@ export function linkedinPost(j, siteUrl) {
     '',
     j.source === 'daily' ? `Detalles y cómo postularte (gratis): ${link}` : `Postulate gratis, directo a la empresa: ${link}`,
     '',
+    FRASE,
     `Más vacancias en ${base}/`,
     '',
     tags.join(' '),

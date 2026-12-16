@@ -20,7 +20,7 @@
 //       VACANCIAS_JSON=ruta.json node scripts/linkedin-postar.mjs   (teste com datos locales)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { canPost, linkedinPost } from '../src/assets/js/linkedin-post.js';
+import { canPost, linkedinPost, FRASE } from '../src/assets/js/linkedin-post.js';
 import { placeName } from '../src/assets/js/job-view.js';
 
 // config.js é para o navegador (usa `location`), então aqui só se leem os valores públicos do texto.
@@ -185,7 +185,7 @@ function textoResumo(lista, manha) {
     ...inc.map(linha),
     resto ? `\nY ${resto === 1 ? 'otra vacancia' : `otras ${resto} vacancias`} en ${base}/vacancias.html?utm_source=linkedin` : null,
     '',
-    'Postularte es gratis. Nunca pagues para conseguir un empleo.',
+    FRASE,
     `Más vacancias en todo el Paraguay: ${base}/`,
     '',
     '#Paraguay #Empleo #Vacancias #TrabajoEnParaguay',

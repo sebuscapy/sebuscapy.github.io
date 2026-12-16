@@ -195,7 +195,7 @@ export default {
 "Nombre de la empresa": "Nome da empresa",
 "Nombre y apellido": "Nome e sobrenome",
 "Nueva vacancia": "Nova vaga",
-"Nunca cobramos a candidatos.": "Nunca cobramos dos candidatos.",
+"Nunca pagues por conseguir un empleo. ¡Publicar es gratis para las empresas y postularte es gratis para vos!": "Nunca pague para conseguir um emprego. Publicar é grátis para as empresas e se candidatar é grátis para você!",
 "Nunca pedimos dinero para postularte": "Nunca pedimos dinheiro para você se candidatar",
 "O completá el correo. Al menos uno de los dos.": "Ou preencha o e-mail. Pelo menos um dos dois.",
 "Olvidé mi contraseña": "Esqueci minha senha",
