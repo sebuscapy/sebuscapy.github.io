@@ -346,6 +346,13 @@ export async function adminAutoCompany(id, ok) {
   const c = await sb();
   must(await c.rpc('admin_auto_company', { p_company: id, p_ok: ok }));
 }
+// Lo que dice la lista oficial de la DNIT sobre cada empresa (por id).
+export async function adminDnit(ids) {
+  if (DEMO) return { p1: { nombre: null, lista_de: '2026-12-01' }, a1: { nombre: 'EMPRESA DE EJEMPLO E SOCIEDAD ANONIMA', estado: 'ACTIVO', parecido: true, lista_de: '2026-12-01' } };
+  if (!ids.length) return {};
+  const c = await sb();
+  return Object.fromEntries(must(await c.rpc('admin_dnit', { p_companies: ids })).map((x) => [x.company_id, x]));
+}
 export async function adminByRuc(rucs) {
   if (DEMO || !rucs.length) return [];
   const c = await sb();

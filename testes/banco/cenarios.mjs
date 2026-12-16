@@ -371,6 +371,7 @@ ok('Empresa vê leituras só das próprias vagas', r.rows?.length >= 1 && r.rows
 
 titulo('13c. Aprovação automática por e-mail corporativo');
 // RUCs com dígito verificador certo. Cadastro sem confirmar e, depois, o clique no link do e-mail.
+function dvRuc(r) { let t = 0; [...r].reverse().forEach((c, i) => { t += Number(c) * (i + 2); }); const x = t % 11; return x > 1 ? 11 - x : 0; }
 async function cadastrarCorp(email, ruc, website, { quem = null, nome = 'Corporativa S.A.' } = {}) {
   const meta = { company_name: nome, ruc, city: 'Asunción', website, industry: '', recruiter_name: 'Ana Pérez', whatsapp: '+595 981 123456', consent_version: '2026-12-10' };
   const u = await sys(`insert into auth.users (email, raw_user_meta_data, email_confirmed_at, confirmation_sent_at) values ($1, $2, null, now()) returning id`, [email, meta]);
@@ -381,13 +382,21 @@ async function cadastrarCorp(email, ruc, website, { quem = null, nome = 'Corpora
   p.emp = (await sys('select * from companies where owner = $1', [p.id])).rows[0];
   return p;
 }
+// Lista da DNIT de mentira: todas as empresas destes testes, ativas e com o mesmo nome.
+const DNIT = (ruc, nombre, estado = 'ACTIVO') => sys(`insert into dnit.ruc values ($1, $2, $3) on conflict (ruc) do update set nombre = excluded.nombre, estado = excluded.estado`, [ruc, nombre, estado]);
+ok('Sem a lista da DNIT carregada, ninguém é aprovado sozinho', (await cadastrarCorp('rrhh@sinlista.com.py', '80011111-'+dvRuc('80011111'), 'https://sinlista.com.py')).emp?.status === 'pending');
+for (const r8 of ['80002201', '80013744', '80022234', '80016096', '80086846', '80003128', '80126207', '80060527', '80020100', '80012345']) await DNIT(`${r8}-${dvRuc(r8)}`, 'CORPORATIVA SOCIEDAD ANONIMA');
+await sys(`insert into dnit.carga (lista_de, filas) values ('2026-12-01', 10) on conflict (id) do nothing`);
+// RUC novo, ativo na lista: cada teste falha só pelo motivo que quer provar.
+let nr = 80030000; const novoRuc = () => { nr += 1; return `${nr}-${dvRuc(String(nr))}`; };
+const rucAtivo = async () => { const ruc = novoRuc(); await DNIT(ruc, 'CORPORATIVA SOCIEDAD ANONIMA'); return ruc; };
 const aprovada = (p) => p.emp?.status === 'approved' && p.emp.approved_auto && p.emp.auto_hold;
 const naFila = (p) => !p.erro && p.emp?.status === 'pending' && !p.emp.approved_auto && !p.emp.auto_hold;
 const k1 = await cadastrarCorp('rrhh@corpuno.com.py', '80002201-7', 'https://www.corpuno.com.py/contacto');
 ok('Antes de confirmar o e-mail, a conta fica na fila', k1.antes === 'pending');
 ok('E-mail do mesmo domínio do site, confirmado: aprovada sozinha', aprovada(k1) && k1.emp.approved_at, JSON.stringify(k1.emp));
 ok('Gmail não é aprovado sozinho', naFila(await cadastrarCorp('corpdos@gmail.com', '80013744-2', 'https://gmail.com')));
-ok('E-mail de provedor de internet não é aprovado sozinho', naFila(await cadastrarCorp('x@tigo.com.py', '80013744-2', 'https://tigo.com.py')));
+ok('E-mail de provedor de internet não é aprovado sozinho', naFila(await cadastrarCorp('x@tigo.com.py', await rucAtivo(), 'https://tigo.com.py')));
 ok('Domínio diferente do site não é aprovado sozinho', naFila(await cadastrarCorp('rrhh@otracosa.com.py', '80022234-2', 'https://corptres.com.py')));
 ok('Sem site informado, vai para a fila', naFila(await cadastrarCorp('rrhh@sinsitio.com.py', '80016096-7', '')));
 ok('E-mail de universidade vai para a fila', naFila(await cadastrarCorp('alumno@uni.edu.py', '80086846-3', 'https://uni.edu.py')));
@@ -397,6 +406,26 @@ ok('Confirmação feita à mão pela equipe não aprova sozinha', naFila(await c
 await sys(`insert into ruc_blocks (ruc, suspended_until, reason) values ('80060527-6', now() + interval '30 days', 'teste')`);
 const kS = await cadastrarCorp('rrhh@corpsiete.com.py', '80060527-6', 'https://corpsiete.com.py');
 ok('RUC suspenso vai para a fila e o e-mail confirma igual', kS.emp.status === 'pending' && !kS.erro);
+
+// Reforço da DNIT
+const comDnit = async (dom, nome, oficial, estado) => { const ruc = novoRuc(); if (oficial) await DNIT(ruc, oficial, estado); return cadastrarCorp(`rrhh@${dom}`, ruc, `https://${dom}`, { nome }); };
+const kD = await comDnit('chaco.com.py', 'Chaco Motores', 'CHACO MOTORES SOCIEDAD ANONIMA EMISORA (CHACO S.A.E.)');
+ok('RUC ativo e nome que corresponde: aprovada e com o RUC conferido', aprovada(kD) && kD.emp.ruc_checked === true, JSON.stringify(kD.emp));
+ok('RUC que não está na lista vai para a fila', naFila(await comDnit('nolista.com.py', 'No Lista S.A.', null)));
+ok('RUC suspenso na DNIT vai para a fila', naFila(await comDnit('suspensa.com.py', 'Suspensa S.A.', 'SUSPENSA SA', 'SUSPENSION TEMPORAL')));
+ok('RUC cancelado vai para a fila', naFila(await comDnit('cancelada.com.py', 'Cancelada S.A.', 'CANCELADA SA', 'CANCELADO')));
+ok('Nome diferente do oficial vai para a fila', naFila(await comDnit('stock.com.py', 'Stock Supermercados', 'RETAIL S.A.')));
+const par = async (x, y) => (await sys('select nombre_parecido($1, $2) v', [x, y])).rows[0].v;
+for (const [x, y, v] of [
+  ['Grupo Chacomer', 'CHACOMER SOCIEDAD ANONIMA EMISORA (CHACOMER S.A.E.)', true], ['Itaú', 'BANCO ITAU PARAGUAY S.A', true], ['A.D.M. Paraguay', 'ADM PARAGUAY S.R.L.', true],
+  ['Corp Uno', 'CORPUNO S.A.', true], ['Téllez y Asociados', 'TELLEZ & ASOCIADOS S.R.L.', true], ['Toyotoshi', 'TOYOTOSHI SA', true],
+  ['Itaú Nova', 'NOVA S.A.', false], ['Banco Nova', 'NOVA S.A.', false], ['Servicios', 'LIMPIA SERVICIOS S.R.L.', false], ['Paraguay S.A.', 'RETAIL PARAGUAY S.A.', false],
+  ['S.A.', 'RETAIL S.A.', false], ['', 'RETAIL S.A.', false], ['Comercial San', 'COMERCIAL SAN JOSE S.A.', false],
+]) ok(`Nome «${x}» e «${y}»: ${v ? 'corresponde' : 'não corresponde'}`, (await par(x, y)) === v);
+r = await como(SUPER, 'select * from admin_dnit($1)', [[kD.emp.id, compA.id]]);
+ok('O painel mostra o que a DNIT diz', r.rows?.length === 2 && r.rows.find((x) => x.company_id === kD.emp.id)?.estado === 'ACTIVO' && r.rows.find((x) => x.company_id === compA.id)?.nombre === null, r.erro);
+ok('Empresa não consulta a DNIT pelo painel', !!(await como(kD, 'select * from admin_dnit($1)', [[kD.emp.id]])).erro);
+ok('Visitante não lê a lista', !!(await como(anon, 'select count(*) from dnit.ruc')).erro && !!(await como(kD, 'select count(*) from dnit.ruc')).erro);
 
 r = await publicar(k1, k1.emp.id, { title: 'Primera A' });
 const pA = r.rows?.[0];
@@ -437,7 +466,7 @@ const k3 = await cadastrarCorp('rrhh@corpnueve.com.py', '80003128-8', 'https://c
 r = await como(SUPER, 'select admin_auto_company($1, false)', [k3.emp.id]);
 ok('«Voltar para análise» devolve a empresa para a fila', (await um(SUPER, 'select status from companies where id = $1', [k3.emp.id]))?.status === 'pending', r.erro);
 await como(SUPER, `update companies set status = 'rejected' where id = $1`, [k3.emp.id]);
-ok('Domínio de empresa já recusada não é aprovado sozinho', naFila(await cadastrarCorp('otro@corpnueve.com.py', '80013744-2', 'https://corpnueve.com.py')));
+ok('Domínio de empresa já recusada não é aprovado sozinho', naFila(await cadastrarCorp('otro@corpnueve.com.py', await rucAtivo(), 'https://corpnueve.com.py')));
 
 titulo('14. Rotinas automáticas');
 await sys(`update jobs set expires_at = now() - interval '1 hour' where id = $1`, [vagaPendente]);
@@ -498,6 +527,7 @@ await sys(`update companies set status = 'rejected' where status = 'pending'`);
 await sys(`update jobs set status = 'closed' where status = 'review'`);
 await sys(`update reports set status = 'archived' where status = 'open'`);
 await sys(`delete from appeals where status = 'open'`);
+await sys(`update companies set auto_hold = false where auto_hold`);
 await zera();
 const k9 = await cadastrarCorp('rrhh@corpaviso.com.py', '80012345-0', 'https://corpaviso.com.py');
 ok('Aprovação automática gera aviso para a equipe', aprovada(k9) && (await motivo()) === 'novo', JSON.stringify(k9.emp));

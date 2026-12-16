@@ -1,0 +1,56 @@
+# Una vez por mes baja la lista pública de RUC de la DNIT y la guarda en la base (solo empresas, RUC 80xxxxxx).
+# La usa la aprobación automática por correo corporativo: RUC activo y nombre que corresponda.
+# Si falla, sigue valiendo la lista anterior y GitHub avisa por correo.
+# Fuente: https://www.dnit.gov.py/web/portal-institucional/listado-de-ruc-con-sus-equivalencias
+# Necesita el secreto SUPABASE_DB_URL (el mismo de la copia de seguridad).
+name: Lista de RUC (DNIT)
+on:
+  schedule:
+    - cron: '37 10 5 * *'   # día 5 de cada mes, 7h37 de Asunción (la DNIT la actualiza a comienzos de mes)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ruc-dnit.yml', 'scripts/dnit-ruc.mjs', 'scripts/dnit-carga.sql']
+permissions:
+  contents: read
+concurrency:
+  group: ruc-dnit
+  cancel-in-progress: false
+jobs:
+  cargar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bajar la lista
+        id: bajar
+        run: |
+          set -euo pipefail
+          UA='SeBuscaPY/1.0 (+https://sebuscapy.github.io/)'
+          B='https://www.dnit.gov.py'
+          mkdir -p "$RUNNER_TEMP/ruc/txt" && cd "$RUNNER_TEMP/ruc"
+          curl -fsSL --retry 4 --retry-delay 20 --retry-all-errors --max-time 90 -A "$UA" -o pagina.html "$B/web/portal-institucional/listado-de-ruc-con-sus-equivalencias"
+          grep -oE '/documents/[^"'"'"' <>]*/ruc[0-9]\.zip[^"'"'"' <>]*' pagina.html | sed 's/&amp;/\&/g' | sort -u > links.txt
+          for i in 0 1 2 3 4 5 6 7 8 9; do
+            l=$(grep -m1 "/ruc$i\.zip" links.txt) || { echo "::error::No está el archivo ruc$i.zip en la página de la DNIT"; exit 1; }
+            curl -fsSL --retry 4 --retry-delay 20 --retry-all-errors --max-time 180 -A "$UA" -o "ruc$i.zip" "$B$l"
+            unzip -oqj "ruc$i.zip" "ruc$i.txt" -d txt
+          done
+          # «Actualizado al 1-12-26» -> 2026-12-01
+          f=$(grep -oE 'Actualizado al [0-9]{1,2}-[0-9]{1,2}-[0-9]{2}' pagina.html | head -1 | grep -oE '[0-9-]+$' || true)
+          [ -n "$f" ] && f=$(echo "$f" | awk -F- '{printf "20%02d-%02d-%02d", $3, $2, $1}')
+          echo "lista=$f" >> "$GITHUB_OUTPUT"; echo "Lista de la DNIT: ${f:-sin fecha}"
+      - name: Filtrar empresas
+        run: node scripts/dnit-ruc.mjs "$RUNNER_TEMP/ruc/txt" "$RUNNER_TEMP/ruc/empresas.csv"
+      - name: Guardar en la base
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          LISTA: ${{ steps.bajar.outputs.lista }}
+        run: |
+          set -euo pipefail
+          [ -n "$DB" ] || { echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; }
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql "$DB" -X -q -At -v lista="$LISTA" -v minimo=150000 -f scripts/dnit-carga.sql < "$RUNNER_TEMP/ruc/empresas.csv"

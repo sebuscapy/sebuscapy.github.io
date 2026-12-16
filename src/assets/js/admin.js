@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -47,6 +47,15 @@ function sameDomain(site, email) {
     if (GRATIS.test(mail) || PUBLICO.test(mail) || PUBLICO.test(host)) return false;
     return host === mail || host.endsWith('.' + mail) || mail.endsWith('.' + host);
   } catch { return false; }
+}
+
+// O que a lista oficial da DNIT diz do RUC (atualizada uma vez por mês, só empresas).
+const ESTADO_RUC = { ACTIVO: 'ativo', 'SUSPENSION TEMPORAL': 'suspenso temporariamente', CANCELADO: 'cancelado', 'CANCELADO DEFINITIVO': 'cancelado em definitivo', BLOQUEADO: 'bloqueado' };
+function tagDnit(d) {
+  if (!d) return '';
+  if (!d.nombre) return '<span class="tag tag-warn">RUC fora da lista de empresas da DNIT (pode ser de pessoa física ou novo)</span>';
+  const ativo = d.estado === 'ACTIVO';
+  return `<span class="tag ${ativo && d.parecido ? 'tag-ok' : ativo ? 'tag-warn' : 'tag-orange'}">DNIT: ${esc(d.nombre)}, ${esc(ESTADO_RUC[d.estado] || d.estado)}${d.parecido ? '' : '. Nome diferente do cadastro'}</span>`;
 }
 
 // Por que a vaga está esperando.
@@ -446,12 +455,13 @@ async function loadAll() {
       <span style="flex:1 1 320px;display:flex;flex-direction:column;gap:4px"><strong style="font-size:16px">${esc(c.name)}</strong><span style="font-size:14px">Sem publicar ${when(c.suspended_until)}</span>${c.suspension_reason ? `<span class="muted" style="font-size:13px">${esc(c.suspension_reason)}</span>` : ''}</span>
       <button class="btn btn-line btn-sm" data-so="gestor" data-lift>Encerrar suspensão</button></div>`).join('') : '<p class="muted">Nenhuma empresa suspensa.</p>';
   $('#b-aprov').textContent = contas.length + autos.length + retidas.length;
+  const dnit = await adminDnit([...contas, ...autos].map((c) => c.id)).catch(() => ({}));
   $('#sec-autos').hidden = !autos.length;
   $('#autos').innerHTML = autos.map((c) => `<div class="card row" data-auto="${c.id}" style="border-left:5px solid #0C8599"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}, <a href="${esc(c.website)}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a></span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}. Aprovada sozinha em ${new Date(c.approved_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
-      <span class="tags"><span class="tag tag-ok">E-mail confirmado no domínio do site</span></span></span>
+      <span class="tags"><span class="tag tag-ok">E-mail confirmado no domínio do site</span>${tagDnit(dnit[c.id])}</span></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${String(c.whatsapp).replace(/[^0-9]/g, '')}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-so="gestor" data-auto-ok>Está tudo certo</button><button class="btn btn-danger btn-sm" data-so="gestor" data-auto-voltar>Voltar para análise</button></span></div>`).join('');
@@ -465,7 +475,7 @@ async function loadAll() {
       <strong style="font-size:16px">${esc(c.name)}</strong>
       <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
-      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
+      <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${tagDnit(dnit[c.id])}${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-so="gestor" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-so="gestor" data-reject>Recusar</button></span></div>`;
