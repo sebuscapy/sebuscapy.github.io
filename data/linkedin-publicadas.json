@@ -724,6 +724,66 @@
       "em": "2026-12-30T12:05:14.666Z",
       "urn": "make-2026-12-30T12:05:14.666Z",
       "slug": "website-content-editor-asuncion-a55be2"
+    },
+    "e4604f9e-9173-42a1-8da2-f20f6fb94daa": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "ploteador-a-luque-e4604f",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "2ea201be-781a-409f-9a77-3a2c2abd890d": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "sub-gerente-comercial-rubro-seguros-asuncion-2ea201",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "1c7c9225-13b3-4127-b5c0-dc29cce33e71": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "auxiliar-de-produccion-faena-ita-1c7c92",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "b8b72634-8876-48eb-8bc3-9cf0f8431ba8": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "encargado-a-de-control-de-deposito-asuncion-b8b726",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "c3177f19-fa46-4b7c-9a26-10e9902f5eaf": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "bartender-lambare-c3177f",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "694a00a2-6196-48fa-a4b3-1bd8d483f055": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "auditor-income-asuncion-694a00",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "cfae0f06-6204-4890-886b-65e4c47e3364": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "asistente-tecnico-ita-cfae0f",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "8ef69339-3852-4198-b4f8-947bf68b6da9": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "analista-de-auditoria-y-contable-asuncion-8ef693",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "db2d0bc9-459b-4846-835c-7c63334ad57c": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "recibidor-a-curuguaty-db2d0b",
+      "resumo": "2026-12-29-resumo-noite"
+    },
+    "96c5c85e-7b50-4a0e-9228-a183e8eb7fbb": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "slug": "asistente-de-recursos-humanos-asuncion-96c5c8",
+      "resumo": "2026-12-29-resumo-noite"
     }
   },
   "resumos": {
@@ -786,6 +846,11 @@
       "em": "2026-12-30T11:00:13.047Z",
       "urn": "make-2026-12-30T11:00:13.047Z",
       "vagas": 0
+    },
+    "2026-12-29-resumo-noite": {
+      "em": "2026-12-30T13:00:13.214Z",
+      "urn": "make-2026-12-30T13:00:13.214Z",
+      "vagas": 10
     }
   }
 }
