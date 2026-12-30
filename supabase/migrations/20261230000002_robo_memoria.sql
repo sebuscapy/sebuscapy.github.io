@@ -141,3 +141,6 @@ begin
 end;
 $$;
 grant execute on function admin_robo_regra(bigint, boolean) to authenticated;
+
+-- Horario: 10h47 y 17h47 de Paraguay (UTC-3), antes de las búsquedas de Claude (11h33 y 18h33).
+select cron.schedule('github-robo', '47 13,20 * * *', $$select agendador.disparar('robo-vagas.yml')$$);
