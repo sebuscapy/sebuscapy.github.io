@@ -43,7 +43,7 @@ const CHAVE = process.env.MAKE_CHAVE || '';
 const ENSAIO = !WEBHOOK || process.env.LINKEDIN_ENSAIO === 'true';
 
 if (process.env.LINKEDIN_PAUSA === 'true') { console.log('Pausado (LINKEDIN_PAUSA=true). Nada a fazer.'); process.exit(0); }
-if (!['individual', 'resumo-manha', 'resumo-noite', 'lote'].includes(MODO)) { console.error(`Modo desconhecido: ${MODO}`); process.exit(1); }
+if (!['individual', 'resumo-manha', 'resumo-noite', 'resumo-agora', 'lote'].includes(MODO)) { console.error(`Modo desconhecido: ${MODO}`); process.exit(1); }
 
 // Data e hora no Paraguai, como texto 'AAAA-MM-DDTHH:MM' (dá para comparar como texto).
 const PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -99,7 +99,7 @@ const todas = noAr.map((j) => ({ ...j, status: 'published' }))   // public_jobs 
   .filter((j) => canPost(j) && !estado.publicadas[j.id] && !reservadas.has(j.id) && j.published_at)
   .sort((a, b) => new Date(a.published_at) - new Date(b.published_at));
 
-if (MODO === 'individual') await individual(); else if (MODO === 'lote') await lote(); else await resumo();
+if (MODO === 'individual') await individual(); else if (MODO === 'lote') await lote(); else if (MODO === 'resumo-agora') await resumoAgora(); else await resumo();
 
 async function lote() {
   const p = lotePendente[0];
@@ -179,10 +179,35 @@ async function resumo() {
   }
 }
 
+// A pedido: publica ya, en posts de resumen (hasta 10 vacancias cada uno), todas las vacancias recientes que aún no salieron.
+async function resumoAgora() {
+  const pend = todas.filter((j) => agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3);
+  if (!pend.length) { console.log('Resumo agora: nenhuma vaga pendente.'); process.exit(0); }
+  const maxPosts = Number(process.env.LINKEDIN_MAX_POSTS ?? 3);
+  let resto = pend, n = 0, falhou = false;
+  while (resto.length && n < maxPosts) {
+    const { texto, incluidas } = textoResumo(resto, null);
+    const chave = `${HOJE}-agora-${new Date().toISOString().slice(11, 16).replace(':', '')}-${n + 1}`;
+    console.log(`Resumo ${chave}: ${incluidas.length} vaga(s)${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${texto}\n`);
+    if (!ENSAIO) {
+      try {
+        const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, `${base}/assets/img/og-resumo.png`);
+        const em = new Date().toISOString();
+        for (const j of incluidas) estado.publicadas[j.id] = { em, urn, slug: j.slug, resumo: chave };
+        estado.resumos[chave] = { em, urn, vagas: incluidas.length };
+        await gravarEstado(estado);
+      } catch (e) { console.error(`Falhou o resumo ${chave}: ${e.message}`); falhou = true; break; }
+    }
+    resto = resto.filter((j) => !incluidas.includes(j));
+    n++;
+  }
+  process.exit(falhou ? 1 : 0);
+}
+
 function textoResumo(lista, manha) {
   const linha = (j) => `• ${j.title} – ${placeName(j.city)}: ${base}/vacancia/${encodeURIComponent(j.slug)}/?utm_source=linkedin`;
   const montar = (inc, resto) => [
-    manha ? 'Nuevas vacancias en Paraguay publicadas esta mañana 👇' : 'Nuevas vacancias en Paraguay publicadas ayer por la tarde 👇',
+    manha == null ? 'Nuevas vacancias en Paraguay 👇' : manha ? 'Nuevas vacancias en Paraguay publicadas esta mañana 👇' : 'Nuevas vacancias en Paraguay publicadas ayer por la tarde 👇',
     '',
     ...inc.map(linha),
     resto ? `\nY ${resto === 1 ? 'otra vacancia' : `otras ${resto} vacancias`} en ${base}/vacancias.html?utm_source=linkedin` : null,
