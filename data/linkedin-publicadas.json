@@ -804,6 +804,66 @@
       "em": "2026-12-30T18:35:15.914Z",
       "urn": "make-2026-12-30T18:35:15.913Z",
       "slug": "vendedor-minorista-limpio-b8a175"
+    },
+    "a6f52a13-5b25-490b-b57d-07a8bf34c8eb": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "auxiliar-administrativo-villeta-a6f52a",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "c8154c94-b21c-4f51-8a48-9d796edfaf45": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "senior-data-scientist-product-asuncion-c8154c",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "0154be24-7625-4ffa-8382-0473ea0bf41f": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "crm-platform-lead-asuncion-0154be",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "209ede60-a0b1-455d-b41b-de43d2a92351": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "science-expert-ai-research-project-asuncion-209ede",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "8ea16787-61db-4745-bec4-ee0f9a596143": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "marketing-strategist-asuncion-8ea167",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "21b34d13-e069-4344-8b30-8dcd26878e59": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "computational-chemistry-materials-expert-ai-research-project-asuncion-21b34d",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "9d088f82-522d-4a46-bc93-36fca3023e10": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "full-stack-engineer-fully-remote-upto-130-hr-asuncion-9d088f",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "6c95e36d-4af7-4d62-a60b-6077e330dce8": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "weather-climate-modeling-expert-ai-research-project-asuncion-6c95e3",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "e909c0d7-69c5-400e-8cb1-fb07c1f3125a": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "lead-data-analyst-asuncion-e909c0",
+      "resumo": "2026-12-30-resumo-manha"
+    },
+    "21d4b060-64bb-4258-94a3-ec0d9b7cba59": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
+      "slug": "chip-design-eda-expert-ai-research-project-asuncion-21d4b0",
+      "resumo": "2026-12-30-resumo-manha"
     }
   },
   "resumos": {
@@ -870,6 +930,11 @@
     "2026-12-29-resumo-noite": {
       "em": "2026-12-30T13:00:13.214Z",
       "urn": "make-2026-12-30T13:00:13.214Z",
+      "vagas": 10
+    },
+    "2026-12-30-resumo-manha": {
+      "em": "2026-12-30T19:30:15.599Z",
+      "urn": "make-2026-12-30T19:30:15.598Z",
       "vagas": 10
     }
   }
