@@ -12,8 +12,9 @@ const T = {
     hola: '¡Hola! Soy el asistente de Se Busca PY. Preguntame lo que necesites o escribí el puesto y la ciudad que buscás (por ejemplo «vendedor en Luque»).',
     placeholder: 'Escribí tu pregunta…', enviar: 'Enviar', ver: 'Ver más',
     vagas: (n, q) => n ? `Encontré ${n} vacancia${n === 1 ? '' : 's'} abierta${n === 1 ? '' : 's'}${q ? ` para «${q}»` : ''}:` : `No encontré vacancias abiertas${q ? ` para «${q}»` : ''} ahora. Probá con otra palabra o mirá todas:`,
-    todas: 'Ver todas en la página de vacancias', noSe: 'No tengo esa respuesta todavía (ya la anoté para aprender). ¿Querés dejarle un mensaje al equipo?',
-    siMsg: 'Sí, dejar un mensaje', otra: 'No, gracias', nome: 'Tu nombre', email: 'Tu correo', msg: 'Tu mensaje', mandar: 'Enviar mensaje',
+    todas: 'Ver todas en la página de vacancias', noSe: 'Desconozco ese tema. Solo puedo ayudarte con vacancias y con el funcionamiento de Se Busca PY. Si te interesa, podés completar el formulario de contacto y el equipo te responde.',
+    respeito: 'Estoy para ayudarte con vacancias y con el sitio. Si querés, contame qué puesto buscás o en qué ciudad.',
+    siMsg: 'Completar el formulario', otra: 'No, gracias', nome: 'Tu nombre', email: 'Tu correo', msg: 'Tu mensaje', mandar: 'Enviar mensaje',
     ok: '¡Listo! Recibimos tu mensaje y te respondemos por correo.', erro: 'No se pudo enviar. Revisá el correo y probá de nuevo.',
     nada: 'Nunca pidas ni des dinero para postularte. No escribas contraseñas ni datos de tarjetas en el chat.', maisAlgo: '¿Algo más?',
   },
@@ -22,8 +23,9 @@ const T = {
     hola: 'Olá! Sou o assistente do Se Busca PY. Pergunte o que precisar ou escreva o cargo e a cidade que procura (por exemplo «vendedor em Luque»).',
     placeholder: 'Escreva sua pergunta…', enviar: 'Enviar', ver: 'Ver mais',
     vagas: (n, q) => n ? `Encontrei ${n} vaga${n === 1 ? '' : 's'} aberta${n === 1 ? '' : 's'}${q ? ` para «${q}»` : ''}:` : `Não encontrei vagas abertas${q ? ` para «${q}»` : ''} agora. Tente outra palavra ou veja todas:`,
-    todas: 'Ver todas na página de vagas', noSe: 'Ainda não tenho essa resposta (já anotei para aprender). Quer deixar uma mensagem para a equipe?',
-    siMsg: 'Sim, deixar mensagem', otra: 'Não, obrigado', nome: 'Seu nome', email: 'Seu e-mail', msg: 'Sua mensagem', mandar: 'Enviar mensagem',
+    todas: 'Ver todas na página de vagas', noSe: 'Desconheço esse tema. Só posso ajudar com vagas e com o funcionamento do Se Busca PY. Se tiver interesse, você pode preencher o formulário de contato e a equipe responde.',
+    respeito: 'Estou aqui para ajudar com vagas e com o site. Se quiser, me conte que cargo procura ou em que cidade.',
+    siMsg: 'Preencher o formulário', otra: 'Não, obrigado', nome: 'Seu nome', email: 'Seu e-mail', msg: 'Sua mensagem', mandar: 'Enviar mensagem',
     ok: 'Pronto! Recebemos sua mensagem e respondemos por e-mail.', erro: 'Não foi possível enviar. Confira o e-mail e tente de novo.',
     nada: 'Nunca peça nem dê dinheiro para se candidatar. Não escreva senhas nem dados de cartão no chat.', maisAlgo: 'Algo mais?',
   },
@@ -35,6 +37,8 @@ const url = (p) => (p && p.startsWith('/') ? ROOT + p.slice(1) : p);
 // Palabras que no dicen nada sobre el tema
 const VAZIAS = new Set('el la los las un una unos unas de del al a en y o que como cual cuales donde quien para por con sin mi mis tu tus su sus es son se me te le lo hay hola buenas buenos dias tardes noches quiero quisiera necesito puedo saber gracias favor o os as um uma de do da dos das no na nos nas em e ou que como qual quais onde quem para por com sem meu minha seu sua eu voce tem ter olá ola oi preciso posso queria obrigado por favor pra'.split(' '));
 const palavras = (s) => norm(s).replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !VAZIAS.has(w));
+// Lenguaje ofensivo: el asistente no lo repite ni lo registra, y responde con cortesía.
+const OFENSA = /\b(put[ao]s?|mierda|carajo|pelotud[oa]|boludo|idiota|imbecil|estupid[oa]|hdp|concha|forr[oa]|caralho|porra|merda|buceta|viad[oa]|arrombad[oa]|fdp|otari[oa]|desgraciad[oa]|tarad[oa])\b/;
 const BUSCA = /\b(vacancia|vacancias|vacante|vacantes|vaga|vagas|empleo|emprego|empleos|empregos|trabajo|trabalho|puesto|cargo|busco|procuro|buscando|procurando)\b/;
 
 let faq = null, cidades = null, aberto = false, box, log, input, montado = false;
@@ -137,6 +141,7 @@ function formulario(texto) {
 async function perguntar(texto) {
   bolha(esc(texto), 'eu');
   if (/\b(contrase|senha|tarjeta|cartao|cartão|cvv)\b/i.test(texto)) { bolha(esc(L().nada)); return; }
+  if (OFENSA.test(norm(texto))) { bolha(esc(L().respeito)); botoes([[L().maisAlgo, () => rapidas()]]); return; }
   const f = responder(texto);
   const p = pedidoDeBusca(texto);
   if (p && (!f || f.chave === 'buscar' || (p.termo && f.chave !== 'contato'))) { await buscar(p, texto); return; }
