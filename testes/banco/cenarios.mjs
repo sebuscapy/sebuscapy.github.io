@@ -789,6 +789,8 @@ r = await um(anon, `select newsletter_sair($1) x`, [nl_1.token]);
 ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && !(await um(null, `select 1 x from newsletter_inscritos where id = $1`, [nl_1.id])));
 for (let i = 0; i < 62; i++) await como(anon, `select newsletter_inscrever('massa${i}@spam.com', '{}', '{}', 'es')`);
 ok('Freio: inscrições em massa param depois de 60 por hora', (await um(null, `select count(*)::int n from newsletter_inscritos where email like 'massa%'`))?.n === 60);
+for (const { command } of (await sys(`select command from cron.job where command like '%agendador.disparar(%'`)).rows)
+  ok(`Tarefa do pg_cron aceita: ${command}`, !(await sys(command)).erro);
 ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.disparar('newsletter.yml')`)).erro);
 ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
 await sys(`delete from newsletter_inscritos`);
