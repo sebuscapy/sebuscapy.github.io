@@ -1,4 +1,4 @@
-// Painel do Willian (em português)
+// Painel da equipe (em português)
 import './noframe.js';
 import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';

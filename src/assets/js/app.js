@@ -44,6 +44,9 @@ export function boot({ page } = {}) {
   if (src) track('view', { page: location.pathname, source: src });
   // Asistente automático (chat): se carga después de la página, sin frenar nada.
   const chat = () => import('./chat.js').then((m) => m.iniciarChat()).catch(() => {});
+  const contacto = () => import('./chat.js').then((m) => m.abrirContacto()).catch(() => {});
+  document.addEventListener('click', (e) => { if (e.target.closest?.('a[href$="#contacto"]')) { e.preventDefault(); contacto(); } });
+  if (location.hash === '#contacto') contacto();
   if ('requestIdleCallback' in window) requestIdleCallback(chat, { timeout: 3000 }); else setTimeout(chat, 1500);
   return { applyI18n };
 }

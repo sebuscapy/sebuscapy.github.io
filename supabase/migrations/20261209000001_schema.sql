@@ -15,7 +15,7 @@ create type event_kind     as enum ('view', 'apply', 'share_whatsapp', 'copy_lin
 create type hire_answer    as enum ('si', 'no', 'aun');
 
 -- ---------------------------------------------------------------
--- Administradores (Willian). Se agrega a mano: insert into admins values ('<uuid>');
+-- Administradores. Se agrega a mano: insert into admins values ('<uuid>');
 -- ---------------------------------------------------------------
 create table admins (
   user_id uuid primary key references auth.users (id) on delete cascade

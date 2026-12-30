@@ -1,4 +1,4 @@
--- Retiro a pedido con verificación del correo (pedido del Willian, 30/12/2026).
+-- Retiro a pedido con verificación del correo (pedido del equipo, 30/12/2026).
 -- Antes: cualquier persona retiraba al instante una vacancia de la búsqueda diaria.
 -- Ahora: sale al instante solo si el correo de quien pide es del dominio de la empresa de la vacancia
 -- (el mismo dominio del correo o del enlace de postulación, o un dominio con el nombre de la empresa).

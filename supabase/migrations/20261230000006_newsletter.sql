@@ -1,4 +1,4 @@
--- Boletín de vacancias por correo (pedido del Willian, 30/12/2026): dos resúmenes por día, 06:00 y 18:00
+-- Boletín de vacancias por correo (pedido del equipo, 30/12/2026): dos resúmenes por día, 06:00 y 18:00
 -- (hora de Paraguay), solo con las vacancias nuevas del período y, si la persona eligió, de sus ciudades y áreas.
 -- Suscripción con confirmación por correo (doble opt-in) y baja con un clic en cada correo.
 -- El envío lo hace el GitHub (newsletter.yml) con la misma cuenta de los avisos del equipo.

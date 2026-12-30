@@ -10,7 +10,7 @@ alter table admins drop constraint if exists admins_role_check;
 alter table admins add constraint admins_role_check check (role in ('superadmin', 'admin', 'analista'));
 alter table admins add column if not exists created_at timestamptz not null default now();
 alter table admins add column if not exists created_by uuid;
-update admins set role = 'superadmin' where user_id = (select id from auth.users where email = 'wadbl@ymail.com');
+update admins set role = 'superadmin' where user_id = (select id from auth.users where email = 'TU-CORREO');
 
 -- Convites: o superadmin convida por e-mail; o papel é dado quando a pessoa entra com esse e-mail confirmado.
 create table if not exists staff_invites (

@@ -182,6 +182,15 @@ function fechar() {
   b.focus();
 }
 
+// Enlaces a «#contacto»: abren el asistente directamente en el formulario.
+export async function abrirContacto() {
+  iniciarChat();
+  if (!box) return;
+  await abrir();
+  const f = log.querySelector('.chat-form');
+  if (f) { f.scrollIntoView({ block: 'nearest' }); f.nome.focus(); } else formulario('');
+}
+
 export function iniciarChat() {
   if (document.getElementById('chat-sbpy') || location.pathname.includes('/admin/')) return;
   const css = document.createElement('style');

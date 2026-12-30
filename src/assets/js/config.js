@@ -6,7 +6,6 @@ export const CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_5wqKi-311ZnTIf49MWu_nw_0Uw4as69',
   TURNSTILE_SITE_KEY: '0x4AAAAAAGqI0Cqfj0mZg5tu',
   SITE_URL: 'https://sebuscapy.github.io',
-  CONTACT_EMAIL: 'wadbl@ymail.com',
 };
 // ?demo=1 en la dirección fuerza el modo demostración (para pruebas sin tocar la base real)
 export const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo'));
