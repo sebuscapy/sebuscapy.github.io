@@ -559,3 +559,21 @@ export async function adminBlockDelete(id) { const c = await sb(); must(await c.
 // ---------- robô de vagas ----------
 export async function adminRobo() { if (DEMO) return { execucoes: [], regras: [], cargadas_7d: 0, corregidas_7d: 0 }; const c = await sb(); return must(await c.rpc('admin_robo')); }
 export async function adminRoboRegra(id, ativo) { const c = await sb(); must(await c.rpc('admin_robo_regra', { p_id: id, p_ativo: ativo })); }
+
+// ---------- asistente (chat) y contacto ----------
+const DEMO_FAQ = [{ chave: 'gratis', palavras: ['gratis', 'costo'], pergunta_es: '¿Es gratis?', pergunta_pt: 'É grátis?', resposta_es: 'Sí, es gratis.', resposta_pt: 'Sim, é grátis.', link: null, rapida: true, ordem: 1 }, { chave: 'contato', palavras: ['contacto', 'equipo'], pergunta_es: 'Quiero hablar con el equipo', pergunta_pt: 'Quero falar com a equipe', resposta_es: 'Dejame tu mensaje.', resposta_pt: 'Deixe sua mensagem.', link: null, rapida: true, ordem: 2 }];
+export async function chatFaq() {
+  if (DEMO) return DEMO_FAQ;
+  const c = await sb();
+  return must(await c.from('chat_faq').select('id, chave, palavras, pergunta_es, pergunta_pt, resposta_es, resposta_pt, link, rapida, ordem').order('ordem'));
+}
+export async function chatDuvida(pergunta, lang, pagina) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_registrar_duvida', { p_pergunta: pergunta, p_lang: lang, p_pagina: pagina }); } catch { /* nunca rompe el chat */ } }
+export async function chatUsou(chave) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_usou', { p_chave: chave }); } catch { /* idem */ } }
+export async function contactSend(f) {
+  if (DEMO) return;
+  const c = await sb();
+  must(await c.rpc('contact_send', { p_nome: f.nome, p_email: f.email, p_mensagem: f.mensagem, p_pagina: f.pagina, p_lang: f.lang }));
+}
+export async function adminContatos() { if (DEMO) return { mensagens: [], duvidas: [], faq: [] }; const c = await sb(); return must(await c.rpc('admin_contatos')); }
+export async function adminContatoStatus(id, status) { const c = await sb(); must(await c.rpc('admin_contato_status', { p_id: id, p_status: status })); }
+export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }

@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -25,6 +25,7 @@ function tab(name) {
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (name === 'res') loadStats();
   if (name === 'contas') loadContas();
+  if (name === 'chat') loadChat().catch(() => { $('#contatos').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
   if (name === 'robo') loadRobo().catch(() => { $('#robo-execucoes').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
 }
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
@@ -434,6 +435,7 @@ async function loadVagas() {
 }
 
 async function loadAll() {
+  loadChat().catch(() => {});
   loadRetiros().catch(() => { $('#pedidos-retirada').innerHTML = '<p class="muted">Não foi possível carregar os pedidos.</p>'; });
   loadTaken().catch(() => { $('#retiradas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   loadVagas().catch(() => { $('#vagas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
@@ -571,4 +573,28 @@ $('#robo-regras')?.addEventListener('click', async (e) => {
   b.disabled = true;
   try { await adminRoboRegra(+b.closest('[data-regra]').dataset.regra, b.dataset.regraAtiva === '1'); await loadRobo(); }
   catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+
+// ---------- Chat e contatos ----------
+async function loadChat() {
+  const d = await adminContatos();
+  const novos = d.mensagens.filter((m) => m.status === 'novo').length;
+  $('#b-chat').textContent = novos;
+  $('#contatos').innerHTML = d.mensagens.length ? d.mensagens.map((m) => `<div class="card row" data-ct="${m.id}" style="border-left:5px solid ${m.status === 'novo' ? '#F76707' : '#CBD5E1'}">
+      <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:4px"><strong>${esc(m.nome)}</strong><span style="font-size:14px">${esc(m.email)} · ${m.lang === 'pt' ? 'português' : 'espanhol'} · ${new Date(m.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${m.pagina ? ` · página ${esc(m.pagina)}` : ''}</span>
+      <span style="font-size:14px;white-space:pre-line">${esc(m.mensagem)}</span></span>
+      <span class="row" style="gap:8px"><a class="btn btn-dark btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Se Busca PY')}">Responder por e-mail</a>
+      ${m.status === 'novo' ? '<button type="button" class="btn btn-line btn-sm" data-ct-st="respondido">Marcar como respondida</button>' : ''}<button type="button" class="btn btn-line btn-sm" data-ct-st="arquivado">Arquivar</button></span></div>`).join('') : '<p class="muted">Nenhuma mensagem.</p>';
+  $('#duvidas').innerHTML = d.duvidas.length ? d.duvidas.map((x) => `<div class="card row" data-dv="${x.id}" style="padding:8px 14px;font-size:14px"><span style="flex:1 1 300px">«${esc(x.pergunta)}» <span class="muted">· ${x.lang === 'pt' ? 'pt' : 'es'} · ${new Date(x.criado_em).toLocaleDateString('pt-BR')}</span></span><button type="button" class="btn btn-line btn-sm" data-dv-ok>Resolvida</button></div>`).join('') : '<p class="muted">Nenhuma pergunta pendente.</p>';
+  $('#faq-lista').innerHTML = d.faq.map((f) => `<div class="card" style="padding:8px 14px;font-size:14px;${f.ativo ? '' : 'opacity:.55'}"><strong>${esc(f.pergunta_es)}</strong> <span class="muted">· ${f.origem === 'claude' ? 'ensinada pelo Claude' : 'da equipe'}${f.usos ? ` · usada ${f.usos}×` : ''}</span></div>`).join('');
+}
+$('#contatos')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ct-st]'); if (!b) return;
+  b.disabled = true;
+  try { await adminContatoStatus(+b.closest('[data-ct]').dataset.ct, b.dataset.ctSt); await loadChat(); } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+$('#duvidas')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-dv-ok]'); if (!b) return;
+  b.disabled = true;
+  try { await adminDuvidaResolvida(+b.closest('[data-dv]').dataset.dv); await loadChat(); } catch { b.disabled = false; }
 });

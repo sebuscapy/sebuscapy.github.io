@@ -42,5 +42,8 @@ export function boot({ page } = {}) {
   }
   const src = trafficSource();
   if (src) track('view', { page: location.pathname, source: src });
+  // Asistente automático (chat): se carga después de la página, sin frenar nada.
+  const chat = () => import('./chat.js').then((m) => m.iniciarChat()).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(chat, { timeout: 3000 }); else setTimeout(chat, 1500);
   return { applyI18n };
 }

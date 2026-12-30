@@ -710,6 +710,28 @@ r = await como(ADMIN, 'select admin_robo() x');
 ok('Equipe vê as corridas e as regras do robô', !r.erro && Array.isArray(r.rows?.[0]?.x?.regras), r.erro);
 ok('Empresa comum não vê o painel do robô', !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo()')).erro);
 
+titulo('20. Assistente do site (chat) e contato');
+r = await como(anon, 'select chave, resposta_es from chat_faq order by ordem');
+ok('Visitante lê as respostas do assistente', !r.erro && r.rows.length >= 10, r.erro);
+await sys(`update chat_faq set ativo = false where chave = 'portugues'`);
+r = await como(anon, `select 1 from chat_faq where chave = 'portugues'`);
+ok('Resposta desligada não aparece para o visitante', !r.erro && r.count === 0);
+await sys(`update chat_faq set ativo = true where chave = 'portugues'`);
+ok('Visitante não altera as respostas', !!(await como(anon, `update chat_faq set resposta_es = 'x' where chave = 'gratis'`)).erro || (await um(null, `select resposta_es from chat_faq where chave = 'gratis'`))?.resposta_es !== 'x');
+r = await como(anon, `select chat_registrar_duvida('¿Cuánto cuesta el pasaje?', 'es', '/')`);
+ok('Pergunta sem resposta fica anotada para aprender', !r.erro && (await um(null, 'select count(*)::int n from chat_duvidas'))?.n === 1, r.erro);
+ok('Visitante não lê as dúvidas anotadas', !!(await como(anon, 'select * from chat_duvidas')).erro);
+r = await como(anon, `select contact_send('Ana', 'ana@exemplo.com.py', 'Quiero publicar vacancias de mi empresa.', '/', 'es')`);
+ok('Visitante manda mensagem pelo formulário do chat', !r.erro, r.erro);
+r = await como(anon, `select contact_send('Ana', 'nao-e-email', 'Mensagem qualquer aqui.', '/', 'es')`);
+ok('E-mail inválido é recusado', !!r.erro);
+ok('Visitante não lê as mensagens', !!(await como(anon, 'select * from contact_messages')).erro);
+for (let i = 0; i < 6; i++) await como(anon, `select contact_send('Bot', 'spam@abuso.com', 'Mensagem repetida número ${i}.', '/', 'es')`);
+ok('Freio: o mesmo e-mail não manda dezenas de mensagens', (await um(null, `select count(*)::int n from contact_messages where email = 'spam@abuso.com'`))?.n === 5);
+r = await como(ADMIN, 'select admin_contatos() x');
+ok('Equipe vê mensagens, dúvidas e respostas', !r.erro && r.rows[0].x.mensagens.length >= 1 && r.rows[0].x.duvidas.length === 1, r.erro);
+ok('Empresa comum não vê as mensagens', !!(await como({ ...a, aal: 'aal1' }, 'select admin_contatos()')).erro);
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
