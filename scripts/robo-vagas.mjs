@@ -135,10 +135,18 @@ function jobPosting(h) {
 }
 async function* jsonld(fonte) {
   const vistos = new Set();
-  for (const lista of fonte.listas) {
+  for (const lista of fonte.listas || [fonte.sitemap]) {
     const h = await baixar(lista);
     const base = new URL(lista).origin, padrao = new RegExp(fonte.enlace);
-    const enlaces = [...new Set([...h.matchAll(/href="([^"#]+)"/g)].map((m) => m[1]).filter((u) => padrao.test(u)))];
+    let enlaces;
+    if (fonte.sitemap) {
+      // sitemap.xml: vacancias cambiadas en los últimos DIAS días, las más nuevas primero
+      enlaces = [...h.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => ({ loc: (m[1].match(/<loc>([^<]+)<\/loc>/) || [])[1], mod: (m[1].match(/<lastmod>([^<]+)<\/lastmod>/) || [])[1] }))
+        .filter((x) => x.loc && padrao.test(new URL(x.loc).pathname) && (!x.mod || Date.now() - Date.parse(x.mod) <= DIAS * 864e5))
+        .sort((a, b) => (b.mod || '').localeCompare(a.mod || '')).map((x) => x.loc);
+    } else {
+      enlaces = [...new Set([...h.matchAll(/href="([^"#]+)"/g)].map((m) => m[1]).filter((u) => padrao.test(u)))];
+    }
     for (const e of enlaces.slice(0, fonte.max || 40)) {
       const url = new URL(e, base).href.split('?')[0];
       if (vistos.has(url) || URLS.has(url)) { conta(fonte.id, 'ya_estaban'); continue; }
@@ -150,7 +158,9 @@ async function* jsonld(fonte) {
       const pais = String(loc.addressCountry?.name || loc.addressCountry || jp.applicantLocationRequirements?.name || '').toUpperCase();
       if (pais && !/^(PY|PARAGUAY)$/.test(pais)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }
       const dias = jp.datePosted ? Math.floor((Date.now() - Date.parse(jp.datePosted)) / 864e5) : null;
-      if (dias != null && dias > DIAS) { conta(fonte.id, 'vieja'); continue; }
+      const aberta = jp.validThrough && Date.parse(jp.validThrough) > Date.now();
+      if (dias != null && dias > DIAS && !(aberta && dias <= 45)) { conta(fonte.id, 'vieja'); continue; }   // más de 20 días solo si el aviso sigue abierto (hasta 45)
+      if (jp.validThrough && !aberta) { conta(fonte.id, 'vencida'); continue; }
       yield {
         url: jp.url || url, titulo: txt(jp.title), empresa: txt(jp.hiringOrganization?.name), cidade: loc.addressLocality || loc.addressRegion || '',
         modalidade: jp.jobLocationType === 'TELECOMMUTE' ? 'remoto' : '', dias, validThrough: jp.validThrough, apply: jp.url || url,
@@ -161,10 +171,11 @@ async function* jsonld(fonte) {
 
 const FONTES = [
   { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
+  { id: 'emple', nome: 'emple.app', tipo: 'jsonld', sitemap: 'https://emple.app/sitemap.xml', enlace: '^/vacante/[^/?#]+-\\d+$', max: 80, max_novas: 25 },
   { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
-  try { const f = JSON.parse(r.valor); if (f.tipo === 'jsonld' && Array.isArray(f.listas) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
+  try { const f = JSON.parse(r.valor); if (f.tipo === 'jsonld' && (Array.isArray(f.listas) || f.sitemap) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
   catch { erros.push(`fuente ${r.padrao}: JSON inválido`); }
 }
 
