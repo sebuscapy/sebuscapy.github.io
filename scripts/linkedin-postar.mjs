@@ -20,7 +20,7 @@
 //       VACANCIAS_JSON=ruta.json node scripts/linkedin-postar.mjs   (teste com datos locales)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { canPost, linkedinPost, FRASE } from '../src/assets/js/linkedin-post.js';
+import { canPost, linkedinPost, FRASE, RETIRO_VARIAS } from '../src/assets/js/linkedin-post.js';
 import { placeName } from '../src/assets/js/job-view.js';
 
 // config.js é para o navegador (usa `location`), então aqui só se leem os valores públicos do texto.
@@ -103,6 +103,8 @@ if (MODO === 'individual') await individual(); else if (MODO === 'lote') await l
 
 async function lote() {
   const p = lotePendente[0];
+  // Todo post lleva el aviso de retiro, también los lotes escritos antes de existir el aviso.
+  if (p && !p.texto.includes('Solicitar el retiro')) p.texto = p.texto.replace(/\n\n(#Paraguay[^\n]*)$/, `\n\n${RETIRO_VARIAS}\n\n$1`);
   if (!p) { console.log('Lote: nenhum post pendente. Nada a fazer.'); process.exit(0); }
   const porId = new Map(noAr.map((j) => [j.id, j]));
   const fora = p.vagas.filter((id) => !porId.has(id));
@@ -187,6 +189,8 @@ function textoResumo(lista, manha) {
     '',
     FRASE,
     `Más vacancias en todo el Paraguay: ${base}/`,
+    '',
+    RETIRO_VARIAS,
     '',
     '#Paraguay #Empleo #Vacancias #TrabajoEnParaguay',
   ].filter((l) => l !== null).join('\n');
