@@ -1,7 +1,7 @@
 // Painel do Willian (em português)
 import './noframe.js';
 import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida } from './api.js';
-import { AREAS, waNumber } from './job-view.js';
+import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
 import { openStats, mapHTML } from './stats.js';
@@ -463,7 +463,7 @@ async function loadAll() {
   $('#sec-autos').hidden = !autos.length;
   $('#autos').innerHTML = autos.map((c) => `<div class="card row" data-auto="${c.id}" style="border-left:5px solid #0C8599"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
       <strong style="font-size:16px">${esc(c.name)}</strong>
-      <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}, <a href="${esc(c.website)}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a></span>
+      <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}, <a href="${esc(safeHref(c.website))}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a></span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}. Aprovada sozinha em ${new Date(c.approved_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
       <span class="tags"><span class="tag tag-ok">E-mail confirmado no domínio do site</span>${tagDnit(dnit[c.id])}</span></span>
       <span class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="https://www.dnit.gov.py" target="_blank" rel="noopener">Consultar RUC (DNIT)</a>
@@ -479,7 +479,7 @@ async function loadAll() {
     const saem = espera.filter((j) => (!j.review_reason || (j.review_reason === 'first' && !j.apply_url)) && !j.flags?.length).length;
     return `<div class="card row" data-c="${c.id}"><span style="flex:1 1 320px;display:flex;flex-direction:column;gap:5px">
       <strong style="font-size:16px">${esc(c.name)}</strong>
-      <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
+      <span style="font-size:14px">RUC ${esc(c.ruc)}, ${esc(c.city)}, ${esc(c.contact_email)}, WhatsApp ${esc(c.whatsapp)}${c.website ? `, <a href="${esc(safeHref(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>` : ''}</span>
       <span class="muted" style="font-size:13px">Recrutador(a): ${esc(c.recruiter_name)}${c.industry ? `, ${esc(c.industry)}` : ''}</span>
       ${espera.length ? `<span style="font-size:14px"><strong>Vagas esperando: ${espera.length}.</strong> ${saem === espera.length ? 'Saem junto com a aprovação.' : saem ? `${saem} ${saem === 1 ? 'sai' : 'saem'} junto com a aprovação; o resto continua em revisão.` : 'Continuam em revisão depois da aprovação.'} Confira abaixo, em «Vagas retidas».</span>` : ''}
       <span class="tags"><span class="tag ${corp ? 'tag-ok' : 'tag-warn'}">${corp ? 'Domínio igual ao site' : 'E-mail não corporativo'}</span>${tagDnit(dnit[c.id])}${outras.length ? `<span class="tag tag-orange">Mesmo RUC em outra conta: ${esc(outras.map((x) => `${x.name} (${CONTA[x.status] || x.status})`).join(', '))}</span>` : ''}${isSuspended(c) ? `<span class="tag tag-orange">RUC com suspensão ativa (${esc(when(c.suspended_until))})</span>` : ''}<label class="check" data-so="gestor" style="font-size:13px"><input type="checkbox" data-ruc ${c.ruc_checked ? 'checked' : ''}> RUC conferido</label></span>
@@ -492,7 +492,7 @@ async function loadAll() {
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
       <span style="font-size:14px;line-height:1.55;white-space:pre-line">${highlight(j.description, j.flags)}</span>
       ${j.requirements ? `<span style="font-size:14px;line-height:1.55;white-space:pre-line"><strong>Requisitos:</strong> ${highlight(j.requirements, j.flags)}</span>` : ''}
-      <span style="font-size:13px;word-break:break-all">Candidatura: ${[j.apply_url ? `<a href="${esc(j.apply_url)}" target="_blank" rel="noopener noreferrer">${esc(j.apply_url)}</a>` : '', esc(j.apply_email || ''), j.apply_whatsapp ? `WhatsApp +${esc(j.apply_whatsapp)}` : ''].filter(Boolean).join(' · ')}</span>
+      <span style="font-size:13px;word-break:break-all">Candidatura: ${[j.apply_url ? `<a href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener noreferrer">${esc(j.apply_url)}</a>` : '', esc(j.apply_email || ''), j.apply_whatsapp ? `WhatsApp +${esc(j.apply_whatsapp)}` : ''].filter(Boolean).join(' · ')}</span>
       <span style="font-size:13px;font-weight:600;color:#9A3412">${esc(motivos(j).join('. '))}</span></span>
       ${punish()}<span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
   $('#denuncias').innerHTML = den.length ? den.map((r) => `<div class="card row" data-r="${r.job_id}">

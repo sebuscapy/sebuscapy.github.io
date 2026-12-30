@@ -1,5 +1,7 @@
 // Presentación de una vacancia. Sin dependencias del navegador: también la usa scripts/build.mjs.
 import { salaryLabel } from './salary.js';
+// Solo enlaces web o de correo: cualquier otro esquema (javascript:, data:…) se anula.
+export const safeHref = (u) => (/^(https?:\/\/|mailto:)/i.test(String(u ?? '').trim()) ? String(u).trim() : '#');
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const id = (s) => s;
 
@@ -132,11 +134,11 @@ function applyDialog(j, company) {
       <button class="btn btn-dark btn-sm" type="button" id="copiar-correo" style="align-self:flex-start">${I('Copiar correo')}</button>
       <span style="font-size:13px;color:#7C2D12">${I('Asunto sugerido')}: ${esc(subjectOf(j))}</span>
     </div>
-    <div class="mail-options">${webmail.map(([cls, label, href]) => `<a class="btn btn-line ${cls}" href="${esc(href)}" target="_blank" rel="noopener nofollow">${I(label)}</a>`).join('')}<a class="btn btn-line mail-app" href="${esc(mailHref(j))}">${I('Abrir mi app de correo')}</a></div>
+    <div class="mail-options">${webmail.map(([cls, label, href]) => `<a class="btn btn-line ${cls}" href="${esc(safeHref(href))}" target="_blank" rel="noopener nofollow">${I(label)}</a>`).join('')}<a class="btn btn-line mail-app" href="${esc(safeHref(mailHref(j)))}">${I('Abrir mi app de correo')}</a></div>
     <p class="muted solo-pc" style="margin:0;font-size:13px">${I('«Mi app de correo» abre el programa de correo de tu computadora, como Outlook.')}</p>
     <p class="muted solo-cel" style="margin:0;font-size:13px">${I('En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.')}</p>
-    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(j.apply_url)}" target="_blank" rel="noopener nofollow">${I(isWhatsApp(j.apply_url) ? 'Escribir por WhatsApp' : isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
-    ${j.apply_whatsapp ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés escribir por WhatsApp')}</span><a class="btn btn-wa" style="align-self:flex-start" href="${esc(waHref(j))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a></div>` : ''}
+    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener nofollow">${I(isWhatsApp(j.apply_url) ? 'Escribir por WhatsApp' : isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
+    ${j.apply_whatsapp ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés escribir por WhatsApp')}</span><a class="btn btn-wa" style="align-self:flex-start" href="${esc(safeHref(waHref(j)))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a></div>` : ''}
     <p style="margin:0;font-size:13px;font-weight:600;color:#9A3412">${I('Nunca pagues para postularte.')}</p>
     <form method="dialog"><button class="btn btn-line btn-sm">${I('Volver a la vacancia')}</button></form>
   </div>
@@ -207,10 +209,10 @@ export function jobPageBody(j, root, rosette = '') {
     <h2>${I('Cómo postularse')}</h2>
     <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${soloWhatsApp(j) ? `${I('Se abre una conversación de WhatsApp con el número del anuncio. Presentate, contá para qué puesto escribís y preguntá cómo enviar tu currículum.')} <strong style="color:#9A3412">${I('Nunca pagues nada para postularte.')}</strong>` : j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
     <div class="apply-bar">
-      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(applyHref(j))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : j.apply_url ? applyLabel(j.apply_url) : 'Postularme por WhatsApp')}</a>
-      ${j.apply_whatsapp && (j.apply_email || j.apply_url) ? `<a class="btn btn-wa" style="flex:0 1 auto;min-height:52px" href="${esc(waHref(j))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a>` : ''}
+      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(safeHref(applyHref(j)))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : j.apply_url ? applyLabel(j.apply_url) : 'Postularme por WhatsApp')}</a>
+      ${j.apply_whatsapp && (j.apply_email || j.apply_url) ? `<a class="btn btn-wa" style="flex:0 1 auto;min-height:52px" href="${esc(safeHref(waHref(j)))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a>` : ''}
     </div>
-    ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(j.source_url)}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
+    ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(safeHref(j.source_url))}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
     ${!j.verified ? `<div class="retiro-box" style="margin:10px 0 0;font-size:13px;color:#5B6478"><span data-i18n>¿Esta vacancia es suya y prefiere que no la publiquemos?</span> <button type="button" id="abrir-retiro" style="background:none;border:0;padding:0;font:inherit;color:#0C6B7A;font-weight:700;text-decoration:underline;cursor:pointer" data-i18n>Solicitar el retiro</button><div id="retiro"></div></div>` : ''}
     <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <span style="font-size:15px;font-weight:600;margin-right:4px" data-i18n>¿Conocés a alguien para este puesto?</span>
@@ -223,7 +225,7 @@ export function jobPageBody(j, root, rosette = '') {
       <h2 style="margin:0;font-size:18px" data-i18n>Sobre la empresa</h2>
       <div style="display:flex;gap:12px;align-items:center">${avatar(j)}<span><strong>${esc(company)}</strong><br>${j.verified ? `<small style="color:#166534;font-weight:600">✓ ${I(j.confidential ? 'Verificada por Se Busca PY' : 'Empresa verificada')}</small>` : `<small class="muted">${I('Información de la fuente original')}</small>`}</span></div>
       ${j.company_industry ? `<span class="muted" style="font-size:14px">${esc(j.company_industry)}</span>` : ''}
-      ${j.company_website ? `<a href="${esc(j.company_website)}" target="_blank" rel="noopener nofollow" style="font-weight:600;font-size:14px">${I('Sitio web de la empresa')}</a>` : ''}
+      ${j.company_website ? `<a href="${esc(safeHref(j.company_website))}" target="_blank" rel="noopener nofollow" style="font-weight:600;font-size:14px">${I('Sitio web de la empresa')}</a>` : ''}
       ${hasCompanyPage(j) ? `<a href="${companyUrl(j.company_name, root)}" style="font-weight:600;font-size:14px">${I('Ver todas las vacancias de esta empresa')}</a>` : ''}
     </div>
     <div class="safe-box">
@@ -262,13 +264,13 @@ export function companyPageBody(name, jobs, root, url) {
         <p style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:15px">
           <span class="tag tag-ok">✓ ${I('Empresa verificada por Se Busca PY')}</span>
           ${first.company_industry ? `<span class="muted">${esc(first.company_industry)}</span>` : ''}
-          ${first.company_website ? `<a href="${esc(first.company_website)}" target="_blank" rel="noopener nofollow" style="font-weight:600">${I('Sitio web de la empresa')}</a>` : ''}
+          ${first.company_website ? `<a href="${esc(safeHref(first.company_website))}" target="_blank" rel="noopener nofollow" style="font-weight:600">${I('Sitio web de la empresa')}</a>` : ''}
         </p>
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px">
       <p class="muted" id="conteo" aria-live="polite" style="margin:0 12px 0 0;font-size:15px;font-weight:600">${n} ${I(n === 1 ? 'vacancia abierta' : 'vacancias abiertas')}</p>
-      <a class="btn btn-wa btn-sm" href="${esc(wa)}" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>
+      <a class="btn btn-wa btn-sm" href="${esc(safeHref(wa))}" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>
       <button class="btn btn-line btn-sm" type="button" id="copiar">${I('Copiar enlace')}</button>
     </div>
   </div>

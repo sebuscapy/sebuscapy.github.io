@@ -732,6 +732,16 @@ r = await como(ADMIN, 'select admin_contatos() x');
 ok('Equipe vê mensagens, dúvidas e respostas', !r.erro && r.rows[0].x.mensagens.length >= 1 && r.rows[0].x.duvidas.length === 1, r.erro);
 ok('Empresa comum não vê as mensagens', !!(await como({ ...a, aal: 'aal1' }, 'select admin_contatos()')).erro);
 
+// 21. Endurecimento (auditoria 30/12/2026): o visitante nem executa funções de administração.
+titulo('21. Endurecimento de permissões');
+for (const f of ['admin_takedowns()', 'admin_blocks()', 'admin_robo()', 'admin_contatos()', 'is_superadmin()', 'is_manager()']) {
+  r = await como(anon, `select ${f}`);
+  ok(`Visitante não executa ${f}`, !!r.erro && /permission denied/.test(r.erro), r.erro);
+}
+ok('Visitante não executa auxiliares internas', /permission denied/.test((await como(anon, `select robo_norm('x')`)).erro || ''));
+ok('Equipe continua usando a administração', !(await como(ADMIN, 'select admin_robo()')).erro);
+ok('Busca pública continua funcionando', !(await como(anon, 'select count(*) from public_jobs')).erro);
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
