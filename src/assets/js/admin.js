@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -433,6 +433,7 @@ async function loadVagas() {
 }
 
 async function loadAll() {
+  loadRetiros().catch(() => { $('#pedidos-retirada').innerHTML = '<p class="muted">Não foi possível carregar os pedidos.</p>'; });
   loadTaken().catch(() => { $('#retiradas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   loadVagas().catch(() => { $('#vagas').innerHTML = '<p class="muted">Não foi possível carregar as vagas.</p>'; });
   const [contas, retidas, den, recursos, suspensas, autos] = await Promise.all([adminCompanies('pending'), adminJobs('review'), adminReports(), adminAppeals(), adminSuspended(), adminAutoCompanies()]);
@@ -498,3 +499,54 @@ async function loadAll() {
       ${punish()}<span class="row" style="gap:8px"><button class="btn btn-sm" style="background:#9A3412;color:#fff" data-remove>Retirar vaga</button><button class="btn btn-line btn-sm" data-archive>Arquivar denúncia</button></span></div>`).join('') : '<p class="muted">Nenhuma denúncia aberta.</p>';
 }
 
+
+// ---------- Pedidos de retirada e lista «não publicar» ----------
+const ESTADO_PEDIDO = { removed: ['Retirada', 'tag-ok'], review: ['Esperando você (empresa cadastrada)', 'tag-orange'], restored: ['Desfeito: vaga devolvida', 'tag-violet'], archived: ['Arquivado sem retirar', ''] };
+const TIPO_BLOQUEIO = { company: 'Empresa', email: 'E-mail', domain: 'Domínio' };
+async function loadRetiros() {
+  const [pedidos, bloqueios] = await Promise.all([adminTakedowns(), adminBlocks()]);
+  $('#b-pedret').textContent = pedidos.filter((p) => p.status === 'review').length;
+  const raiz = document.documentElement.dataset.root || '/';
+  $('#pedidos-retirada').innerHTML = pedidos.length ? pedidos.map((p) => {
+    const [rotulo, cls] = ESTADO_PEDIDO[p.status] || [p.status, ''];
+    return `<div class="card row" data-ped="${p.id}" style="border-left:5px solid ${p.status === 'review' ? '#F76707' : '#CBD5E1'}">
+      <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:5px">
+        <strong style="font-size:16px">${esc(p.job_title || 'Vaga apagada')}${p.job_company ? ` · ${esc(p.job_company)}` : ''}</strong>
+        <span class="tag ${cls}" style="align-self:flex-start">${esc(rotulo)}</span>
+        <span style="font-size:14px">Pedido por <strong>${esc(p.contact_email)}</strong>${p.company_name ? `, da empresa «${esc(p.company_name)}»` : ''}</span>
+        ${p.reason ? `<span style="font-size:14px;white-space:pre-line">Motivo: ${esc(p.reason)}</span>` : ''}
+        ${p.blocks?.length ? `<span class="muted" style="font-size:13px">Bloqueado: ${p.blocks.map(esc).join(', ')}</span>` : ''}
+        <span class="muted" style="font-size:13px">${new Date(p.created_at).toLocaleString('pt-BR')}${p.slug ? ` · <a href="${raiz}vacancia/${esc(p.slug)}/" target="_blank" rel="noopener">ver a página da vaga</a>` : ''}</span></span>
+      <span class="row" style="gap:8px">
+        ${p.status === 'review' ? '<button type="button" class="btn btn-danger btn-sm" data-so="gestor" data-ret-tirar>Retirar a vaga</button><button type="button" class="btn btn-line btn-sm" data-so="gestor" data-ret-arquivar>Arquivar sem retirar</button>' : ''}
+        ${p.status === 'removed' ? '<button type="button" class="btn btn-line btn-sm" data-so="gestor" data-ret-desfazer>Desfazer (pedido falso ou engano)</button>' : ''}
+        <a class="btn btn-line btn-sm" href="mailto:${esc(p.contact_email)}">Responder por e-mail</a></span></div>`;
+  }).join('') : '<p class="muted">Nenhum pedido de retirada até agora.</p>';
+  $('#bloqueios').innerHTML = bloqueios.length ? bloqueios.map((b) => `<div class="card row" data-bl="${b.id}" style="padding:10px 14px">
+      <span style="flex:1 1 300px;font-size:14px"><strong>${esc(TIPO_BLOQUEIO[b.kind] || b.kind)}:</strong> ${esc(b.value)}${b.note ? ` <span class="muted">· ${esc(b.note)}</span>` : ''}${b.takedown_id ? ' <span class="muted">· veio de um pedido de retirada</span>' : ''}</span>
+      <button type="button" class="btn btn-line btn-sm" data-so="gestor" data-bl-tirar>Tirar da lista</button></div>`).join('') : '<p class="muted">A lista está vazia.</p>';
+}
+$('#pedidos-retirada')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +b.closest('[data-ped]').dataset.ped;
+  b.disabled = true;
+  try {
+    if (b.hasAttribute('data-ret-desfazer')) { if (!confirm('Devolver a vaga ao site e tirar os bloqueios deste pedido?')) { b.disabled = false; return; } await adminTakedownRestore(id); toast('Retirada desfeita'); }
+    else if (b.hasAttribute('data-ret-tirar')) { await adminTakedownClose(id, true); toast('Vaga retirada'); }
+    else if (b.hasAttribute('data-ret-arquivar')) { await adminTakedownClose(id, false); toast('Pedido arquivado'); }
+    await loadRetiros();
+  } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+$('#bloqueios')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-bl-tirar]'); if (!b) return;
+  b.disabled = true;
+  try { await adminBlockDelete(+b.closest('[data-bl]').dataset.bl); toast('Tirado da lista'); await loadRetiros(); }
+  catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+$('#form-bloqueio')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget, btn = f.querySelector('button'); btn.disabled = true;
+  try { await adminBlockAdd(f.kind.value, f.value.value.trim(), f.note.value.trim()); f.reset(); toast('Adicionado à lista'); await loadRetiros(); }
+  catch { toast('Valor não aceito. Nomes genéricos como «Confidencial» não podem ser bloqueados.'); }
+  btn.disabled = false;
+});

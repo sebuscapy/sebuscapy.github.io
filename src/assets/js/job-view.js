@@ -211,6 +211,7 @@ export function jobPageBody(j, root, rosette = '') {
       ${j.apply_whatsapp && (j.apply_email || j.apply_url) ? `<a class="btn btn-wa" style="flex:0 1 auto;min-height:52px" href="${esc(waHref(j))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a>` : ''}
     </div>
     ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(j.source_url)}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
+    ${!j.verified ? `<div class="retiro-box" style="margin:10px 0 0;font-size:13px;color:#5B6478"><span data-i18n>¿Esta vacancia es suya y prefiere que no la publiquemos?</span> <button type="button" id="abrir-retiro" style="background:none;border:0;padding:0;font:inherit;color:#0C6B7A;font-weight:700;text-decoration:underline;cursor:pointer" data-i18n>Solicitar el retiro</button><div id="retiro"></div></div>` : ''}
     <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <span style="font-size:15px;font-weight:600;margin-right:4px" data-i18n>¿Conocés a alguien para este puesto?</span>
       <a class="btn btn-wa" id="compartir-wa" href="#" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>

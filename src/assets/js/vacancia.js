@@ -1,6 +1,6 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
-import { getJob, report, track } from './api.js';
+import { getJob, report, requestTakedown, track } from './api.js';
 import { jobPageBody, expiresLabel, esc } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
@@ -79,6 +79,37 @@ if (jobId) {
     btn.textContent = t('Enlace copiado');
     toast(t('Enlace copiado'));
     track('copy_link', { jobId });
+  });
+  // Retiro a pedido de quien publicó la vacancia original (empresa, consultora o reclutador/a).
+  const retiro = document.getElementById('retiro');
+  document.getElementById('abrir-retiro')?.addEventListener('click', (ev) => {
+    ev.currentTarget.hidden = true;
+    const root = document.documentElement.dataset.root || '/';
+    retiro.innerHTML = `<form class="report-form" id="form-retiro" style="margin-top:10px;border-color:#CBD5E1">
+      <strong style="font-size:15px">${esc(t('Retirar esta vacancia de Se Busca PY'))}</strong>
+      <span style="font-size:13px">${esc(t('La vacancia sale del sitio en el momento y no volvemos a publicar vacancias de su empresa o de su correo.'))}</span>
+      <label class="f" style="flex-direction:column;align-items:stretch;gap:4px;font-weight:600">${esc(t('Su correo'))}<input class="input" name="email" type="email" required maxlength="200" autocomplete="email"></label>
+      <label class="f" style="flex-direction:column;align-items:stretch;gap:4px;font-weight:600">${esc(t('Empresa o consultora (opcional)'))}<input class="input" name="empresa" maxlength="120" autocomplete="organization"></label>
+      <textarea name="motivo" rows="2" maxlength="1000" aria-label="${esc(t('Motivo (opcional)'))}" placeholder="${esc(t('Motivo (opcional)'))}"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-dark btn-sm" type="submit">${esc(t('Retirar la vacancia'))}</button><button class="btn btn-sm" type="button" id="cancelar-retiro" style="background:transparent">${esc(t('Cancelar'))}</button></div>
+      <span style="font-size:12px;color:#5B6478">${esc(t('Usamos su correo solo para registrar el pedido. No necesita crear una cuenta.'))}</span></form>`;
+    const f = document.getElementById('form-retiro');
+    f.email.focus();
+    document.getElementById('cancelar-retiro').onclick = () => { retiro.innerHTML = ''; document.getElementById('abrir-retiro').hidden = false; };
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        const r = await requestTakedown(jobId, f.email.value.trim(), f.empresa.value.trim(), f.motivo.value.trim());
+        const publicar = `<a href="${root}empresa/registro.html" style="font-weight:700">${esc(t('Prefiero publicar yo mismo/a, con mis datos'))}</a>`;
+        retiro.innerHTML = r === 'review'
+          ? `<div class="status-ok" role="status" style="margin-top:10px"><strong style="display:block;font-size:15px">${esc(t('Pedido recibido'))}</strong>${esc(t('Esta vacancia fue publicada por una empresa registrada. El equipo confirma el pedido y la retira.'))}</div>`
+          : `<div class="status-ok" role="status" style="margin-top:10px"><strong style="display:block;font-size:15px">${esc(t('Listo: la vacancia fue retirada'))}</strong>${esc(t('No vamos a volver a publicar vacancias de su empresa ni de su correo. Disculpe la molestia.'))}<br><br>${esc(t('Si en algún momento quiere difundir sus vacancias a su manera, puede publicarlas gratis y editarlas cuando quiera.'))} ${publicar}</div>`;
+      } catch (err) {
+        btn.disabled = false;
+        toast(t(/Correo/.test(err?.message || '') ? 'Revisá el correo.' : /Demasiados/.test(err?.message || '') ? 'Demasiados pedidos. Probá de nuevo en una hora.' : 'No se pudo enviar. Probá de nuevo.'));
+      }
+    });
   });
   const box = document.getElementById('denuncia');
   document.getElementById('abrir-denuncia').addEventListener('click', () => {

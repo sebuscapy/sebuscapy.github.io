@@ -13,6 +13,7 @@
     <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="rec">Recursos <span class="tag" id="b-rec" style="background:#F76707;color:#10204A">0</span></button>
+    <button type="button" data-tab="pedret">Pedidos de retirada <span class="tag" id="b-pedret" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="ret">Recusadas e retiradas</button>
     <button type="button" data-tab="vag">Vagas e acessos</button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
@@ -62,6 +63,20 @@
       <p class="muted">Pedidos das empresas para rever uma decisão. Aceitar devolve a vaga ou encerra a suspensão. A empresa vê a resposta no painel dela. Se a vaga voltar ao ar, ela também recebe um e-mail.</p>
       <div id="recursos" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Empresas suspensas</h2><div id="suspensas" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+    <section data-panel="pedret" hidden>
+      <h1 style="font-size:30px">Pedidos de retirada</h1>
+      <p class="muted">Quem publicou a vaga original (empresa, consultoria ou recrutador/a) pede a retirada na página da vaga, sem login. Vaga da busca diária sai do ar na hora, e a empresa, o e-mail e o domínio corporativo entram na lista «não publicar»: a busca diária não consegue mais trazer vagas deles. Vaga de empresa cadastrada não sai sozinha (o pedido pode ser falso): você confere e decide. «Desfazer» devolve a vaga e tira os bloqueios daquele pedido.</p>
+      <div id="pedidos-retirada" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
+      <h2 style="font-size:20px;margin:26px 0 6px">Lista «não publicar»</h2>
+      <p class="muted" style="margin:0 0 10px;font-size:14px">Nomes de empresa são comparados sem acento, sem pontuação e sem S.A./S.R.L. Nomes genéricos («Confidencial», «Importante empresa») e e-mails gratuitos (Gmail, Hotmail…) nunca bloqueiam por domínio.</p>
+      <form id="form-bloqueio" class="row" data-so="gestor" style="gap:8px;align-items:flex-end;margin-bottom:12px">
+        <label class="f" style="flex:0 1 160px">Tipo<select class="input" name="kind"><option value="company">Empresa</option><option value="email">E-mail</option><option value="domain">Domínio</option></select></label>
+        <label class="f" style="flex:1 1 220px">Valor<input class="input" name="value" required maxlength="200" placeholder="Ex.: Distribuidora Ñandutí S.A."></label>
+        <label class="f" style="flex:1 1 220px">Observação<input class="input" name="note" maxlength="300" placeholder="Opcional, ex.: pediu por WhatsApp"></label>
+        <button class="btn btn-dark btn-sm" type="submit">Adicionar</button>
+      </form>
+      <div id="bloqueios" style="display:flex;flex-direction:column;gap:8px"></div>
     </section>
     <section data-panel="ret" hidden>
       <h1 style="font-size:30px">Recusadas e retiradas</h1>

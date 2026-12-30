@@ -80,6 +80,13 @@ export async function report(jobId, reason, details) {
   return true;
 }
 
+// Pedido de retiro de quien publicó la vacancia original. Devuelve 'removed', 'review' o 'not_found'.
+export async function requestTakedown(jobId, email, company, reason) {
+  if (DEMO) return 'removed';
+  const c = await sb();
+  return must(await c.rpc('request_takedown', { p_job: jobId, p_email: email, p_company: company || null, p_reason: reason || null }));
+}
+
 export async function track(kind, { jobId = null, page = null, source = null } = {}) {
   if (DEMO || navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
   try {
@@ -532,3 +539,19 @@ function demoState() {
   };
   return _demo;
 }
+
+// ---------- retiros a pedido y lista «no publicar» ----------
+export async function adminTakedowns() {
+  if (DEMO) return [];
+  const c = await sb();
+  return must(await c.rpc('admin_takedowns'));
+}
+export async function adminTakedownRestore(id) { const c = await sb(); must(await c.rpc('admin_takedown_restore', { p_id: id })); }
+export async function adminTakedownClose(id, remove) { const c = await sb(); must(await c.rpc('admin_takedown_close', { p_id: id, p_remove: remove })); }
+export async function adminBlocks() {
+  if (DEMO) return [];
+  const c = await sb();
+  return must(await c.rpc('admin_blocks'));
+}
+export async function adminBlockAdd(kind, value, note) { const c = await sb(); must(await c.rpc('admin_block_add', { p_kind: kind, p_value: value, p_note: note || null })); }
+export async function adminBlockDelete(id) { const c = await sb(); must(await c.rpc('admin_block_delete', { p_id: id })); }
