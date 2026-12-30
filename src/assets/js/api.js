@@ -577,3 +577,15 @@ export async function contactSend(f) {
 export async function adminContatos() { if (DEMO) return { mensagens: [], duvidas: [], faq: [] }; const c = await sb(); return must(await c.rpc('admin_contatos')); }
 export async function adminContatoStatus(id, status) { const c = await sb(); must(await c.rpc('admin_contato_status', { p_id: id, p_status: status })); }
 export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }
+
+// ---------- boletín de vacancias por correo ----------
+export async function newsletterInscrever(email, cidades, areas, idioma) {
+  if (DEMO) return 'ok';
+  const c = await sb();
+  return must(await c.rpc('newsletter_inscrever', { p_email: email, p_cidades: cidades, p_areas: areas, p_lang: idioma }));
+}
+export async function newsletterConfirmar(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_confirmar', { p_token: token })); }
+export async function newsletterSair(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_sair', { p_token: token })); }
+export async function newsletterPreferencias(token) { if (DEMO) return { cidades: ['Asunción'], areas: [], lang: 'es', status: 'ativo' }; const c = await sb(); return must(await c.rpc('newsletter_preferencias', { p_token: token })); }
+export async function newsletterAtualizar(token, cidades, areas, idioma) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_atualizar', { p_token: token, p_cidades: cidades, p_areas: areas, p_lang: idioma })); }
+export async function adminNewsletter() { if (DEMO) return { ativos: 0, pendentes: 0, novos_7d: 0, edicoes: [] }; const c = await sb(); return must(await c.rpc('admin_newsletter')); }

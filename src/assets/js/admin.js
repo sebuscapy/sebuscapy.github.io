@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -26,6 +26,7 @@ function tab(name) {
   if (name === 'res') loadStats();
   if (name === 'contas') loadContas();
   if (name === 'chat') loadChat().catch(() => { $('#contatos').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
+  if (name === 'sis') loadBoletim().catch(() => { $('#boletim-resumo').textContent = 'Não foi possível carregar.'; });
   if (name === 'robo') loadRobo().catch(() => { $('#robo-execucoes').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
 }
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
@@ -599,3 +600,13 @@ $('#duvidas')?.addEventListener('click', async (e) => {
   b.disabled = true;
   try { await adminDuvidaResolvida(+b.closest('[data-dv]').dataset.dv); await loadChat(); } catch { b.disabled = false; }
 });
+
+// ---------- boletim de vagas por e-mail ----------
+async function loadBoletim() {
+  const b = await adminNewsletter();
+  const ult = (b.edicoes || [])[0];
+  const quando = (d) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const alerta = b.ativos >= 120 ? `<div class="alert alert-warn" style="margin-top:8px">A lista está chegando perto do limite da conta grátis de e-mail (150 por envio). Acima disso, parte dos inscritos recebe no envio seguinte; para crescer será preciso outro jeito de enviar.</div>` : '';
+  $('#boletim-resumo').innerHTML = `<span><strong>${b.ativos}</strong> recebendo · ${b.pendentes} esperando confirmar · ${b.novos_7d} novos em 7 dias</span>`
+    + (ult ? `<br><span class="muted">Último envio: ${quando(ult.turno)}, ${ult.vagas} vagas novas, ${ult.enviados} e-mails${ult.falhas ? `, ${ult.falhas} falhas` : ''}${ult.fim ? '' : ' (incompleto)'}</span>` : '<br><span class="muted">Nenhum envio ainda.</span>') + alerta;
+}

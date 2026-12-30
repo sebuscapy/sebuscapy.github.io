@@ -78,6 +78,20 @@
       </div>
     </div>
   </section>
+  <section id="boletin" class="panel" style="margin-top:clamp(32px,5vw,56px);padding:clamp(24px,4vw,40px);border-radius:24px;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center">
+    <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:10px">
+      <h2 style="font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1" data-i18n>Las vacancias nuevas, en tu correo</h2>
+      <p style="margin:0;font-size:16px;line-height:1.6;color:var(--ink-2)" data-i18n>Dos resúmenes por día, a las 06:00 y a las 18:00. Gratis, y salís cuando quieras con un clic.</p>
+    </div>
+    <form id="boletin-rapido" style="flex:1 1 360px;display:flex;flex-direction:column;gap:10px" novalidate>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input class="input" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email" style="flex:1 1 220px" data-i18n-ph data-i18n-aria placeholder="Tu correo" aria-label="Tu correo">
+        <button class="btn btn-orange" type="submit" data-i18n>Suscribirme</button>
+      </div>
+      <a href="boletin.html" style="font-size:14px;font-weight:600" data-i18n>Elegir ciudades y áreas</a>
+      <div id="boletin-rapido-msg" role="status" aria-live="polite"></div>
+    </form>
+  </section>
 </div>
 
 <div class="edge edge-light-on-navy" aria-hidden="true"></div>

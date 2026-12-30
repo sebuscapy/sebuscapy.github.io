@@ -120,7 +120,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',

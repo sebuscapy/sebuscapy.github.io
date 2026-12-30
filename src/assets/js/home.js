@@ -1,9 +1,9 @@
 import { boot } from './app.js';
-import { listJobs, counts } from './api.js';
+import { listJobs, counts, newsletterInscrever } from './api.js';
 import { jobRow, AREAS, AREA_ICONS } from './job-view.js';
 import { cityCombobox } from './cities.js';
 import { t, applyI18n } from './i18n.js';
-import { esc } from './lib.js';
+import { esc, toast } from './lib.js';
 
 boot({ page: 'inicio' });
 // En la portada se muestran estas seis áreas.
@@ -40,4 +40,20 @@ form.addEventListener('submit', (e) => {
   const q = form.q.value.trim(); if (q) p.set('q', q);
   if (cityInput.value.trim()) { p.set('ciudad', cityInput.dataset.value || cityInput.value.trim()); if (cityInput.dataset.kind) p.set('tipo', cityInput.dataset.kind); }
   location.href = 'vacancias.html' + (p.toString() ? '?' + p : '');
+});
+
+// Boletín por correo: suscripción rápida (todas las ciudades y áreas; los filtros se eligen en boletin.html).
+document.getElementById('boletin-rapido')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget; const email = f.email.value.trim();
+  if (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(email)) { toast(t('Revisá el correo.')); f.email.focus(); return; }
+  const b = f.querySelector('button'); b.disabled = true;
+  try {
+    await newsletterInscrever(email, [], [], document.documentElement.dataset.lang === 'pt' ? 'pt' : 'es');
+    f.querySelector('div').hidden = true;
+    document.getElementById('boletin-rapido-msg').innerHTML = `<div class="alert alert-ok"><span><strong style="display:block">${esc(t('Revisá tu correo'))}</strong>${esc(t('Te mandamos un enlace para confirmar la suscripción. Si no lo ves en unos minutos, mirá en «Spam» o «Correo no deseado».'))}</span></div>`;
+  } catch (err) {
+    b.disabled = false;
+    toast(t(/Demasiadas/.test(err?.message || '') ? 'Demasiadas suscripciones. Probá de nuevo en una hora.' : 'No se pudo enviar. Probá de nuevo.'));
+  }
 });

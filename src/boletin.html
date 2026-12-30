@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Boletín de vacancias por correo, gratis | Se Busca PY</title>
+<meta name="description" content="Recibí gratis las vacancias nuevas de Paraguay en tu correo, dos veces por día (06:00 y 18:00). Elegí ciudades y áreas, y salí cuando quieras con un clic.">
+<link rel="canonical" href="{{site}}/boletin.html">
+</head>
+<body>
+<!--#header-->
+<main id="contenido">
+  <section class="band grain web-dark" style="position:relative;overflow:hidden">
+    <div class="wrap-narrow" style="padding-top:clamp(40px,6vw,72px);padding-bottom:clamp(32px,5vw,52px);position:relative">
+      <h1 style="max-width:680px;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1;letter-spacing:-.03em" data-i18n>Las vacancias nuevas, en tu correo</h1>
+      <p style="margin:18px 0 0;max-width:600px;font-size:18px;line-height:1.6;color:#D6DEEE" data-i18n>Dos resúmenes por día, a las 06:00 y a las 18:00, solo con las vacancias publicadas desde el anterior. Si no hay nada nuevo para vos, no te mandamos nada. Gratis, y salís cuando quieras con un clic.</p>
+    </div>
+  </section>
+  <div class="edge edge-navy" aria-hidden="true"></div>
+  <div class="wrap-narrow" style="padding-top:32px;padding-bottom:72px">
+    <div id="boletin-estado" role="status" aria-live="polite"></div>
+    <form id="boletin-form" class="panel" style="padding:clamp(22px,4vw,36px);display:flex;flex-direction:column;gap:18px;border-radius:20px" novalidate>
+      <h2 id="boletin-titulo" style="margin:0;font-weight:800;font-size:26px" data-i18n>Suscribirme gratis</h2>
+      <label class="f" id="boletin-campo-email" style="flex-direction:column;align-items:stretch;gap:6px;font-weight:600"><span data-i18n>Tu correo</span>
+        <input class="input" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email"></label>
+      <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+        <legend style="font-weight:700;margin-bottom:6px" data-i18n>Ciudades (opcional, hasta 10)</legend>
+        <span class="muted" style="font-size:14px" data-i18n>Sin marcar ninguna, recibís vacancias de todo el país.</span>
+        <div id="boletin-cidades" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input class="input" id="boletin-outra" list="boletin-lista-cidades" maxlength="60" style="flex:1 1 220px" data-i18n-ph placeholder="Otra ciudad">
+          <datalist id="boletin-lista-cidades"></datalist>
+          <button type="button" class="btn btn-line btn-sm" id="boletin-add" data-i18n>Agregar ciudad</button>
+        </div>
+      </fieldset>
+      <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+        <legend style="font-weight:700;margin-bottom:6px" data-i18n>Áreas (opcional)</legend>
+        <span class="muted" style="font-size:14px" data-i18n>Sin marcar ninguna, recibís todas las áreas.</span>
+        <div id="boletin-areas" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px"></div>
+      </fieldset>
+      <fieldset style="border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap">
+        <legend style="font-weight:700;margin-bottom:6px" data-i18n>Idioma del correo</legend>
+        <label class="check"><input type="radio" name="lang" value="es" checked><span>Español</span></label>
+        <label class="check"><input type="radio" name="lang" value="pt"><span>Português</span></label>
+      </fieldset>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-orange" type="submit" id="boletin-enviar" data-i18n>Suscribirme</button>
+        <button class="btn btn-danger" type="button" id="boletin-sair" hidden data-i18n>Darme de baja</button>
+      </div>
+      <p class="muted" id="boletin-letra" style="margin:0;font-size:13px;line-height:1.55" data-i18n>Te mandamos un correo para confirmar. Usamos tu correo solo para enviarte el boletín; no lo compartimos con nadie. Si te das de baja, lo borramos.</p>
+    </form>
+  </div>
+</main>
+<!--#footer-->
+<script type="module" src="assets/js/boletin.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Boletín de vacancias por correo: confirmaciones de suscripción y las ediciones de las 06:00 y 18:00 (hora de Paraguay).
+# Quien decide la hora es la base (pg_cron «newsletter», función agendador.newsletter_verificar).
+# Usa los mismos secretos de los avisos del equipo: SUPABASE_DB_URL, AVISOS_EMAIL_CONTA y AVISOS_EMAIL_SENHA.
+# Para ver cómo llega: Actions > Boletín de vacancias > Run workflow, con «amostra» marcado (va solo al equipo).
+name: Boletín de vacancias
+on:
+  workflow_dispatch:
+    inputs:
+      amostra:
+        description: 'Mandar solo una muestra al equipo (no registra nada)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: boletin
+  cancel-in-progress: false
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Enviar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          REMETENTE: ${{ secrets.AVISOS_EMAIL_CONTA || 'sebuscapy.avisos@yahoo.com' }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+          NEWSLETTER_AMOSTRA: ${{ inputs.amostra && 'true' || 'false' }}
+        run: node scripts/newsletter.mjs

@@ -762,6 +762,37 @@ ok('Visitante não executa auxiliares internas', /permission denied/.test((await
 ok('Equipe continua usando a administração', !(await como(ADMIN, 'select admin_robo()')).erro);
 ok('Busca pública continua funcionando', !(await como(anon, 'select count(*) from public_jobs')).erro);
 
+titulo('22. Boletim de vagas por e-mail');
+r = await como(anon, `select newsletter_inscrever('nao-email', '{}', '{}', 'es') x`);
+ok('E-mail inválido é recusado', !!r.erro);
+r = await um(anon, `select newsletter_inscrever('Leitor@Exemplo.com.py', array['Asunción','Cidade Inventada','Remoto'], array['Ventas','Área falsa'], 'es') x`);
+const nl_1 = await um(null, `select * from newsletter_inscritos where email = 'leitor@exemplo.com.py'`);
+ok('Visitante se inscreve: fica pendente até confirmar', r?.x === 'ok' && nl_1?.status === 'pendente');
+ok('Só cidades e áreas válidas ficam gravadas', JSON.stringify(nl_1?.cidades) === JSON.stringify(['Asunción', 'Remoto']) && JSON.stringify(nl_1?.areas) === JSON.stringify(['Ventas']), JSON.stringify(nl_1));
+ok('Confirmação pendente faz a base chamar o GitHub', (await um(null, 'select agendador.newsletter_motivo() m'))?.m === 'confirmacao');
+ok('Visitante não lê a lista de inscritos', !!(await como(anon, 'select * from newsletter_inscritos')).erro);
+ok('Empresa comum também não', !!(await como({ ...a, aal: 'aal1' }, 'select * from newsletter_inscritos')).erro);
+r = await um(anon, `select newsletter_confirmar($1) x`, [nl_1.token]);
+ok('Link do e-mail confirma a inscrição', r?.x === 'ok' && (await um(null, `select status from newsletter_inscritos where id = $1`, [nl_1.id]))?.status === 'ativo');
+r = await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', array['Luque'], '{}', 'pt') x`);
+ok('Outra pessoa não muda a inscrição de quem já confirmou', r?.x === 'ok' && JSON.stringify((await um(null, `select cidades from newsletter_inscritos where id = $1`, [nl_1.id]))?.cidades) === JSON.stringify(['Asunción', 'Remoto']));
+r = await um(anon, `select newsletter_confirmar('00000000-0000-0000-0000-000000000000') x`);
+ok('Token falso não confirma nada', r?.x === 'not_found');
+r = await um(anon, `select newsletter_atualizar($1, array['Luque'], array['Salud'], 'pt') x`, [nl_1.token]);
+ok('Com o link do e-mail a pessoa muda cidades e áreas', r?.x === 'ok' && (await um(null, `select areas from newsletter_inscritos where id = $1`, [nl_1.id]))?.areas?.[0] === 'Salud');
+ok('Turno das 06:00 e 18:00 (hora do Paraguai)', (await um(null, `select to_char(agendador.newsletter_turno('2026-12-30 08:30:00-03') at time zone 'America/Asuncion', 'HH24:MI') h`))?.h === '06:00'
+  && (await um(null, `select to_char(agendador.newsletter_turno('2026-12-30 05:59:00-03') at time zone 'America/Asuncion', 'DD HH24:MI') h`))?.h === '29 18:00');
+r = await como(ADMIN, 'select admin_newsletter() x');
+ok('Equipe vê quantos recebem, sem a lista de e-mails', !r.erro && r.rows[0].x.ativos === 1 && !JSON.stringify(r.rows[0].x).includes('@'), r.erro);
+ok('Visitante não vê os números do boletim', !!(await como(anon, 'select admin_newsletter()')).erro);
+r = await um(anon, `select newsletter_sair($1) x`, [nl_1.token]);
+ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && !(await um(null, `select 1 x from newsletter_inscritos where id = $1`, [nl_1.id])));
+for (let i = 0; i < 62; i++) await como(anon, `select newsletter_inscrever('massa${i}@spam.com', '{}', '{}', 'es')`);
+ok('Freio: inscrições em massa param depois de 60 por hora', (await um(null, `select count(*)::int n from newsletter_inscritos where email like 'massa%'`))?.n === 60);
+ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.disparar('newsletter.yml')`)).erro);
+ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
+await sys(`delete from newsletter_inscritos`);
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
