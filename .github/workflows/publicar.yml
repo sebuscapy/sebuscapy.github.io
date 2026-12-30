@@ -1,60 +1,53 @@
-# Compila y publica el sitio. Corre al subir cambios, cada 30 minutos y a mano.
-# Cada 30 minutos: genera las páginas de vacancias nuevas, saca las vencidas (y del Google)
-# y, de paso, mantiene activa la base de Supabase del plan gratis.
-# Las vacancias vencidas las marca la propia base cada hora (pg_cron, tarea expire-jobs-hourly).
+# Arma el sitio y sube solo las páginas listas al repositorio público (GitHub Pages).
+# El código vive en este repositorio privado. Corre al subir cambios, a mano, o cuando la base avisa que cambió
+# alguna vacancia o empresa (pg_cron «github-publicar», función agendador.publicar_verificar), para gastar pocos minutos.
+# La clave que escribe en el repositorio público está en Vault (sitio_publico_deploy), no en este archivo.
 name: Publicar sitio
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '7,37 * * * *'   # fuera de las horas en punto, cuando GitHub va más cargado
+    paths: ['src/**', 'content/**', 'scripts/build.mjs', 'scripts/og.mjs', 'scripts/publicar-sitio.sh', 'package*.json', '.github/workflows/publicar.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  build:
+  publicar:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITIO_REPO: sebuscapy/sebuscapy.github.io
+      DB: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - name: Compilar
-        run: node scripts/build.mjs
+        run: |
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.publicar_huella()" > "$RUNNER_TEMP/huella"
+          node scripts/build.mjs
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    outputs:
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-  # Si el sitio publicado no responde, esta corrida falla y GitHub avisa por correo.
-  verificar:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          SITE: ${{ needs.deploy.outputs.url }}
+      - name: Subir las páginas
         run: |
-          set -eu
-          for p in '' vacancias.html empresa/ingresar.html admin/ assets/js/vendor/supabase-js.js; do
-            curl -fsS --retry 5 --retry-delay 15 --retry-all-errors -o /dev/null "${SITE%/}/$p"
-            echo "OK /$p"
+          set -euo pipefail
+          umask 077
+          K="$RUNNER_TEMP/clave"; trap 'rm -f "$K"' EXIT
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select decrypted_secret from vault.decrypted_secrets where name = 'sitio_publico_deploy'" > "$K"
+          test -s "$K" || { echo "::error::Falta la clave sitio_publico_deploy en Vault"; exit 1; }
+          mkdir -p ~/.ssh
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $K -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          bash scripts/publicar-sitio.sh dist
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -v h="$(cat "$RUNNER_TEMP/huella")" <<< "select agendador.publicar_registrar(:'h')"
+      # Si el sitio no responde, esta corrida falla y GitHub avisa por correo.
+      - name: Comprobar el sitio
+        run: |
+          for p in '' vacancias.html empresa/ingresar.html admin/; do
+            curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null "https://sebuscapy.github.io/$p"
           done

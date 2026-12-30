@@ -1,12 +1,13 @@
 # Se Busca PY: como recuperar e manter
 
-Este arquivo é público: **não escreva aqui senhas, chaves ou a frase do backup**.
+**não escreva aqui senhas, chaves ou a frase do backup**.
 
 ## O que existe
 
 | Parte | Onde |
 |---|---|
-| Código e publicação | GitHub `sebuscapy/sebuscapy.github.io` (GitHub Pages e Actions) |
+| Código e automações | GitHub `sebuscapy/portal` (privado) |
+| Páginas prontas do site | GitHub `sebuscapy/sebuscapy.github.io` (público, sem código; não editar à mão) |
 | Banco e contas | Supabase, projeto `sebuscapy` (região São Paulo) |
 | Proteção contra robôs | Cloudflare Turnstile |
 | E-mails de confirmação e senha | Brevo (SMTP configurado no Supabase) |
