@@ -160,8 +160,8 @@ async function* jsonld(fonte) {
 }
 
 const FONTES = [
-  { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10 },
-  { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40 },
+  { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
+  { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
   try { const f = JSON.parse(r.valor); if (f.tipo === 'jsonld' && Array.isArray(f.listas) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
@@ -215,10 +215,11 @@ const inserir = [];
 for (const fonte of FONTES) {
   if (FONTES_OFF.has(fonte.id)) { conta(fonte.id, 'fuente_desactivada'); continue; }
   const gen = fonte.tipo === 'buscotrabajo' ? buscoTrabajo(fonte) : jsonld(fonte);
+  let daFonte = 0;
   try {
     for await (const v of gen) {
       conta(fonte.id, 'leidas');
-      if (novas >= MAX_TOTAL) { conta(fonte.id, 'tope_por_corrida'); continue; }
+      if (novas >= MAX_TOTAL || daFonte >= (fonte.max_novas || MAX_TOTAL)) { conta(fonte.id, 'tope_por_corrida'); break; }
       if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); continue; }
       if (!v.titulo || v.titulo.length < 3) { conta(fonte.id, 'sin_cargo'); continue; }
       const rt = TITULO.get(v.titulo); if (rt) usa(rt);
@@ -238,7 +239,7 @@ for (const fonte of FONTES) {
       if (a.duvida) pendentes.push({ tipo: 'area', titulo, empresa, url: v.url });
       const descricao = `${empresa} busca personal para el puesto de «${titulo}» en ${c.cidade}${MOD_TXT[mod]}. Vacancia publicada en ${fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
       const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + Math.max(3, 21 - (v.dias ?? 0)) * 864e5);
-      URLS.add(v.url); CHAVES.add(chave); novas++;
+      URLS.add(v.url); CHAVES.add(chave); novas++; daFonte++;
       inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
     }
   } catch (err) {
