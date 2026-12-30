@@ -1,6 +1,6 @@
 // Painel do Willian (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra } from './api.js';
 import { AREAS, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -25,6 +25,7 @@ function tab(name) {
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (name === 'res') loadStats();
   if (name === 'contas') loadContas();
+  if (name === 'robo') loadRobo().catch(() => { $('#robo-execucoes').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
 }
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
 $('#sair').addEventListener('click', async () => { await signOut(); location.reload(); });
@@ -549,4 +550,25 @@ $('#form-bloqueio')?.addEventListener('submit', async (e) => {
   try { await adminBlockAdd(f.kind.value, f.value.value.trim(), f.note.value.trim()); f.reset(); toast('Adicionado à lista'); await loadRetiros(); }
   catch { toast('Valor não aceito. Nomes genéricos como «Confidencial» não podem ser bloqueados.'); }
   btn.disabled = false;
+});
+
+// ---------- Robô de vagas ----------
+const TIPO_REGRA = { area_titulo: 'Área por cargo', area: 'Área por palavra', cidade: 'Cidade', titulo: 'Cargo corrigido', ignorar_titulo: 'Ignorar cargo', ignorar_empresa: 'Ignorar empresa', fonte: 'Fonte nova', fonte_off: 'Fonte desligada', licao: 'Lição' };
+const ORIGEM = { auto: 'aprendeu sozinho', claude: 'ensinada pelo Claude', equipe: 'da equipe' };
+async function loadRobo() {
+  const d = await adminRobo();
+  $('#robo-resumo').innerHTML = `<div class="card">Nos últimos 7 dias o robô carregou <strong>${d.cargadas_7d}</strong> vagas e recebeu <strong>${d.corregidas_7d}</strong> correções. Memória: <strong>${d.regras.filter((r) => r.ativo).length}</strong> regras ativas.</div>`;
+  $('#robo-execucoes').innerHTML = d.execucoes.length ? d.execucoes.map((e) => {
+    const fontes = Object.entries(e.resumo || {}).map(([f, v]) => `${esc(f)}: ${v.cargadas || v.cargaria || 0} ${e.modo === 'ensaio' ? 'carregaria' : 'carregadas'} de ${v.leidas || 0} lidas`).join(' · ');
+    return `<div class="card" style="padding:10px 14px;font-size:14px"><strong>${new Date(e.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>${e.modo === 'ensaio' ? ' (ensaio)' : ''} · ${fontes || 'sem fontes'}${e.pendentes ? ` · <span class="muted">${e.pendentes} coisas que não entendeu</span>` : ''}${e.erros?.length ? `<br><span style="color:#B42318">${e.erros.map(esc).join('<br>')}</span>` : ''}</div>`;
+  }).join('') : '<p class="muted">O robô ainda não rodou.</p>';
+  $('#robo-regras').innerHTML = d.regras.length ? d.regras.map((r) => `<div class="card row" data-regra="${r.id}" style="padding:8px 14px;font-size:14px;${r.ativo ? '' : 'opacity:.55'}">
+      <span style="flex:1 1 320px"><strong>${esc(TIPO_REGRA[r.tipo] || r.tipo)}:</strong> ${esc(r.padrao)}${r.valor ? ` → ${esc(r.valor.length > 120 ? r.valor.slice(0, 120) + '…' : r.valor)}` : ''} <span class="muted">· ${esc(ORIGEM[r.origem] || r.origem)}${r.usos ? ` · usada ${r.usos}×` : ''}${r.nota ? ` · ${esc(r.nota)}` : ''}</span></span>
+      <button type="button" class="btn btn-line btn-sm" data-so="gestor" data-regra-ativa="${r.ativo ? '0' : '1'}">${r.ativo ? 'Desligar' : 'Religar'}</button></div>`).join('') : '<p class="muted">Sem regras ainda.</p>';
+}
+$('#robo-regras')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-regra-ativa]'); if (!b) return;
+  b.disabled = true;
+  try { await adminRoboRegra(+b.closest('[data-regra]').dataset.regra, b.dataset.regraAtiva === '1'); await loadRobo(); }
+  catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
 });

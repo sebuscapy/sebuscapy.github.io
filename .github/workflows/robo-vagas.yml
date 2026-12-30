@@ -1,0 +1,35 @@
+# Robô de vacancias: lee fuentes públicas (respetando robots.txt), carga vacancias nuevas con texto propio
+# y aprende de las correcciones (tablas robo_regras, robo_correcoes y robo_execucoes). Gratis: GitHub Actions + Supabase.
+# Quien decide la hora es la base (pg_cron «github-robo», 10h47 y 17h47 de Paraguay), antes de las búsquedas de Claude.
+# Necesita el secreto SUPABASE_DB_URL (el mismo de la copia de seguridad).
+name: Robô de vacancias
+on:
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: 'Ensayo: lee las fuentes y muestra lo que cargaría, sin escribir vacancias'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: robo-vagas
+  cancel-in-progress: false
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Buscar vacancias
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ROBO_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
+          node scripts/robo-vagas.mjs

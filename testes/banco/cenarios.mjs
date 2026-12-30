@@ -690,6 +690,26 @@ r = await sys(`insert into jobs (slug, title, area, city, description, source, s
 ok('Vagas do Jobs Paraguay (jobs.com.py) não entram mais', r.count === 0, JSON.stringify(r));
 await sys(`delete from takedowns`); await sys(`delete from publish_blocks where takedown_id is not null or note is null`);
 
+titulo('19. Robô de vagas: memória e aprendizado');
+const rb = (await sys(`insert into jobs (slug, title, area, city, description, source, status, source_name, source_url, source_company, apply_url, ingest, ingest_meta) values ('rb-1', 'Content Editor', 'Otros', 'Asunción', 'Vaga carregada pelo robô para testar o aprendizado.', 'daily', 'published', 'Busco Trabajo Paraguay', 'https://exemplo.test/1', 'Nestlé', 'https://exemplo.test/1/ir', 'robo', '{"fonte":"buscotrabajo","titulo":"Content Editor","cidade":"Gran Asunción PY"}') returning id`)).rows[0].id;
+await sys(`update jobs set area = 'Ventas' where id = $1`, [rb]);
+r = await um(null, `select valor, origem from robo_regras where tipo = 'area_titulo' and padrao = 'content editor'`);
+ok('Correção de área vira regra que o robô usa', r?.valor === 'Ventas' && r.origem === 'auto', JSON.stringify(r));
+await sys(`update jobs set city = 'Luque' where id = $1`, [rb]);
+r = await um(null, `select valor from robo_regras where tipo = 'cidade' and padrao = 'gran asuncion py'`);
+ok('Correção de cidade aprende o texto original da fonte', r?.valor === 'Luque', JSON.stringify(r));
+await sys(`update jobs set status = 'removed', admin_note = 'robô: vaga do exterior' where id = $1`, [rb]);
+r = await um(null, `select depois from robo_correcoes where job_id = $1 and campo = 'retirada'`, [rb]);
+ok('Retirada pela equipe fica registrada com o motivo', r?.depois === 'robô: vaga do exterior');
+const nc = (await um(null, 'select count(*)::int n from robo_correcoes'))?.n;
+const vc = (await sys(`insert into jobs (slug, title, area, city, description, source, status, source_name, source_company, apply_url) values ('rb-2', 'Vendedor', 'Ventas', 'Luque', 'Vaga da busca do Claude, que não é do robô.', 'daily', 'published', 'Teste', 'Empresa X', 'https://exemplo.test/2') returning id`)).rows[0].id;
+await sys(`update jobs set area = 'Otros' where id = $1`, [vc]);
+ok('Vagas que não são do robô não geram correções', (await um(null, 'select count(*)::int n from robo_correcoes'))?.n === nc);
+ok('Visitante não lê a memória do robô', !!(await como(anon, 'select * from robo_regras')).erro);
+r = await como(ADMIN, 'select admin_robo() x');
+ok('Equipe vê as corridas e as regras do robô', !r.erro && Array.isArray(r.rows?.[0]?.x?.regras), r.erro);
+ok('Empresa comum não vê o painel do robô', !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo()')).erro);
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';

@@ -555,3 +555,7 @@ export async function adminBlocks() {
 }
 export async function adminBlockAdd(kind, value, note) { const c = await sb(); must(await c.rpc('admin_block_add', { p_kind: kind, p_value: value, p_note: note || null })); }
 export async function adminBlockDelete(id) { const c = await sb(); must(await c.rpc('admin_block_delete', { p_id: id })); }
+
+// ---------- robô de vagas ----------
+export async function adminRobo() { if (DEMO) return { execucoes: [], regras: [], cargadas_7d: 0, corregidas_7d: 0 }; const c = await sb(); return must(await c.rpc('admin_robo')); }
+export async function adminRoboRegra(id, ativo) { const c = await sb(); must(await c.rpc('admin_robo_regra', { p_id: id, p_ativo: ativo })); }

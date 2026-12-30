@@ -19,6 +19,7 @@
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
     <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
+    <button type="button" data-tab="robo">Robô de vagas</button>
     <button type="button" data-tab="sis">Sistema</button>
     <span id="papel" class="muted" style="font-size:13px;color:#C9D3F0;margin-top:12px" hidden></span>
     <button type="button" id="sair" style="margin-top:auto">Sair</button>
@@ -153,6 +154,13 @@
       </div>
       <div id="captcha-contas"></div>
       <div id="contas-lista" style="display:flex;flex-direction:column;gap:10px"></div>
+    </section>
+    <section data-panel="robo" hidden>
+      <h1 style="font-size:30px">Robô de vagas</h1>
+      <p class="muted">Roda sozinho no GitHub às 10h47 e 17h47 (Paraguai), de graça. Lê sites públicos de vagas que permitem (respeita o robots.txt), carrega as vagas novas com texto próprio e passa pela lista «não publicar». Aprende sozinho quando você ou o Claude corrigem uma vaga dele (área, cidade, cargo) e com as regras que o Claude escreve. Para corrigir uma vaga do robô, basta editar ou retirar a vaga: a correção vira regra.</p>
+      <div id="robo-resumo" style="margin-top:12px"></div>
+      <h2 style="font-size:20px;margin:22px 0 10px">Últimas corridas</h2><div id="robo-execucoes" style="display:flex;flex-direction:column;gap:8px"></div>
+      <h2 style="font-size:20px;margin:22px 0 10px">Memória (regras)</h2><div id="robo-regras" style="display:flex;flex-direction:column;gap:6px"></div>
     </section>
     <section data-panel="sis" hidden>
       <h1 style="font-size:30px">Sistema</h1>
