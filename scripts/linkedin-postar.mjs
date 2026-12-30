@@ -104,17 +104,19 @@ if (MODO === 'individual') await individual(); else if (MODO === 'lote') await l
 async function lote() {
   const p = lotePendente[0];
   // Todo post lleva el aviso de retiro, también los lotes escritos antes de existir el aviso.
-  if (p && !p.texto.includes('Solicitar el retiro')) p.texto = p.texto.replace(/\n\n(#Paraguay[^\n]*)$/, `\n\n${RETIRO_VARIAS}\n\n$1`);
+  // (Salvo los posts que no son de vacancias, como el aviso del boletín: «aviso_retiro»: false.)
+  if (p && p.aviso_retiro !== false && !p.texto.includes('Solicitar el retiro')) p.texto = p.texto.replace(/\n\n(#Paraguay[^\n]*)$/, `\n\n${RETIRO_VARIAS}\n\n$1`);
   if (!p) { console.log('Lote: nenhum post pendente. Nada a fazer.'); process.exit(0); }
   const porId = new Map(noAr.map((j) => [j.id, j]));
+  p.vagas ||= [];
   const fora = p.vagas.filter((id) => !porId.has(id));
   if (fora.length) { console.error(`Lote ${p.chave}: ${fora.length} vaga(s) já não estão no ar (${fora.join(', ')}). Post não enviado.`); process.exit(1); }
   console.log(`Lote ${p.chave}: ${p.vagas.length} vagas${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${p.texto}\n`);
   if (ENSAIO) process.exit(0);
   try {
-    const urn = await postar({ id: p.chave, slug: p.chave, title: p.titulo.join(' '), city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, p.texto, `${base}/assets/img/linkedin/${encodeURIComponent(p.imagem)}`);
+    const urn = await postar({ id: p.chave, slug: p.chave, title: p.titulo.join(' '), city: 'Paraguay', link: p.link || `${base}/vacancias.html?utm_source=linkedin` }, p.texto, `${base}/assets/img/linkedin/${encodeURIComponent(p.imagem)}`);
     const em = new Date().toISOString();
-    for (const id of p.vagas) estado.publicadas[id] = { em, urn, slug: porId.get(id).slug, resumo: p.chave };
+    for (const id of p.vagas || []) estado.publicadas[id] = { em, urn, slug: porId.get(id).slug, resumo: p.chave };
     estado.resumos[p.chave] = { em, urn, vagas: p.vagas.length };
     await gravarEstado(estado);
     console.log(`Lote publicado: ${p.chave} -> ${urn}`);
