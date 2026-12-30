@@ -504,7 +504,8 @@ async function loadAll() {
 
 
 // ---------- Pedidos de retirada e lista «não publicar» ----------
-const ESTADO_PEDIDO = { removed: ['Retirada', 'tag-ok'], review: ['Esperando você (empresa cadastrada)', 'tag-orange'], restored: ['Desfeito: vaga devolvida', 'tag-violet'], archived: ['Arquivado sem retirar', ''] };
+const VERIFICACAO = { correo: ['E-mail do mesmo domínio do e-mail da vaga', 'tag-ok'], sitio: ['E-mail do mesmo domínio do link de candidatura', 'tag-ok'], nombre: ['Domínio do e-mail com o nome da empresa', 'tag-ok'], sin_prueba: ['E-mail não comprovado: confira antes de retirar', 'tag-warn'], empresa: ['Vaga de empresa cadastrada', 'tag-violet'] };
+const ESTADO_PEDIDO = { removed: ['Retirada', 'tag-ok'], review: ['Esperando você confirmar', 'tag-orange'], restored: ['Desfeito: vaga devolvida', 'tag-violet'], archived: ['Arquivado sem retirar', ''] };
 const TIPO_BLOQUEIO = { company: 'Empresa', email: 'E-mail', domain: 'Domínio' };
 async function loadRetiros() {
   const [pedidos, bloqueios] = await Promise.all([adminTakedowns(), adminBlocks()]);
@@ -515,7 +516,7 @@ async function loadRetiros() {
     return `<div class="card row" data-ped="${p.id}" style="border-left:5px solid ${p.status === 'review' ? '#F76707' : '#CBD5E1'}">
       <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:5px">
         <strong style="font-size:16px">${esc(p.job_title || 'Vaga apagada')}${p.job_company ? ` · ${esc(p.job_company)}` : ''}</strong>
-        <span class="tag ${cls}" style="align-self:flex-start">${esc(rotulo)}</span>
+        <span class="tags" style="align-self:flex-start"><span class="tag ${cls}">${esc(rotulo)}</span>${VERIFICACAO[p.verificacao] ? `<span class="tag ${VERIFICACAO[p.verificacao][1]}">${esc(VERIFICACAO[p.verificacao][0])}</span>` : ''}</span>
         <span style="font-size:14px">Pedido por <strong>${esc(p.contact_email)}</strong>${p.company_name ? `, da empresa «${esc(p.company_name)}»` : ''}</span>
         ${p.reason ? `<span style="font-size:14px;white-space:pre-line">Motivo: ${esc(p.reason)}</span>` : ''}
         ${p.blocks?.length ? `<span class="muted" style="font-size:13px">Bloqueado: ${p.blocks.map(esc).join(', ')}</span>` : ''}

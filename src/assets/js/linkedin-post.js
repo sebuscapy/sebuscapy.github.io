@@ -7,8 +7,8 @@ import { MODALITY, SIN_CIUDAD, placeName } from './job-view.js';
 export const FRASE = 'Nunca pagues por conseguir un empleo. ¡Publicar es gratis para las empresas y postularte es gratis para vos!';
 
 // Aviso de retiro (desde 30/12/2026): todo post en LinkedIn lo lleva.
-export const RETIRO = '¿Esta vacancia es suya y prefiere que no la publiquemos? En la página de la vacancia toque «Solicitar el retiro» y la sacamos en el momento.';
-export const RETIRO_VARIAS = '¿Alguna de estas vacancias es suya y prefiere que no la publiquemos? En la página de cada vacancia toque «Solicitar el retiro» y la sacamos en el momento.';
+export const RETIRO = '¿Esta vacancia es suya y prefiere que no la publiquemos? En la página de la vacancia toque «Solicitar el retiro» y la retiramos.';
+export const RETIRO_VARIAS = '¿Alguna de estas vacancias es suya y prefiere que no la publiquemos? En la página de cada vacancia toque «Solicitar el retiro» y la retiramos.';
 
 const keep = (s) => s;
 const hashtag = (s) => '#' + String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');

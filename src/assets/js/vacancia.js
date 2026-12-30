@@ -87,7 +87,7 @@ if (jobId) {
     const root = document.documentElement.dataset.root || '/';
     retiro.innerHTML = `<form class="report-form" id="form-retiro" style="margin-top:10px;border-color:#CBD5E1">
       <strong style="font-size:15px">${esc(t('Retirar esta vacancia de Se Busca PY'))}</strong>
-      <span style="font-size:13px">${esc(t('La vacancia sale del sitio en el momento y no volvemos a publicar vacancias de su empresa o de su correo.'))}</span>
+      <span style="font-size:13px">${esc(t('Con el correo de la empresa (del mismo dominio que la vacancia o que el sitio de la empresa), la vacancia sale del sitio en el momento. Con otro correo, el equipo confirma el pedido antes de retirarla.'))}</span>
       <label class="f" style="flex-direction:column;align-items:stretch;gap:4px;font-weight:600">${esc(t('Su correo'))}<input class="input" name="email" type="email" required maxlength="200" autocomplete="email"></label>
       <label class="f" style="flex-direction:column;align-items:stretch;gap:4px;font-weight:600">${esc(t('Empresa o consultora (opcional)'))}<input class="input" name="empresa" maxlength="120" autocomplete="organization"></label>
       <textarea name="motivo" rows="2" maxlength="1000" aria-label="${esc(t('Motivo (opcional)'))}" placeholder="${esc(t('Motivo (opcional)'))}"></textarea>
@@ -102,7 +102,9 @@ if (jobId) {
       try {
         const r = await requestTakedown(jobId, f.email.value.trim(), f.empresa.value.trim(), f.motivo.value.trim());
         const publicar = `<a href="${root}empresa/registro.html" style="font-weight:700">${esc(t('Prefiero publicar yo mismo/a, con mis datos'))}</a>`;
-        retiro.innerHTML = r === 'review'
+        retiro.innerHTML = r === 'pending'
+          ? `<div class="status-ok" role="status" style="margin-top:10px"><strong style="display:block;font-size:15px">${esc(t('Pedido recibido'))}</strong>${esc(t('No pudimos comprobar que el correo sea de la empresa de esta vacancia, así que el equipo confirma el pedido y la retira lo antes posible. Si quiere que salga en el momento, envíe el pedido desde el correo de la empresa.'))}</div>`
+          : r === 'review'
           ? `<div class="status-ok" role="status" style="margin-top:10px"><strong style="display:block;font-size:15px">${esc(t('Pedido recibido'))}</strong>${esc(t('Esta vacancia fue publicada por una empresa registrada. El equipo confirma el pedido y la retira.'))}</div>`
           : `<div class="status-ok" role="status" style="margin-top:10px"><strong style="display:block;font-size:15px">${esc(t('Listo: la vacancia fue retirada'))}</strong>${esc(t('No vamos a volver a publicar vacancias de su empresa ni de su correo. Disculpe la molestia.'))}<br><br>${esc(t('Si en algún momento quiere difundir sus vacancias a su manera, puede publicarlas gratis y editarlas cuando quiera.'))} ${publicar}</div>`;
       } catch (err) {
