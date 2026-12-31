@@ -879,6 +879,66 @@
       "em": "2026-12-31T00:05:09.234Z",
       "urn": "make-2026-12-31T00:05:09.234Z",
       "slug": "analista-de-documents-export-asuncion-66c66d"
+    },
+    "a692ce4c-6d41-4065-9617-aea32ba2bb96": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "especialista-bim-mecanico-remoto-asuncion-a692ce",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "eaa0c0c0-5edd-4786-ba1c-18e8ef1fe343": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "ingeniero-a-de-aplicaciones-llm-remoto-ciudad-del-este-eaa0c0",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "5b6af98a-b022-4826-9e1f-e0131a796ebd": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "vendedor-a-de-motos-y-scooters-sucursal-san-lorenzo-san-lorenzo-5b6af9",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "d579e1e6-da51-401a-8ddd-0be7ca587fbe": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "asistente-comercial-repuestos-y-accesorios-asuncion-d579e1",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "ba40564b-d11a-415b-926d-e7f730c134e3": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "ingeniero-a-de-planificacion-concepcion-ba4056",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "80d575eb-68e9-4f2e-97a4-a35e7c738cc9": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "especialista-informatico-ciudad-del-este-80d575",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "20e3c94e-b7e0-49bf-97b9-8118f4bdcb10": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "cadista-asistente-sig-bim-asuncion-20e3c9",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "0cdf7b35-3b6b-4e49-bee0-9ccf92ba3628": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "ingeniero-a-de-procesos-trainee-asuncion-0cdf7b",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "dd2fc48e-f999-4970-af73-b324815e88d8": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "gestor-a-de-archivo-ciudad-del-este-dd2fc4",
+      "resumo": "2026-12-30-resumo-noite"
+    },
+    "99ced4b7-cfd1-48d5-aac8-3f8bfa7f9714": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
+      "slug": "influencer-manager-asuncion-99ced4",
+      "resumo": "2026-12-30-resumo-noite"
     }
   },
   "resumos": {
@@ -950,6 +1010,11 @@
     "2026-12-30-resumo-manha": {
       "em": "2026-12-30T19:30:15.599Z",
       "urn": "make-2026-12-30T19:30:15.598Z",
+      "vagas": 10
+    },
+    "2026-12-30-resumo-noite": {
+      "em": "2026-12-31T13:00:17.007Z",
+      "urn": "make-2026-12-31T13:00:17.007Z",
       "vagas": 10
     }
   }
