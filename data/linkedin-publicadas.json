@@ -959,6 +959,66 @@
       "em": "2026-12-31T18:35:14.119Z",
       "urn": "make-2026-12-31T18:35:14.119Z",
       "slug": "operador-de-maquinaria-ciudad-del-este-734537"
+    },
+    "93f66ebe-7325-4c09-8055-09730a486649": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "asistente-administrativo-contratos-asuncion-93f66e",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "e4ac0964-3ec3-41c6-9b66-7e42daaba0c5": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "temporary-b2b-transaction-review-specialist-asuncion-e4ac09",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "7bf2e0a7-0f99-4d96-9e10-651ebafffdad": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "b2b-customer-onboarding-success-specialist-asuncion-7bf2e0",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "12cb1f27-1001-4223-b539-1962887f57ff": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "senior-security-engineer-asuncion-12cb1f",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "8b75bf73-4781-481e-8f0d-cd9b6a88ce72": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "hr-business-partner-asuncion-8b75bf",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "5abfea24-846f-4f2f-a2a8-ad1dd67f75b4": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "senior-ppc-manager-remote-latam-only-82021-asuncion-5abfea",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "761c3df4-a979-4425-8876-6f642e190e18": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "senior-devops-engineer-asuncion-761c3d",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "06938c9b-179c-4278-a036-d73701c890b7": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "product-owner-asuncion-06938c",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "4c2f23f8-f773-473f-8dce-df9fecff5df0": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "customer-success-coordinator-asuncion-4c2f23",
+      "resumo": "2026-12-31-resumo-manha"
+    },
+    "cff75a54-e03a-4dbb-bea8-0ee471fdf562": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
+      "slug": "senior-qa-engineer-automation-remote-latam-asuncion-cff75a",
+      "resumo": "2026-12-31-resumo-manha"
     }
   },
   "resumos": {
@@ -1035,6 +1095,11 @@
     "2026-12-30-resumo-noite": {
       "em": "2026-12-31T13:00:17.007Z",
       "urn": "make-2026-12-31T13:00:17.007Z",
+      "vagas": 10
+    },
+    "2026-12-31-resumo-manha": {
+      "em": "2026-12-31T19:30:11.143Z",
+      "urn": "make-2026-12-31T19:30:11.143Z",
       "vagas": 10
     }
   }
