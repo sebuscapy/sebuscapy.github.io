@@ -801,4 +801,10 @@ export default {
 "Ver el retrato del mercado": "Ver o retrato do mercado",
 "(hora de Paraguay)": "(hora do Paraguai)",
 "Retrato del mercado laboral en Paraguay: quién contrata y dónde | Se Busca PY": "Retrato do mercado de trabalho no Paraguai: quem contrata e onde | Se Busca PY",
+"Currículum": "Currículo",
+"Guía": "Guia",
+"Más opciones de vacancias": "Mais opções de vagas",
+"Más opciones de currículum": "Mais opções de currículo",
+"Más opciones de la guía": "Mais opções do guia",
+"Más opciones para empresas": "Mais opções para empresas",
 };

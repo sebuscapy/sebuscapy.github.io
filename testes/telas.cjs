@@ -428,6 +428,40 @@ const titulo = (t) => { secao = t; };
   ok('Analista pode publicar vaga retida', await p.locator('[data-publish]').first().isVisible().catch(() => false));
   await p.context().close();
 
+  titulo('Menu do topo');
+  p = await nova();
+  await p.goto(`${BASE}/calculadora.html?demo&lang=pt`); await p.waitForTimeout(600);
+  const sub = (k) => p.locator(`#sub-${k}`);
+  ok('Listas começam fechadas', !(await sub('vacancias').isVisible()) && !(await sub('guia').isVisible()));
+  await p.hover('[data-nav=vacancias].nav-titulo'); ok('Passar o mouse abre a lista em português', /Minhas vagas salvas/.test(await sub('vacancias').innerText()));
+  await p.hover('[data-nav=guia].nav-titulo'); ok('Passar a outro título troca a lista', await sub('guia').isVisible() && !(await sub('vacancias').isVisible()));
+  await p.locator('#sub-guia a').nth(2).hover(); await p.waitForTimeout(350); ok('A lista continua aberta com o mouse nela', await sub('guia').isVisible());
+  await p.click('[aria-controls=sub-guia]'); ok('Clicar na seta com o mouse não fecha', await sub('guia').isVisible());
+  ok('Marca a página atual', (await p.locator('#sub-guia [aria-current=page]').innerText()) === 'Calculadora de salário');
+  await p.mouse.move(600, 700); await p.waitForTimeout(400); ok('Tirar o mouse fecha', !(await sub('guia').isVisible()));
+  await p.focus('[aria-controls=sub-curriculum]'); await p.keyboard.press('Enter'); ok('Teclado abre', await sub('curriculum').isVisible());
+  await p.keyboard.press('Tab'); await p.keyboard.press('Escape'); ok('Esc fecha e devolve o foco à seta', !(await sub('curriculum').isVisible()) && (await p.evaluate(() => document.activeElement.getAttribute('aria-controls'))) === 'sub-curriculum');
+  for (const lang of ['es', 'pt']) for (const w of [1061, 1100, 1181, 1280]) { await p.setViewportSize({ width: w, height: 800 }); await p.goto(`${BASE}/?demo&lang=${lang}`); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); return [document.documentElement.scrollWidth - innerWidth, q('.brand').right, q('.nav').left, q('.nav').right, q('.head-actions').left, q('.site-header .bar').height]; });
+    ok(`Cabe em ${w}px (${lang})`, r[0] <= 0 && r[1] <= r[2] && r[3] <= r[4] && r[5] < 80, r.join()); }
+  await p.hover('[data-nav=empresas].nav-titulo'); await p.click('[data-nav=empresas].nav-titulo'); await p.waitForURL(/empresas\.html/); ok('Clicar no título entra na página', true);
+  await p.context().close();
+  p = await nova({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  await p.goto(`${BASE}/?demo&lang=es`); await p.waitForTimeout(600);
+  await p.tap('[data-nav=vacancias].nav-titulo'); await p.waitForTimeout(200); ok('Tablet: tocar o título abre sem sair da página', await sub('vacancias').isVisible() && !/vacancias\.html/.test(p.url()));
+  await p.tap('[aria-controls=sub-vacancias]'); ok('Tablet: tocar de novo fecha', !(await sub('vacancias').isVisible()));
+  await p.tap('[aria-controls=sub-guia]'); await p.tap('#sub-guia a >> nth=1'); await p.waitForURL(/calculadora/); ok('Tablet: tocar num item entra na página', true);
+  await p.context().close();
+  p = await nova({ ...devices['iPhone SE'] });
+  await p.goto(`${BASE}/?demo&lang=es`); await p.waitForTimeout(600); await p.tap('.menu-btn');
+  ok('Celular: grupos fechados', !(await p.locator('#menu-movil a', { hasText: 'Retrato del mercado' }).isVisible()));
+  for (const g of await p.locator('#menu-movil summary').all()) await g.tap();
+  await p.evaluate(() => scrollTo(0, 200)); await p.waitForTimeout(100); // passa a faixa do modo demonstração, que não existe no site real
+  const m = await p.evaluate(() => { const e = document.getElementById('menu-movil'); e.scrollTop = 9999; return [e.getBoundingClientRect().bottom - innerHeight, e.scrollHeight - e.clientHeight, document.documentElement.scrollWidth - innerWidth]; });
+  ok('Celular: tudo aberto, o menu rola dentro da tela', m[0] <= 1 && m[1] > 0 && m[2] <= 0, m.join());
+  await p.locator('#menu-movil a', { hasText: 'Retrato del mercado' }).tap(); await p.waitForURL(/mercado/); ok('Celular: tocar num item entra na página', true);
+  await p.context().close();
+
   await b.close();
   let atual = '';
   for (const x of res) { if (x.secao !== atual) { atual = x.secao; console.log('\n' + atual); } console.log(`  ${x.ok ? 'OK   ' : 'FALHA'} ${x.nome}${!x.ok && x.det ? '  [' + String(x.det).slice(0, 160) + ']' : ''}`); }

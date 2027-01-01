@@ -31,6 +31,38 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalador 
 addEventListener('appinstalled', () => { instalador = null; verInstalar(); });
 document.addEventListener('click', (e) => { if (!e.target.closest?.('[data-instalar]') || !instalador) return; const i = instalador; instalador = null; i.prompt(); verInstalar(); });
 
+// Menú de arriba: cada título abre su lista al pasar el mouse; con el dedo o el teclado, al tocar. Un clic de mouse en el título entra a la página.
+function menuArriba() {
+  const grupos = [...document.querySelectorAll('.nav-grupo')];
+  let tactil = false, espera;
+  const abrir = (g) => { clearTimeout(espera); grupos.forEach((x) => { x.classList.toggle('abierto', x === g); x.querySelector('.nav-flecha').setAttribute('aria-expanded', String(x === g)); }); };
+  document.addEventListener('pointerdown', (e) => { tactil = e.pointerType !== 'mouse'; if (!e.target.closest?.('.nav-grupo')) abrir(null); }, true);
+  document.addEventListener('keydown', (e) => {
+    tactil = false;
+    const g = grupos.find((x) => x.classList.contains('abierto'));
+    if (e.key !== 'Escape' || !g) return;
+    if (g.contains(document.activeElement)) g.querySelector('.nav-flecha').focus();
+    abrir(null);
+  });
+  grupos.forEach((g) => {
+    const abierto = () => g.classList.contains('abierto');
+    g.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abrir(g); });
+    g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { clearTimeout(espera); espera = setTimeout(() => { if (abierto()) abrir(null); }, 220); } });
+    g.addEventListener('focusout', (e) => { if (e.relatedTarget && !g.contains(e.relatedTarget) && abierto()) abrir(null); });
+    // e.detail es 0 con el teclado; con el mouse la lista ya está abierta y el clic no debe cerrarla.
+    g.querySelector('.nav-flecha').addEventListener('click', (e) => abrir((tactil || e.detail === 0) && abierto() ? null : g));
+    g.querySelector('.nav-titulo').addEventListener('click', (e) => { if (tactil && e.detail !== 0) { e.preventDefault(); abrir(abierto() ? null : g); } });
+  });
+  // Marca la página actual dentro de las listas.
+  const limpio = (u) => u.replace(/(index)?\.html$/, '');
+  document.querySelectorAll('.nav-panel a, .mobile-nav details a').forEach((a) => {
+    if (a.hash || limpio(a.pathname) !== limpio(location.pathname)) return;
+    a.setAttribute('aria-current', 'page');
+    a.closest('.nav-grupo')?.querySelector('.nav-titulo').classList.add('actual');
+    const d = a.closest('details'); if (d) d.open = true;
+  });
+}
+
 export function boot({ page } = {}) {
   sessionLinks();
   initLang();
@@ -40,6 +72,7 @@ export function boot({ page } = {}) {
   btn?.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu?.classList.contains('open')) { setMenu(false); btn.focus(); } });
   document.addEventListener('click', (e) => { if (menu?.classList.contains('open') && !menu.contains(e.target) && !btn.contains(e.target)) setMenu(false); });
+  menuArriba();
   if (page) document.querySelectorAll(`[data-nav="${page}"]`).forEach((a) => a.setAttribute('aria-current', 'page'));
   if (DEMO && new URLSearchParams(location.search).has('demo')) {
     const b = document.createElement('div');
