@@ -804,6 +804,16 @@ r = await um(anon, `select newsletter_inscrever('Leitor@Exemplo.com.py', array['
 const nl_1 = await um(null, `select * from newsletter_inscritos where email = 'leitor@exemplo.com.py'`);
 ok('Visitante se inscreve: fica pendente até confirmar', r?.x === 'ok' && nl_1?.status === 'pendente');
 ok('Só cidades e áreas válidas ficam gravadas', JSON.stringify(nl_1?.cidades) === JSON.stringify(['Asunción', 'Remoto']) && JSON.stringify(nl_1?.areas) === JSON.stringify(['Ventas']), JSON.stringify(nl_1));
+const chamadas = async () => (await um(null, `select count(*)::int n from net.chamadas where url like '%newsletter.yml%'`)).n;
+ok('A confirmação sai na hora, sem esperar a verificação', (await chamadas()) === 1, `n=${await chamadas()}`);
+await um(anon, `select newsletter_inscrever('outra@exemplo.com.py', '{}', '{}', 'es') x`);
+ok('Segunda inscrição no mesmo minuto não repete a chamada', (await chamadas()) === 1);
+await sys(`update agendador.newsletter_estado set disparado_em = now() - interval '1 minute'`); await sys('select agendador.newsletter_verificar()');
+ok('Um minuto depois, a verificação recolhe quem ficou esperando', (await chamadas()) === 2);
+await sys(`update newsletter_inscritos set criado_em = now() - interval '11 minutes' where email = 'outra@exemplo.com.py'`);
+await sys(`update agendador.newsletter_estado set disparado_em = now() - interval '2 minutes'`); await sys('select agendador.newsletter_verificar()');
+ok('Se o envio está falhando, não insiste a cada minuto', (await chamadas()) === 2);
+await sys(`delete from newsletter_inscritos where email = 'outra@exemplo.com.py'`);
 ok('Confirmação pendente faz a base chamar o GitHub', (await um(null, 'select agendador.newsletter_motivo() m'))?.m === 'confirmacao');
 ok('Visitante não lê a lista de inscritos', !!(await como(anon, 'select * from newsletter_inscritos')).erro);
 ok('Empresa comum também não', !!(await como({ ...a, aal: 'aal1' }, 'select * from newsletter_inscritos')).erro);
@@ -840,7 +850,7 @@ ok('Freio: inscrições em massa param depois de 60 por hora', (await um(null, `
 for (const { command } of (await sys(`select command from cron.job where command like '%agendador.disparar(%'`)).rows)
   ok(`Tarefa do pg_cron aceita: ${command}`, !(await sys(command)).erro);
 ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.disparar('newsletter.yml')`)).erro);
-ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
+ok('A base verifica o boletim a cada minuto', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '* * * * *'`)).count);
 await sys(`delete from newsletter_inscritos`);
 
 titulo('Página inicial automática e vagas encerradas');
