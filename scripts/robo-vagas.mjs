@@ -5,6 +5,7 @@
 // y al terminar deja en robo_execucoes lo que hizo y lo que no entendió, para que Claude le enseñe.
 //
 // Uso: SUPABASE_DB_URL=... node scripts/robo-vagas.mjs        (ROBO_ENSAIO=true: no escribe vacancias)
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
 const UA = 'SeBuscaPYBot/1.0 (+https://sebuscapy.github.io/legal.html)';
@@ -37,6 +38,13 @@ const AREA_RE = regra('area').map((r) => ({ r, re: re(r.padrao) })).filter((x) =
 const IGN_TITULO = regra('ignorar_titulo').map((r) => ({ r, re: re(r.padrao) })).filter((x) => x.re);
 const FONTES_OFF = new Set(regra('fonte_off').map((r) => r.padrao));
 const usa = (r) => r && usadas.add(r.id);
+
+// Sitios propios de las empresas: las que faltan en la tabla se agregan; lo que ya está (revisado por Claude o el equipo) no se toca.
+try {
+  const sitios = JSON.parse(await readFile(new URL('../data/empresas-sitios.json', import.meta.url), 'utf8'));
+  await q(`insert into empresas_sitios (empresa, sitio, vacancias, lectura, nota, revisado_em) select e, s, v, l, n, case when l <> 'pendiente' then now() end
+    from jsonb_to_recordset($1) x(empresa text, sitio text, vacancias text, lectura text, nota text), lateral (select x.empresa e, x.sitio s, x.vacancias v, x.lectura l, x.nota n) y on conflict (empresa) do nothing`, [JSON.stringify(sitios)]);
+} catch (err) { erros.push(`lista de empresas: ${err.message}`); }
 
 const cidades = (await q(`select name from cities`)).map((r) => r.name);
 const CIDADE_POR_NORM = new Map(cidades.map((c) => [norm(c), c]));
