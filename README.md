@@ -9,6 +9,8 @@ Sitio gratuito de vacancias de trabajo en las 263 ciudades del Paraguay, en espa
   - `Robô de vacancias`: a las 10h47 y 17h47 (Paraguay) lee fuentes públicas que lo permiten (respeta robots.txt) y carga vacancias nuevas con texto propio. Tiene memoria en la base (`robo_regras`, `robo_correcoes`, `robo_execucoes`): aprende de cada corrección y de las reglas que le enseña Claude. También lee los portales de vacancias de las propias empresas (reglas «fonte» con tipo «empresa»; la lista de sitios está en `empresas_sitios`): cierra las que salen del sitio y renueva las que siguen abiertas. Panel: pestaña «Robô de vagas».
   - `Copia de seguridad`: todos los días a las 03:00, cifrada, restaurada en una base descartable para comprobarla y guardada 30 días.
 
+- **Empresas que reciben currículums** (`enviar-curriculum.html`): la lista se edita en `data/empresas-curriculum.json`; al compilar se revisan enlaces, correos y traducciones.
+
 ## Probar en tu computadora
 
 ```

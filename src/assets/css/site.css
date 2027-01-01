@@ -309,3 +309,16 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 @media (pointer:coarse){.btn-sm{min-height:44px}.lang button{min-height:44px;min-width:44px}}
 /* Guía en la portada: los botones largos bajan de línea en el celular en vez de salirse. */
 .guia-txt .btn{white-space:normal;text-align:left;padding-top:10px;padding-bottom:10px}
+
+/* Empresas que reciben currículums */
+.cv-filtros{display:flex;flex-direction:column;gap:14px;margin:22px 0 16px}
+.cv-filtros .input-search{max-width:420px}
+.cv-filtros h2{font-size:22px;font-weight:800;margin-top:6px}
+.cv-filtros .chip[aria-pressed="true"]{background:var(--navy);color:#fff}
+.cv-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px}
+.cv-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;scroll-margin-top:90px}
+.cv-card:target{border-color:var(--orange);box-shadow:0 0 0 2px var(--orange)}
+.cv-top{display:flex;gap:14px;align-items:center}
+.cv-top h3{font-size:18px;line-height:1.2}.cv-top .muted{font-size:14px}
+.cv-nota{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.cv-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Empresas que reciben currículums en Paraguay | Se Busca PY</title>
+<meta name="description" content="{{cv_total}} empresas de Paraguay que reciben currículums todo el año. Entrá directo al formulario o al correo oficial de cada una. Gratis.">
+<link rel="canonical" href="{{site}}/enviar-curriculum.html">
+</head>
+<body>
+<!--#header-->
+<main id="contenido" tabindex="-1">
+  <section class="band grain web-dark" style="position:relative;overflow:hidden">
+    <div class="wrap" style="padding-top:clamp(36px,5vw,64px);padding-bottom:clamp(30px,4vw,48px);position:relative">
+      <h1 style="max-width:760px;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1;letter-spacing:-.03em" data-i18n>Empresas que reciben tu currículum</h1>
+      <p style="margin:18px 0 0;max-width:660px;font-size:18px;line-height:1.6;color:#D6DEEE" data-i18n>Estas empresas guardan currículums para futuras contrataciones. Elegí una y entrá directo a su formulario o a su correo oficial.</p>
+      <button class="btn" type="button" data-compartir style="margin-top:20px;color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.4)" data-i18n>Compartir esta lista</button>
+    </div>
+  </section>
+  <div class="edge edge-navy" aria-hidden="true"></div>
+  <div class="wrap" style="padding-top:28px;padding-bottom:72px">
+    <div class="alert alert-warn"><span><strong data-i18n>No son vacancias abiertas.</strong> <span data-i18n>La empresa te llama si aparece un puesto para tu perfil. El currículum va directo a ella: Se Busca PY no lo recibe ni lo guarda. Nunca pagues para postularte.</span></span></div>
+    <div class="cv-filtros">
+      <label class="input-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6478" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="cv-buscar" placeholder="Buscar empresa" aria-label="Buscar empresa" data-i18n-ph data-i18n-aria></label>
+      <div class="chips">{{cv_rubros}}</div>
+      <h2 id="cv-conteo" aria-live="polite">{{cv_total}} empresas</h2>
+    </div>
+    <ul class="cv-grid">
+{{cv_lista}}
+    </ul>
+    <p id="cv-vacio" class="empty" hidden data-i18n>No encontramos esa empresa en la lista.</p>
+    <p class="muted" style="margin:28px 0 0;font-size:14px;line-height:1.6"><span data-i18n>Los enlaces y correos salen del sitio oficial de cada empresa. Se Busca PY no tiene relación con ellas.</span> <a href="#contacto" data-i18n>¿Algo cambió o preferís que tu empresa no aparezca? Avisanos.</a></p>
+  </div>
+  <dialog id="d-correo" aria-labelledby="t-correo" style="width:min(520px,92vw);border:0;border-radius:18px;padding:24px;color:#10204A">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h2 id="t-correo" style="margin:0;font-size:22px;font-weight:800"></h2>
+      <div style="background:#FFF1E6;border:1px solid #FDBA74;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:14px;font-weight:600" data-i18n>Enviá tu currículum a este correo</span>
+        <strong id="correo" style="font-size:18px;overflow-wrap:anywhere;user-select:all"></strong>
+        <button class="btn btn-dark btn-sm" type="button" id="copiar-correo" style="align-self:flex-start">Copiar correo</button>
+        <span style="font-size:13px;color:#7C2D12"><span data-i18n>Asunto sugerido</span>: <span id="asunto"></span></span>
+      </div>
+      <div class="mail-options"><a class="btn btn-line mail-gmail" id="m-gmail" target="_blank" rel="noopener nofollow" data-i18n>Abrir en Gmail</a><a class="btn btn-line" id="m-outlook" target="_blank" rel="noopener nofollow" data-i18n>Abrir en Outlook.com</a><a class="btn btn-line" id="m-yahoo" target="_blank" rel="noopener nofollow" data-i18n>Abrir en Yahoo Mail</a><a class="btn btn-line mail-app" id="m-app" data-i18n>Abrir mi app de correo</a></div>
+      <p style="margin:0;font-size:13px;font-weight:600;color:#9A3412" data-i18n>No te olvides de adjuntar el currículum antes de enviar.</p>
+      <form method="dialog"><button class="btn btn-line btn-sm" data-i18n>Cerrar</button></form>
+    </div>
+  </dialog>
+</main>
+<!--#footer-->
+<script type="module" src="assets/js/curriculum.js"></script>
+</body>
+</html>
