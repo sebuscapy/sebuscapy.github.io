@@ -187,3 +187,5 @@ function pintarVacancias() {
 $('#cv-buscar-vac').addEventListener('click', buscarVacancias);
 cerca.querySelector('input').addEventListener('change', buscarVacancias);
 document.addEventListener('langchange', () => { if (ver) mostrar(ver); pintarVacancias(); });
+// Con internet lenta se puede elegir el archivo antes de que cargue esta parte: se lee igual.
+if (archivo.files[0]) { subir(archivo.files[0]); archivo.value = ''; }
