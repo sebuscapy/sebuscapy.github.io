@@ -1,12 +1,14 @@
 // Robô de vacancias de Se Busca PY: corre en GitHub Actions (gratis), sin depender de nadie.
 // Lee fuentes públicas que lo permiten (respeta robots.txt), arma cada vacancia con un texto propio
-// (nunca copia la descripción) y la carga en la base. Tiene memoria: antes de empezar lee las reglas de
+// (nunca copia la descripción) y la carga en la base. Después abre cada anuncio y una IA gratis escribe un resumen propio
+// con las tareas y los requisitos (función texto-vaga); si no puede, queda el texto corto y se intenta en otra corrida. Tiene memoria: antes de empezar lee las reglas de
 // robo_regras (lo que Claude y el equipo le enseñaron y lo que aprendió solo de las correcciones),
 // y al terminar deja en robo_execucoes lo que hizo y lo que no entendió, para que Claude le enseñe.
 //
 // Uso: SUPABASE_DB_URL=... node scripts/robo-vagas.mjs        (ROBO_ENSAIO=true: no escribe vacancias)
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { textoAnuncio } from './texto-anuncio.mjs';
 
 const UA = 'SeBuscaPYBot/1.0 (+https://sebuscapy.github.io/legal.html)';
 const ENSAIO = process.env.ROBO_ENSAIO === 'true';
@@ -14,6 +16,9 @@ const DIAS = Number(process.env.ROBO_DIAS ?? 20);          // antigüedad máxim
 const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 80);      // vacancias nuevas por corrida
 const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 60);  // ídem, para los sitios propios de las empresas (cuenta aparte)
 const DIAS_EMPRESA = 90;                                    // en el sitio de la empresa, lo que sigue en la lista sigue abierto
+const SOLO_TEXTOS = process.env.ROBO_SO_TEXTOS === 'true';    // no busca vacancias nuevas: solo mejora los textos
+const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 16 : 120));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
+const PAUSA_IA_MS = 9000;                                   // el cupo gratis permite 15 pedidos por minuto
 const PAUSA_MS = Number(process.env.ROBO_PAUSA_MS ?? 2500); // entre pedidos al mismo sitio
 const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
 
@@ -90,14 +95,17 @@ async function permitido(url) {
   for (const r of await robots(u.origin)) if (casa(path, r.path) && (!melhor || r.path.length > melhor.path.length || (r.path.length === melhor.path.length && r.allow))) melhor = r;
   return !melhor || melhor.allow;
 }
+const paginas = new Map();   // páginas ya leídas en esta corrida: el resumen no las pide de nuevo
 async function baixar(url) {
+  if (paginas.has(url)) return paginas.get(url);
   if (!(await permitido(url))) throw Object.assign(new Error(`robots.txt no permite ${url}`), { robots: true });
   const host = new URL(url).host, espera = (ultimo.get(host) || 0) + PAUSA_MS - Date.now();
   if (espera > 0) await sleep(espera);
   ultimo.set(host, Date.now());
   const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-PY,es;q=0.9' }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`HTTP ${r.status} en ${url}`);
-  return r.text();
+  const h = await r.text(); paginas.set(url, h);
+  return h;
 }
 const txt = (h) => String(h ?? '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&#(x[0-9a-f]+|\d+);/gi, (m, n) => { const c = /^x/i.test(n) ? parseInt(n.slice(1), 16) : +n; return c > 31 && c < 0x110000 ? String.fromCodePoint(c) : ' '; }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -312,7 +320,7 @@ for (const r of ja) anota(r.title, r.source_company, r.city);
 let novas = 0, novasEmpresas = 0;
 const fechadas = [];
 const inserir = [];
-for (const fonte of FONTES) {
+for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
   if (FONTES_OFF.has(fonte.id)) { conta(fonte.id, 'fuente_desactivada'); continue; }
   const gen = fonte.tipo === 'buscotrabajo' ? buscoTrabajo(fonte) : fonte.tipo === 'empresa' ? sitioEmpresa(fonte) : jsonld(fonte);
   let daFonte = 0;
@@ -372,8 +380,51 @@ for (const x of inserir) {
   } catch (err) { erros.push(`${x.fonte.id} «${x.titulo}»: ${err.message}`); conta(x.fonte.id, 'error_al_cargar'); }
 }
 
+// ---------------------------------------------------------------- resumen de cada vacancia
+// Toma las publicadas que tienen solo el texto corto (las nuevas primero), lee el anuncio y pide el resumen. LinkedIn no se lee.
+const FN = (await readFile(new URL('../src/assets/js/config.js', import.meta.url), 'utf8')).match(/SUPABASE_URL: '([^']+)'/)?.[1];
+const muestras = [];
+async function resumirAnuncios() {
+  const lecciones = regra('licao').filter((r) => /^texto\b/i.test(r.padrao)).map((r) => { usa(r); return r.valor; });
+  const hoy = (await q(`select count(*)::int n from jobs where ingest_meta->'texto'->>'em' > to_char(now() at time zone 'utc' - interval '20 hours', 'YYYY-MM-DD"T"HH24:MI')`))[0].n;
+  const limite = ENSAIO ? MAX_TEXTOS : Math.max(0, MAX_TEXTOS - hoy);
+  const filas = await q(`select id, title, source_company, city, modality, source_name, source_url, coalesce((ingest_meta->'texto'->>'intentos')::int, 0) intentos from (
+      select *, row_number() over (partition by source_name order by created_at desc) rn from jobs
+      where status = 'published' and source = 'daily' and expires_at > now() and source_url is not null and source_url !~ 'linkedin\.com' and description ~ 'postulación están en el anuncio original'
+        and coalesce(ingest_meta->'texto'->>'estado', '') not in ('sin_datos', 'otro_pais', 'alerta') and coalesce((ingest_meta->'texto'->>'intentos')::int, 0) < 3) j
+    order by ${ENSAIO ? 'rn, source_name' : `(source_name = 'Busco Trabajo Paraguay'), created_at desc`} limit $1`, [limite]);
+  let seguidos = 0;
+  for (const v of filas) {
+    let r, texto = '';
+    const t0 = Date.now();
+    try {
+      const h = await baixar(v.source_url);
+      texto = textoAnuncio(h, jobPosting(h));
+      if (texto.length < 80) r = { estado: 'sin_datos', motivo: 'página sin texto' };
+      else {
+        const [p] = await q(`insert into robo_textos (anuncio) values ($1) returning id`, [JSON.stringify({ titulo: v.title, empresa: v.source_company, ciudad: v.modality === 'remoto' ? '' : v.city, modalidad: v.modality, texto, lecciones })]);
+        const resp = await fetch(`${FN}/functions/v1/texto-vaga`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pase: p.id }), signal: AbortSignal.timeout(140000) });
+        r = await resp.json().catch(() => ({ estado: 'error', motivo: `HTTP ${resp.status}` }));
+        if (r.estado === 'error') { if (++seguidos >= 3) { erros.push(`resúmenes: la IA no responde (${r.motivo})`); break; } } else seguidos = 0;
+      }
+    } catch (err) { r = { estado: err.robots ? 'sin_datos' : 'sin_pagina', motivo: err.message }; }
+    if (r.estado === 'listo' && (await q(`select cardinality(job_flag_words($1)) n`, [`${v.title} ${r.descripcion} ${r.requisitos || ''}`]))[0].n) r.estado = 'alerta';   // palabras de riesgo: lo mira el equipo
+    conta('textos', r.estado);
+    if (['otro_pais', 'alerta', 'reprobado', 'sin_pagina'].includes(r.estado)) pendentes.push({ tipo: 'texto', estado: r.estado, motivo: r.motivo || undefined, titulo: v.title, empresa: v.source_company, url: v.source_url });
+    if (ENSAIO) muestras.push({ fuente: v.source_name, titulo: v.title, url: v.source_url, texto, ...r });
+    else if (r.estado !== 'error') {
+      const meta = JSON.stringify({ texto: { estado: r.estado, em: new Date().toISOString(), intentos: v.intentos + 1 } });
+      if (r.estado === 'listo') await q(`update jobs set description = $2, requirements = coalesce($3, requirements), ingest_meta = coalesce(ingest_meta, '{}') || $4::jsonb where id = $1 and description ~ 'postulación están en el anuncio original'`, [v.id, r.descripcion, r.requisitos, meta]);
+      else await q(`update jobs set ingest_meta = coalesce(ingest_meta, '{}') || $2::jsonb where id = $1`, [v.id, meta]);
+    }
+    await sleep(Math.max(0, PAUSA_IA_MS - (Date.now() - t0)));
+  }
+  await q(`delete from robo_textos where criado_em < now() - interval '1 hour'`);
+}
+try { await resumirAnuncios(); } catch (err) { erros.push(`resúmenes: ${err.message}`); }
+
 if (usadas.size) await q(`update robo_regras set usos = usos + 1, ultimo_uso = now() where id = any($1)`, [[...usadas]]);
-await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
+await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(ENSAIO ? { ...resumo, muestras } : resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
 console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, cerradas: fechadas.length, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, por_fuente: resumo, errores: erros }, null, 2));
 await db.end();
 process.exit(erros.length && !cargadas && !ENSAIO ? 1 : 0);
