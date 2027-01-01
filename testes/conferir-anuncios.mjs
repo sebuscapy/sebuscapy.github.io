@@ -1,5 +1,5 @@
 // Regras da conferência dos anúncios originais. Uso: node testes/conferir-anuncios.mjs
-import { veredicto } from '../scripts/conferir-anuncios.mjs';
+import { veredicto, nota } from '../scripts/conferir-anuncios.mjs';
 const u = 'https://x.py/ofertas/vendedor-1', dia = 864e5, ld = (d) => `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', validThrough: new Date(Date.now() + d * dia).toISOString() })}</script>`;
 const casos = [
   ['404 fecha', { status: 404 }, true], ['410 fecha', { status: 410 }, true],
@@ -17,4 +17,6 @@ const casos = [
 ];
 let mal = 0;
 for (const [nome, r, esperado] of casos) { const v = veredicto({ pedida: u, final: u, ...r }); const ok = esperado === true ? !!v && v !== 'duda' : v === esperado; if (!ok) mal++; console.log(`${ok ? 'ok  ' : 'FALHA'} ${nome}${ok ? '' : ` → ${v}`}`); }
+const notas = [[null, 'https://x.py', 'aberta', undefined], ['duda', 403, 'duvida', 'HTTP 403'], ['duda', 'https://x.py/login', 'duvida', 'manda a otra página'], ['duda', null, 'duvida', 'el sitio no respondió'], ['pasó el plazo del aviso', 'https://x.py', 'quebrado', 'pasó el plazo del aviso']];
+for (const [v, ver, r, m] of notas) { const n = nota(v, ver), ok = n.r === r && n.m === m; if (!ok) mal++; console.log(`${ok ? 'ok  ' : 'FALHA'} Nota para o painel: ${m || r}`); }
 process.exit(mal ? 1 : 0);

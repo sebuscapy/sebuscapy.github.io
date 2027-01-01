@@ -41,6 +41,13 @@ export function veredicto({ pedida, status, final, html }, ahora = Date.now()) {
   return null;
 }
 
+// Lo que el panel muestra en «Links das vagas»: abierta, duda (con el motivo) o quebrado (parece cerrada, pero el freno o la segunda mirada no dejó vencerla).
+export function nota(v, ver) {
+  if (v === null) return { r: 'aberta' };
+  if (v !== 'duda') return { r: 'quebrado', m: v };
+  return { r: 'duvida', m: typeof ver === 'number' ? `HTTP ${ver}` : ver ? 'manda a otra página' : 'el sitio no respondió' };
+}
+
 async function abrir(url, ultimo) {
   if (!(await permitido(url))) return { robots: true };
   const host = new URL(url).host, espera = (ultimo.get(host) || 0) + PAUSA_MS - Date.now();
@@ -84,14 +91,14 @@ async function correr() {
   const resumen = {};
   await Promise.all([...sitios].map(async ([host, lista]) => {
     const s = resumen[host] = { vacancias: lista.length, leidas: 0, abiertas: 0, dudas: 0, cerradas: 0 };
-    const mirar = async (f) => { try { const r = await abrir(f.url, ultimo); f.ver = r.status === 200 ? r.final : r.status; return r.robots ? 'robots' : veredicto(r); } catch (e) { errores.push(`${host}: ${e.message}`); return 'duda'; } };
+    const mirar = async (f) => { try { const r = await abrir(f.url, ultimo); f.ver = r.status === 200 ? r.final : r.status; return r.robots ? 'robots' : veredicto(r); } catch (e) { f.ver = null; errores.push(`${host}: ${e.message}`); return 'duda'; } };
     const cerradas = [], vistas = [];
     let seguidas = 0;
     for (const f of lista) {
       if (Date.now() > fin || seguidas >= 8) break;   // el sitio no responde o no quiere: se deja para otro día
       const v = await mirar(f);
       if (v === 'robots') { s.no_permite_leer = (s.no_permite_leer || 0) + 1; continue; }
-      s.leidas++; vistas.push(f.id);
+      s.leidas++; vistas.push({ id: f.id, c: { ...nota(v, f.ver), url: f.url } });
       if (v === 'duda') { s.dudas++; console.log(`duda: ${f.title} | ${f.ver} | ${f.url}`); seguidas++; continue; }
       seguidas = 0;
       if (v) cerradas.push({ ...f, motivo: v }); else s.abiertas++;
@@ -103,7 +110,8 @@ async function correr() {
       console.log(`${ENSAIO ? '[ensayo] ' : ''}cerrada: ${c.title} | ${c.motivo} | ${c.url}`);
       if (!ENSAIO) await q(`update jobs set status = 'expired', admin_note = $2 where id = $1 and status = 'published'`, [c.id, `conferencia: ${c.motivo}`]);
     }
-    if (!ENSAIO && vistas.length) await q(`update jobs set ingest_meta = coalesce(ingest_meta, '{}') || jsonb_build_object('conferida', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI')) where id = any($1)`, [vistas]);
+    if (!ENSAIO && vistas.length) await q(`update jobs j set ingest_meta = coalesce(j.ingest_meta, '{}') || jsonb_build_object('conferida', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI'), 'conferencia', x.c)
+      from jsonb_to_recordset($1::jsonb) x(id uuid, c jsonb) where j.id = x.id`, [JSON.stringify(vistas)]);
   }));
   console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', vacancias: filas.length, sitios: resumen, errores: errores.slice(0, 40) }, null, 2));
   await db.end();
