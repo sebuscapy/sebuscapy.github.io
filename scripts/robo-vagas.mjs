@@ -99,7 +99,7 @@ async function baixar(url) {
   if (!r.ok) throw new Error(`HTTP ${r.status} en ${url}`);
   return r.text();
 }
-const txt = (h) => String(h ?? '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const txt = (h) => String(h ?? '').replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&#(x[0-9a-f]+|\d+);/gi, (m, n) => { const c = /^x/i.test(n) ? parseInt(n.slice(1), 16) : +n; return c > 31 && c < 0x110000 ? String.fromCodePoint(c) : ' '; }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
 // «hace 7 h», «ayer», «hace 5 días», «hace 2 semanas», «24 dic» → días de antigüedad (aprox.)
 function diasDesde(rel) {
