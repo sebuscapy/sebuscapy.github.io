@@ -110,7 +110,7 @@ for (const f of await walk(SRC)) {
     const depth = rel.split('/').length - 1;
     const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
     await writeFile(dest, withCsp(withSocial(fill(await readFile(f, 'utf8'), root))));
-    if (!/^(404|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
+    if (!/^(404|mis-vacancias|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
   } else {
     await cp(f, dest);
   }
@@ -127,7 +127,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica', 'trabajo']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica', 'trabajo', 'calculadora', 'mis-vacancias']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',

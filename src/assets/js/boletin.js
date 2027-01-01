@@ -40,7 +40,7 @@ $('#boletin-add').addEventListener('click', () => {
 const marcados = (name) => [...form.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
 const idioma = () => form.querySelector('input[name=lang]:checked')?.value || lang();
 form.addEventListener('change', (e) => {
-  if (e.target.name === 'cidade' && marcados('cidade').length > 10) { e.target.checked = false; toast(t('Podés elegir hasta 10 ciudades.')); }
+  if (e.target.name === 'cidade' && marcados('cidade').length > 30) { e.target.checked = false; toast(t('Podés elegir hasta 30 ciudades.')); }
 });
 
 async function inscrever(e) {
@@ -49,7 +49,7 @@ async function inscrever(e) {
   if (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(email)) { toast(t('Revisá el correo.')); form.email.focus(); return; }
   const b = $('#boletin-enviar'); b.disabled = true;
   try {
-    await newsletterInscrever(email, marcados('cidade'), marcados('area'), idioma());
+    await newsletterInscrever(email, marcados('cidade'), marcados('area'), idioma(), form.palavra.value.trim());
     form.hidden = true;
     msg(`<span><strong style="display:block;font-size:16px">${esc(t('Revisá tu correo'))}</strong>${esc(t('Te mandamos un enlace para confirmar la suscripción. Si no lo ves en unos minutos, mirá en «Spam» o «Correo no deseado».'))}</span>`);
   } catch (err) {
@@ -75,16 +75,17 @@ async function confirmar() {
 
 async function sair() {
   form.hidden = true;
-  msg(`<span style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><strong style="font-size:16px">${esc(t('¿Querés dejar de recibir el boletín?'))}</strong><button class="btn btn-danger" type="button" id="boletin-sair-sim">${esc(t('Sí, darme de baja'))}</button></span>`, 'warn');
-  $('#boletin-sair-sim').addEventListener('click', baixa);
+  msg(`<span style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><strong style="font-size:16px">${esc(t('¿Querés dejar de recibir el boletín?'))}</strong><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-danger" type="button" id="boletin-sair-sim">${esc(t('Sí, darme de baja'))}</button><button class="btn btn-line" type="button" id="boletin-sair-uma">${esc(t('Cancelar solo esta alerta'))}</button></span></span>`, 'warn');
+  $('#boletin-sair-sim').addEventListener('click', (ev) => baixa(ev, true));
+  $('#boletin-sair-uma').addEventListener('click', (ev) => baixa(ev, false));
 }
-async function baixa(ev) {
-  ev.currentTarget.disabled = true;
+async function baixa(ev, todas) {
+  const b = ev.currentTarget; b.disabled = true;
   try {
-    const r = await newsletterSair(TOKEN);
+    const r = await newsletterSair(TOKEN, todas);
     form.hidden = true;
-    msg(r === 'ok' ? esc(t('Listo: te diste de baja y borramos tu correo. No vas a recibir más el boletín.')) : esc(t('Este correo ya no estaba suscripto.')));
-  } catch { toast(t('No se pudo enviar. Probá de nuevo.')); ev.target.disabled = false; }
+    msg(r === 'ok' ? esc(t('Listo: te diste de baja y borramos tu correo. No vas a recibir más el boletín.')) : r === 'quedan' ? esc(t('Listo: cancelaste esta alerta. Las otras que tenés con este correo siguen activas.')) : esc(t('Este correo ya no estaba suscripto.')));
+  } catch { toast(t('No se pudo enviar. Probá de nuevo.')); b.disabled = false; }
 }
 
 async function mudar() {
@@ -92,17 +93,17 @@ async function mudar() {
   try { p = await newsletterPreferencias(TOKEN); } catch { /* sin conexión */ }
   if (!p) { msg(esc(t('Este enlace ya no es válido. Podés suscribirte de nuevo.')), 'warn'); await montarOpcoes(); form.addEventListener('submit', inscrever); return; }
   await montarOpcoes(p.cidades || [], p.areas || []);
-  $('#boletin-titulo').textContent = t('Tus filtros del boletín');
+  $('#boletin-titulo').textContent = t('Tus filtros del boletín'); form.palavra.value = p.palavra || '';
   $('#boletin-campo-email').hidden = true; form.email.required = false;
   form.querySelector(`input[name=lang][value="${p.lang === 'pt' ? 'pt' : 'es'}"]`).checked = true;
   $('#boletin-enviar').textContent = t('Guardar cambios');
   $('#boletin-letra').hidden = true;
   $('#boletin-sair').hidden = false;
-  $('#boletin-sair').addEventListener('click', (ev) => { if (confirm(t('¿Querés dejar de recibir el boletín?'))) baixa(ev); });
+  $('#boletin-sair').addEventListener('click', (ev) => { if (confirm(t('¿Querés dejar de recibir el boletín?'))) baixa(ev, true); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const b = $('#boletin-enviar'); b.disabled = true;
-    try { await newsletterAtualizar(TOKEN, marcados('cidade'), marcados('area'), idioma()); toast(t('Cambios guardados')); }
+    try { await newsletterAtualizar(TOKEN, marcados('cidade'), marcados('area'), idioma(), form.palavra.value.trim()); toast(t('Cambios guardados')); }
     catch { toast(t('No se pudo enviar. Probá de nuevo.')); }
     b.disabled = false;
   });
@@ -111,4 +112,4 @@ async function mudar() {
 if (TOKEN && q.has('confirmar')) confirmar();
 else if (TOKEN && q.has('salir')) sair();
 else if (TOKEN && q.has('cambiar')) mudar();
-else { form.querySelector(`input[name=lang][value="${lang() === 'pt' ? 'pt' : 'es'}"]`).checked = true; montarOpcoes(); form.addEventListener('submit', inscrever); }
+else { form.querySelector(`input[name=lang][value="${lang() === 'pt' ? 'pt' : 'es'}"]`).checked = true; montarOpcoes(q.getAll('c').slice(0, 30), q.getAll('area')); form.palavra.value = (q.get('q') || '').slice(0, 60); if (q.has('alerta')) { const h = $('#boletin-titulo'); h.dataset.es = 'Avisame de esta búsqueda'; h.textContent = t(h.dataset.es); } form.addEventListener('submit', inscrever); }

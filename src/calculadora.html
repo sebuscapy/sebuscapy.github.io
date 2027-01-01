@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Calculadora de sueldo y aguinaldo en Paraguay | Se Busca PY</title>
+<meta name="description" content="Calculá gratis tu sueldo en Paraguay: lo que queda después del IPS, el valor por día y por hora, el aguinaldo y las vacaciones.">
+<link rel="canonical" href="{{site}}/calculadora.html">
+</head>
+<body>
+<!--#header-->
+<main id="contenido" tabindex="-1">
+  <section class="band grain web-dark" style="position:relative;overflow:hidden">
+    <div class="wrap" style="padding-top:clamp(36px,5vw,64px);padding-bottom:clamp(30px,4vw,48px);position:relative">
+      <h1 style="max-width:760px;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1;letter-spacing:-.03em" data-i18n>Calculadora de sueldo y aguinaldo</h1>
+      <p style="margin:18px 0 0;max-width:640px;font-size:18px;line-height:1.6;color:#D6DEEE" data-i18n>Mirá cuánto te queda por mes, cuánto vale tu hora y cuánto te toca de aguinaldo y vacaciones en Paraguay.</p>
+    </div>
+  </section>
+  <div class="edge edge-navy" aria-hidden="true"></div>
+  <div class="wrap calc" style="padding-top:28px;padding-bottom:72px">
+    <form class="panel form" id="calc" novalidate>
+      <label class="f"><span data-i18n>Sueldo en guaraníes</span><input class="input" name="monto" inputmode="numeric" autocomplete="off" value="3.044.000"></label>
+      <button class="chip" type="button" id="calc-minimo" style="align-self:flex-start" data-i18n>Usar el salario mínimo</button>
+      <label class="f"><span data-i18n>Ese monto es por</span><select class="input" name="por"><option value="mes" data-i18n>Mes</option><option value="dia" data-i18n>Día</option><option value="hora" data-i18n>Hora</option></select></label>
+      <label class="f"><span data-i18n>Horas de trabajo por día</span><select class="input" name="horas"><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option></select></label>
+      <label class="f"><span data-i18n>Horas extras y comisiones por mes (opcional)</span><input class="input" name="extra" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span data-i18n>Meses trabajados en el año</span><select class="input" name="meses"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option selected>12</option></select></label>
+      <label class="f"><span data-i18n>Tiempo en la empresa</span><select class="input" name="antiguedad"><option value="menos1" data-i18n>Menos de 1 año</option><option value="hasta5" selected data-i18n>De 1 a 5 años</option><option value="hasta10" data-i18n>Más de 5 y hasta 10 años</option><option value="mas10" data-i18n>Más de 10 años</option></select></label>
+    </form>
+    <section class="panel" aria-labelledby="calc-t"><h2 id="calc-t" data-i18n>Tu resultado</h2><div id="calc-res" aria-live="polite"></div></section>
+    <div class="calc-notas">
+      <h2 data-i18n>Cómo hacemos la cuenta</h2>
+      <ul>
+        <li data-i18n>El mes se cuenta con 26 días de trabajo, como el jornal mínimo oficial. Si trabajás menos días por semana, tu valor por día y por hora es más alto.</li>
+        <li data-i18n>El IPS descuenta el 9 % del sueldo, de las horas extras y de las comisiones. No se descuenta del aguinaldo.</li>
+        <li data-i18n>El aguinaldo es todo lo que cobraste en el año dividido 12. Se paga a más tardar el 31 de diciembre.</li>
+        <li data-i18n>Las vacaciones son de 12 días hábiles hasta 5 años en la empresa, 18 días hasta 10 años y 30 días con más de 10 años.</li>
+      </ul>
+      <p class="muted" data-i18n>Es una estimación, no un recibo ni asesoría legal. Salario mínimo de Gs. 3.044.000 desde el 1 de julio de 2026. Fuentes: MTESS y Código del Trabajo (Ley 213/93 y Ley 496/94). Revisado el 1 de enero de 2027.</p>
+      <p class="muted" data-i18n>Los números que escribís no salen de tu navegador.</p>
+      <p><a class="btn btn-orange" href="vacancias.html" data-i18n>Buscar vacancias</a> <a class="btn btn-line" href="guia.html" data-i18n>Guía para trabajar en Paraguay</a></p>
+    </div>
+  </div>
+</main>
+<!--#footer-->
+<script type="module" src="assets/js/calculadora.js"></script>
+</body>
+</html>

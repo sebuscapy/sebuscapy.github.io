@@ -820,8 +820,21 @@ ok('Turno das 06:00 e 18:00 (hora do Paraguai)', (await um(null, `select to_char
 r = await como(ADMIN, 'select admin_newsletter() x');
 ok('Equipe vê quantos recebem, sem a lista de e-mails', !r.erro && r.rows[0].x.ativos === 1 && !JSON.stringify(r.rows[0].x).includes('@'), r.erro);
 ok('Visitante não vê os números do boletim', !!(await como(anon, 'select admin_newsletter()')).erro);
-r = await um(anon, `select newsletter_sair($1) x`, [nl_1.token]);
-ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && !(await um(null, `select 1 x from newsletter_inscritos where id = $1`, [nl_1.id])));
+// Alertas por busca
+await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', array['Luque'], '{}', 'es', '  Chofer <b>%  ') x`);
+let nl_2 = await um(null, `select * from newsletter_inscritos where email = 'leitor@exemplo.com.py' and status = 'pendente'`);
+ok('Segunda alerta do mesmo e-mail fica pendente, com a palavra limpa', nl_2?.palavra === 'Chofer b', nl_2?.palavra);
+ok('Só uma alerta por confirmar em cada e-mail', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+await um(anon, `select newsletter_confirmar($1) x`, [nl_2.token]);
+ok('Painel conta pessoas, não alertas', (await como(ADMIN, 'select admin_newsletter() x')).rows?.[0].x.ativos === 1);
+await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', array['Luque'], '{}', 'es', 'chofer b') x`);
+ok('Alerta repetida não se duplica', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+for (const w of ['uno', 'dos']) { await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', '{}', '{}', 'es', $1) x`, [w]); await sys(`update newsletter_inscritos set status = 'ativo' where email = 'leitor@exemplo.com.py'`); }
+ok('No máximo 3 alertas por e-mail', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 3);
+ok('O site antigo muda os filtros sem apagar a palavra', (await um(anon, `select newsletter_atualizar($1, array['Luque'], '{}', 'es') x`, [nl_2.token]))?.x === 'ok' && (await um(anon, `select newsletter_preferencias($1) x`, [nl_2.token]))?.x.palavra === 'Chofer b');
+ok('Cancelar uma alerta mantém as outras', (await um(anon, `select newsletter_sair($1) x`, [nl_2.token]))?.x === 'quedan' && (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+r = await um(anon, `select newsletter_sair($1, true) x`, [nl_1.token]);
+ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 0);
 for (let i = 0; i < 62; i++) await como(anon, `select newsletter_inscrever('massa${i}@spam.com', '{}', '{}', 'es')`);
 ok('Freio: inscrições em massa param depois de 60 por hora', (await um(null, `select count(*)::int n from newsletter_inscritos where email like 'massa%'`))?.n === 60);
 for (const { command } of (await sys(`select command from cron.job where command like '%agendador.disparar(%'`)).rows)

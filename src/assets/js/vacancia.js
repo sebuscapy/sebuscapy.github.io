@@ -4,6 +4,7 @@ import { getJob, listJobs, vacanciaCerrada, report, requestTakedown, track } fro
 import { jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
+import { mia, marcar, quitar } from './mis.js';
 
 const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
 
@@ -71,6 +72,19 @@ if (jobId) {
   const url = location.origin + location.pathname;
   countOnce('job_view', jobId);
   document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
+  // Guardar o marcar como postulada: queda solo en este navegador.
+  const barra = document.getElementById('mia'), slugMia = slugFromAddress();
+  if (barra && slugMia) {
+    const pintar = () => { const e = mia(slugMia)?.estado; barra.querySelectorAll('[data-mia]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mia === 'guardada' ? !!e : !!e && e !== 'guardada'))); const g = barra.querySelector('[data-mia=guardada] span'); g.dataset.es = e ? 'Guardada' : 'Guardar'; g.textContent = t(g.dataset.es); };
+    barra.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-mia]'); if (!b) return;
+      const puesta = b.getAttribute('aria-pressed') === 'true', d = { slug: slugMia, ...barra.dataset };
+      const ok = !puesta ? marcar(d, b.dataset.mia) : b.dataset.mia === 'guardada' ? quitar(slugMia) : marcar(d, 'guardada');
+      toast(t(!ok ? 'Este navegador no deja guardar.' : !mia(slugMia) ? 'Vacancia quitada' : 'Guardada en este navegador'));
+      pintar();
+    });
+    pintar();
+  }
   const dialog = document.getElementById('d-postular');
   document.getElementById('postular').addEventListener('click', (e) => {
     countOnce('apply', jobId);

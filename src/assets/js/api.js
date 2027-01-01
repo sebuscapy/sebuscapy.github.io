@@ -26,6 +26,7 @@ export async function listJobs(f = {}) {
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
       if (f.docs?.length && !f.docs.includes(j.documents)) return false;
       if (f.pt && !j.wants_portuguese) return false;
+      if (f.dias && Date.now() - new Date(j.published_at) > f.dias * 864e5) return false;
       if (f.empresa && j.company_name !== f.empresa) return false;
       return true;
     });
@@ -49,10 +50,19 @@ export async function listJobs(f = {}) {
   if (f.modality?.length) q = q.in('modality', f.modality);
   if (f.docs?.length) q = q.in('documents', f.docs);
   if (f.pt) q = q.eq('wants_portuguese', true);
+  if (f.dias) q = q.gte('published_at', new Date(Date.now() - f.dias * 864e5).toISOString());
   if (f.empresa) q = q.ilike('company_name', f.empresa.replace(/[%_\\]/g, '\\$&'));
   const { data, error, count } = await q;
   if (error) throw error;
   return { rows: data, total: count ?? data.length };
+}
+
+// Las guardadas que siguen publicadas (de a 60, para que la dirección del pedido no sea demasiado larga).
+export async function jobsBySlugs(slugs) {
+  if (DEMO) return DEMO_JOBS.filter((j) => slugs.includes(j.slug));
+  const c = await sb(), partes = [];
+  for (let i = 0; i < slugs.length; i += 60) partes.push(slugs.slice(i, i + 60));
+  return (await Promise.all(partes.map(async (p) => must(await c.from('public_jobs').select('slug,title,city,department,modality,source,verified,confidential,company_name,expires_at').in('slug', p))))).flat();
 }
 
 export async function getJob(slug) {
@@ -698,13 +708,13 @@ export async function adminDuvidaOrientar(id, texto) { if (DEMO) { DEMO_DUVIDAS.
 export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }
 
 // ---------- boletín de vacancias por correo ----------
-export async function newsletterInscrever(email, cidades, areas, idioma) {
+export async function newsletterInscrever(email, cidades, areas, idioma, palavra = '') {
   if (DEMO) return 'ok';
   const c = await sb();
-  return must(await c.rpc('newsletter_inscrever', { p_email: email, p_cidades: cidades, p_areas: areas, p_lang: idioma }));
+  return must(await c.rpc('newsletter_inscrever', { p_email: email, p_cidades: cidades, p_areas: areas, p_lang: idioma, p_palavra: palavra }));
 }
 export async function newsletterConfirmar(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_confirmar', { p_token: token })); }
-export async function newsletterSair(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_sair', { p_token: token })); }
-export async function newsletterPreferencias(token) { if (DEMO) return { cidades: ['Asunción'], areas: [], lang: 'es', status: 'ativo' }; const c = await sb(); return must(await c.rpc('newsletter_preferencias', { p_token: token })); }
-export async function newsletterAtualizar(token, cidades, areas, idioma) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_atualizar', { p_token: token, p_cidades: cidades, p_areas: areas, p_lang: idioma })); }
+export async function newsletterSair(token, todas = false) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_sair', { p_token: token, p_todas: todas })); }
+export async function newsletterPreferencias(token) { if (DEMO) return { cidades: ['Asunción'], areas: [], palavra: '', lang: 'es', status: 'ativo' }; const c = await sb(); return must(await c.rpc('newsletter_preferencias', { p_token: token })); }
+export async function newsletterAtualizar(token, cidades, areas, idioma, palavra = '') { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_atualizar', { p_token: token, p_cidades: cidades, p_areas: areas, p_lang: idioma, p_palavra: palavra })); }
 export async function adminNewsletter() { if (DEMO) return { ativos: 0, pendentes: 0, novos_7d: 0, edicoes: [] }; const c = await sb(); return must(await c.rpc('admin_newsletter')); }

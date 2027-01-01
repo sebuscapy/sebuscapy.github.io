@@ -22,8 +22,11 @@
       <h2 id="boletin-titulo" style="margin:0;font-weight:800;font-size:26px" data-i18n>Suscribirme gratis</h2>
       <label class="f" id="boletin-campo-email" style="flex-direction:column;align-items:stretch;gap:6px;font-weight:600"><span data-i18n>Tu correo</span>
         <input class="input" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email"></label>
+      <label class="f" style="flex-direction:column;align-items:stretch;gap:6px;font-weight:600"><span data-i18n>Cargo o palabra clave (opcional)</span>
+        <input class="input" name="palavra" maxlength="60" autocomplete="off" placeholder="Ejemplo: vendedor" data-i18n-ph>
+        <span class="muted" style="font-size:14px;font-weight:400" data-i18n>Solo recibís las vacancias que tengan esa palabra. Podés crear hasta 3 alertas con el mismo correo.</span></label>
       <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
-        <legend style="font-weight:700;margin-bottom:6px" data-i18n>Ciudades (opcional, hasta 10)</legend>
+        <legend style="font-weight:700;margin-bottom:6px" data-i18n>Ciudades (opcional, hasta 30)</legend>
         <span class="muted" style="font-size:14px" data-i18n>Sin marcar ninguna, recibís vacancias de todo el país.</span>
         <div id="boletin-cidades" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">

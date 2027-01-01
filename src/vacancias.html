@@ -22,6 +22,12 @@
       <aside class="side">
         <button class="btn btn-line" type="button" id="ver-filtros" style="width:100%;display:none" aria-expanded="false" aria-controls="filtros" data-i18n>Filtros</button>
         <form class="panel filters" id="filtros" aria-label="Filtros" data-i18n-aria>
+          <fieldset><legend data-i18n>Fecha de publicación</legend>
+            <label class="check"><input type="radio" name="dias" value="" checked><span data-i18n>Cualquier fecha</span></label>
+            <label class="check"><input type="radio" name="dias" value="1"><span data-i18n>Últimas 24 horas</span></label>
+            <label class="check"><input type="radio" name="dias" value="3"><span data-i18n>Últimos 3 días</span></label>
+            <label class="check"><input type="radio" name="dias" value="7"><span data-i18n>Últimos 7 días</span></label>
+          </fieldset>
           <fieldset>
             <legend data-i18n>Ciudad</legend>
             <div class="sel-chips" id="sel-ciudades"></div>
@@ -45,8 +51,10 @@
       </aside>
       <section class="content">
         <div class="sec-head" style="margin-bottom:12px"><h1 style="font-size:clamp(24px,3vw,32px);font-weight:800" id="titulo" aria-live="polite" data-i18n>Vacancias</h1></div>
+        <div class="lista-acc"><a class="btn btn-line btn-sm" id="avisarme" href="boletin.html" data-i18n>Avisame de esta búsqueda</a><a class="btn btn-line btn-sm" href="mis-vacancias.html"><span data-i18n>Mis vacancias guardadas</span><span id="mis-n"></span></a></div>
         <div class="sel-chips" id="sel-empresa" hidden style="margin-bottom:12px"></div>
         <div id="resultados" style="min-height:100vh"></div>
+        <p class="muted" id="ocultas" hidden style="margin:14px 0 0;font-size:14px"></p>
         <div style="margin-top:18px;text-align:center"><button class="btn btn-ghost" type="button" id="mas" hidden data-i18n>Ver más vacancias</button></div>
         <div class="li-strip" style="background:#FFF4EC;border-color:#FED7AA"><span data-i18n>¿No encontrás tu vacancia? Dejá tu currículum en empresas que lo reciben todo el año.</span><a class="btn btn-orange btn-sm" href="enviar-curriculum.html" data-i18n>Ver las empresas</a></div>
       </section>

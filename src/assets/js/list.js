@@ -1,10 +1,11 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
 import { boot, loggedIn } from './app.js';
 import { listJobs, counts, registrarBusca } from './api.js';
-import { jobCard, AREAS, SIN_CIUDAD, cityLabel } from './job-view.js';
+import { jobCard, AREAS, SIN_CIUDAD, cityLabel, companyLabel, jobPlace } from './job-view.js';
+import { mias, mia, marcar, quitar, ocultas, ocultar, mostrar } from './mis.js';
 import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
 import { t, applyI18n } from './i18n.js';
-import { $, $$, esc, debounce } from './lib.js';
+import { $, $$, esc, debounce, toast } from './lib.js';
 
 boot({ page: 'vacancias' });
 const P = new URLSearchParams(location.search);
@@ -16,6 +17,7 @@ const state = {
   modality: P.getAll('mod'),
   docs: P.getAll('doc'),
   pt: P.has('pt'),
+  dias: ['1', '3', '7'].includes(P.get('dias')) ? +P.get('dias') : 0,
   empresa: P.get('empresa') || '',   // llega desde «Empresas con más vacancias»
   openDept: null,
   offset: 0,
@@ -32,6 +34,8 @@ $('#f-areas').innerHTML = AREAS.map((a) => `<label class="check"><input type="ch
 $$('input[name=mod]').forEach((i) => { i.checked = state.modality.includes(i.value); });
 $$('input[name=doc]').forEach((i) => { i.checked = state.docs.includes(i.value); });
 $('input[name=pt]').checked = state.pt;
+const marcarDias = () => $$('input[name=dias]').forEach((i) => { i.checked = i.value === String(state.dias || ''); });
+marcarDias();
 applyI18n($('#filtros'));
 // Los filtros de idioma y documentos que hoy no traen ninguna vacancia se ocultan (salvo que ya estén marcados).
 counts().then((c) => {
@@ -49,6 +53,7 @@ function syncUrl() {
   state.modality.forEach((m) => p.append('mod', m));
   state.docs.forEach((d) => p.append('doc', d));
   if (state.pt) p.set('pt', '1');
+  if (state.dias) p.set('dias', state.dias);
   if (state.empresa) p.set('empresa', state.empresa);
   history.replaceState(null, '', 'vacancias.html' + (p.toString() ? '?' + p : ''));
 }
@@ -87,9 +92,10 @@ $('#filtros').addEventListener('change', (e) => {
   state.modality = $$('input[name=mod]:checked').map((i) => i.value);
   state.docs = $$('input[name=doc]:checked').map((i) => i.value);
   state.pt = $('input[name=pt]').checked;
+  state.dias = +$('input[name=dias]:checked').value;
   run();
 });
-$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false, empresa: '' }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); run(); });
+$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false, dias: 0, empresa: '' }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); marcarDias(); run(); });
 form.addEventListener('submit', (e) => {
   e.preventDefault(); state.q = form.q.value.trim();
   const v = combo.value(); if (cityInput.value.trim()) state.cities = citiesFromChoice(py, v.kind, v.value);
@@ -105,13 +111,37 @@ function anotarBusca(total) {
   clearTimeout(espera);
   const ciudad = state.cities.length === 1 ? state.cities[0] : '', clave = `${state.q.toLowerCase()}|${ciudad}`;
   // Con otros filtros puestos, «sin resultados» no dice que falten vacancias de esa búsqueda.
-  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.pt || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
+  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
   espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total); }, 1500);
 }
 let last = [];
+// Cada vacancia con «Guardar» y «No me interesa». Las ocultas no se muestran, pero se avisa cuántas son.
+function pintarLista() {
+  const fuera = new Set(ocultas()), guardadas = mias(), visibles = last.filter((j) => !fuera.has(j.slug)), n = last.length - visibles.length;
+  $('#resultados').innerHTML = visibles.map((j) => {
+    const g = guardadas[j.slug];
+    return `<div class="job-item" data-slug="${esc(j.slug)}">${jobCard(j, '', t)}<div class="job-acts"><button type="button" data-guardar aria-pressed="${!!g}" aria-label="${esc(t(g ? 'Guardada' : 'Guardar'))}: ${esc(j.title)}">${esc(t(g ? 'Guardada' : 'Guardar'))}</button><button type="button" data-ocultar aria-label="${esc(t('No me interesa'))}: ${esc(j.title)}">${esc(t('No me interesa'))}</button></div></div>`;
+  }).join('');
+  const o = $('#ocultas');
+  o.hidden = !n;
+  o.innerHTML = n ? `${n} ${esc(t(n === 1 ? 'vacancia oculta en esta lista.' : 'vacancias ocultas en esta lista.'))} <button type="button" class="enlace" data-mostrar>${esc(t('Volver a mostrar'))}</button>` : '';
+  contarMias();
+}
+function contarMias() { const n = Object.keys(mias()).length; $('#mis-n').textContent = n ? ` (${n})` : ''; }
+// La alerta por correo entiende cargo, ciudades, remoto y áreas: se llevan esos filtros al boletín.
+function enlaceAviso() {
+  const p = new URLSearchParams({ alerta: '1' });
+  if (state.q) p.set('q', state.q);
+  const c = state.cities.filter((x) => x !== SIN_CIUDAD);
+  if (!c.length && state.modality.length === 1 && state.modality[0] === 'remoto') c.push('Remoto');
+  c.forEach((x) => p.append('c', x));
+  state.areas.forEach((a) => p.append('area', a));
+  $('#avisarme').href = `boletin.html?${p}`;
+}
 async function run(append = false) {
   if (!append) state.offset = 0;
-  syncUrl(); renderCities();
+  syncUrl(); renderCities(); enlaceAviso(); contarMias();
+  $('#ocultas').hidden = true;
   const emp = $('#sel-empresa');
   emp.hidden = !state.empresa;
   emp.innerHTML = state.empresa ? `<button type="button" class="sel-chip" aria-label="${esc(t('Quitar'))} ${esc(state.empresa)}">${esc(state.empresa)} ×</button>` : '';
@@ -128,7 +158,7 @@ async function run(append = false) {
       res.innerHTML = `<div class="empty"><strong>${esc(t('Todavía no hay vacancias con estos filtros'))}${state.cities.length && state.cities.length <= 3 ? ` ${esc(t('en'))} ${esc(where)}` : ''}</strong><span>${esc(t('Publicamos vacancias nuevas todos los días. Mientras tanto, mirá las de otras ciudades.'))}</span>
         <div style="display:flex;flex-wrap:wrap;gap:10px">${first && first.dept !== py.CAPITAL && state.cities.length < py.PY[first.dept].length ? `<button class="btn btn-dark" type="button" data-dept-all="${esc(first.dept)}">${esc(t('Ver vacancias en'))} ${esc(first.dept)}</button>` : ''}<button class="btn btn-ghost" type="button" data-all>${esc(t('Ver todo el país'))}</button></div></div>`;
     } else {
-      res.innerHTML = last.map((j) => jobCard(j, '', t)).join('');
+      pintarLista();
     }
     $('#mas').hidden = last.length >= total;
   } catch (e) {
@@ -136,7 +166,16 @@ async function run(append = false) {
   }
   res.style.minHeight = ''; // el alto reservado evita que el pie salte mientras carga
 }
+$('#ocultas').addEventListener('click', (e) => { if (e.target.closest('[data-mostrar]')) { last.forEach((j) => mostrar(j.slug)); pintarLista(); } });
 $('#resultados').addEventListener('click', (e) => {
+  const slug = e.target.closest('[data-slug]')?.dataset.slug, j = slug && last.find((x) => x.slug === slug);
+  if (j && e.target.closest('[data-guardar]')) {
+    const ok = mia(slug) ? quitar(slug) : marcar({ slug, title: j.title, empresa: companyLabel(j, t), lugar: jobPlace(j, t) });
+    toast(t(!ok ? 'Este navegador no deja guardar.' : mia(slug) ? 'Guardada en este navegador' : 'Vacancia quitada'));
+    pintarLista(); $(`[data-slug="${CSS.escape(slug)}"] [data-guardar]`)?.focus();
+    return;
+  }
+  if (j && e.target.closest('[data-ocultar]')) { ocultar(slug); pintarLista(); $('#ocultas [data-mostrar]')?.focus({ preventScroll: true }); return; }
   const d = e.target.closest('[data-dept-all]'); if (d) { state.cities = py.PY[d.dataset.deptAll]; run(); }
   if (e.target.closest('[data-all]')) { state.cities = []; cityInput.value = ''; run(); }
 });
