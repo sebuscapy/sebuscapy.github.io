@@ -33,6 +33,7 @@ export const titleWithPlace = (j) => (soloRemota(j) ? (/remot[oea]/i.test(j.titl
 export const noSalary = (j) => (esPublica(j) ? 'Salario no informado' : 'Salario a convenir');
 // Google pide la descripción completa del puesto en JobPosting: los resúmenes cortos con enlace a otro sitio no llevan datos estructurados.
 export function hasFullDescription(j) {
+  if (/^https:\/\/himalayas\.app\//.test(j.apply_url || '')) return false;   // Himalayas no permite llevar sus avisos a Google Empleos
   const largo = `${j.description || ''} ${j.requirements || ''}`.trim().length;
   return esPublica(j) ? largo >= 300 && !/(publicada en LinkedIn\. Los detalles completos|las funciones, los requisitos y la postulación están en el anuncio original)/.test(j.description || '') : largo >= 100;
 }

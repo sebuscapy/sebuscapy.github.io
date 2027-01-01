@@ -6,7 +6,7 @@ const env = (k: string) => Deno.env.get(k) || '';
 const MODELO = env('CHAT_IA_REDATOR') || 'gemini-3.5-flash-lite', RESERVA = env('CHAT_IA_RESERVA') || 'gemini-3.1-flash-lite';
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
 const FORMATO = {
-  redator: { type: 'object', properties: { alcanza: { type: 'boolean' }, otro_pais: { type: 'boolean' }, descripcion: { type: 'string' }, requisitos: { type: 'array', items: { type: 'string' } } }, required: ['alcanza', 'otro_pais', 'descripcion', 'requisitos'] },
+  redator: { type: 'object', properties: { alcanza: { type: 'boolean' }, otro_pais: { type: 'boolean' }, riesgo: { type: 'boolean' }, descripcion: { type: 'string' }, requisitos: { type: 'array', items: { type: 'string' } } }, required: ['alcanza', 'otro_pais', 'riesgo', 'descripcion', 'requisitos'] },
   verificador: { type: 'object', properties: { aprobado: { type: 'boolean' }, motivo: { type: 'string' } }, required: ['aprobado', 'motivo'] },
 };
 async function ia(papel: 'redator' | 'verificador', sistema: string, usuario: string) {

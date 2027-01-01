@@ -8,7 +8,7 @@
 // Uso: SUPABASE_DB_URL=... node scripts/robo-vagas.mjs        (ROBO_ENSAIO=true: no escribe vacancias)
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { textoAnuncio } from './texto-anuncio.mjs';
+import { deHimalayas, textoAnuncio, urlHimalayas } from './texto-anuncio.mjs';
 
 const UA = 'SeBuscaPYBot/1.0 (+https://sebuscapy.github.io/legal.html)';
 const ENSAIO = process.env.ROBO_ENSAIO === 'true';
@@ -17,7 +17,7 @@ const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 80);      // vacancias nuevas p
 const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 60);  // ídem, para los sitios propios de las empresas (cuenta aparte)
 const DIAS_EMPRESA = 90;                                    // en el sitio de la empresa, lo que sigue en la lista sigue abierto
 const SOLO_TEXTOS = process.env.ROBO_SO_TEXTOS === 'true';    // no busca vacancias nuevas: solo mejora los textos
-const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 16 : 120));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
+const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 120));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
 const PAUSA_IA_MS = 9000;                                   // el cupo gratis permite 15 pedidos por minuto
 const PAUSA_MS = Number(process.env.ROBO_PAUSA_MS ?? 2500); // entre pedidos al mismo sitio
 const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
@@ -388,19 +388,23 @@ async function resumirAnuncios() {
   const lecciones = regra('licao').filter((r) => /^texto\b/i.test(r.padrao)).map((r) => { usa(r); return r.valor; });
   const hoy = (await q(`select count(*)::int n from jobs where ingest_meta->'texto'->>'em' > to_char(now() at time zone 'utc' - interval '20 hours', 'YYYY-MM-DD"T"HH24:MI')`))[0].n;
   const limite = ENSAIO ? MAX_TEXTOS : Math.max(0, MAX_TEXTOS - hoy);
-  const filas = await q(`select id, title, source_company, city, modality, source_name, source_url, coalesce((ingest_meta->'texto'->>'intentos')::int, 0) intentos from (
+  const filas = await q(`select id, title, source_company, city, modality, source_name, source_url, coalesce(ingest_meta->>'titulo', title) titulo_bruto, coalesce((ingest_meta->'texto'->>'intentos')::int, 0) intentos from (
       select *, row_number() over (partition by source_name order by created_at desc) rn from jobs
       where status = 'published' and source = 'daily' and expires_at > now() and source_url is not null and source_url !~ 'linkedin\.com' and description ~ 'postulación están en el anuncio original'
         and coalesce(ingest_meta->'texto'->>'estado', '') not in ('sin_datos', 'otro_pais', 'alerta') and coalesce((ingest_meta->'texto'->>'intentos')::int, 0) < 3) j
-    order by ${ENSAIO ? 'rn, source_name' : `(source_name = 'Busco Trabajo Paraguay'), created_at desc`} limit $1`, [limite]);
+    order by ${ENSAIO ? "title <> 'Operador de Robot', case when source_name = 'Busco Trabajo Paraguay' then rn / 8 else rn end, source_name" : `(source_name = 'Busco Trabajo Paraguay'), created_at desc`} limit $1`, [limite]);
   let seguidos = 0;
   for (const v of filas) {
-    let r, texto = '';
+    let r, texto = '', hi = null;
     const t0 = Date.now();
     try {
-      const h = await baixar(v.source_url);
-      texto = textoAnuncio(h, jobPosting(h));
-      if (texto.length < 80) r = { estado: 'sin_datos', motivo: 'página sin texto' };
+      if (v.modality === 'remoto' && v.source_name === 'Busco Trabajo Paraguay') {   // Busco Trabajo muestra solo el comienzo; el aviso entero está en Himalayas
+        hi = await baixar(urlHimalayas(v.titulo_bruto, v.source_company)).then((t) => deHimalayas(t, v.titulo_bruto, v.source_company)).catch((err) => { conta('textos', 'himalayas_sin_respuesta'); erros.push(`himalayas: ${err.message}`); return null; });
+      }
+      if (hi) texto = hi.texto;
+      else { const h = await baixar(v.source_url); texto = textoAnuncio(h, jobPosting(h)); }
+      if (hi?.fuera) r = { estado: 'otro_pais', motivo: 'Himalayas no acepta postulantes de Paraguay' };
+      else if (texto.length < 80) r = { estado: 'sin_datos', motivo: 'página sin texto' };
       else {
         const [p] = await q(`insert into robo_textos (anuncio) values ($1) returning id`, [JSON.stringify({ titulo: v.title, empresa: v.source_company, ciudad: v.modality === 'remoto' ? '' : v.city, modalidad: v.modality, texto, lecciones })]);
         const resp = await fetch(`${FN}/functions/v1/texto-vaga`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pase: p.id }), signal: AbortSignal.timeout(140000) });
@@ -409,12 +413,13 @@ async function resumirAnuncios() {
       }
     } catch (err) { r = { estado: err.robots ? 'sin_datos' : 'sin_pagina', motivo: err.message }; }
     if (r.estado === 'listo' && (await q(`select cardinality(job_flag_words($1)) n`, [`${v.title} ${r.descripcion} ${r.requisitos || ''}`]))[0].n) r.estado = 'alerta';   // palabras de riesgo: lo mira el equipo
+    if (hi && r.estado === 'listo') { r.descripcion += ' Aviso publicado en Himalayas (himalayas.app).'; conta('textos', 'de_himalayas'); }
     conta('textos', r.estado);
     if (['otro_pais', 'alerta', 'reprobado', 'sin_pagina'].includes(r.estado)) pendentes.push({ tipo: 'texto', estado: r.estado, motivo: r.motivo || undefined, titulo: v.title, empresa: v.source_company, url: v.source_url });
     if (ENSAIO) muestras.push({ fuente: v.source_name, titulo: v.title, url: v.source_url, texto, ...r });
     else if (r.estado !== 'error') {
       const meta = JSON.stringify({ texto: { estado: r.estado, em: new Date().toISOString(), intentos: v.intentos + 1 } });
-      if (r.estado === 'listo') await q(`update jobs set description = $2, requirements = coalesce($3, requirements), ingest_meta = coalesce(ingest_meta, '{}') || $4::jsonb where id = $1 and description ~ 'postulación están en el anuncio original'`, [v.id, r.descripcion, r.requisitos, meta]);
+      if (r.estado === 'listo') await q(`update jobs set description = $2, requirements = coalesce($3, requirements), apply_url = coalesce($5, apply_url), ingest_meta = coalesce(ingest_meta, '{}') || $4::jsonb where id = $1 and description ~ 'postulación están en el anuncio original'`, [v.id, r.descripcion, r.requisitos, meta, hi?.enlace || null]);
       else await q(`update jobs set ingest_meta = coalesce(ingest_meta, '{}') || $2::jsonb where id = $1`, [v.id, meta]);
     }
     await sleep(Math.max(0, PAUSA_IA_MS - (Date.now() - t0)));

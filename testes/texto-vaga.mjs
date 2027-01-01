@@ -1,6 +1,6 @@
 // Reglas del resumen de vacancias, con una IA de mentira (no gasta cupo ni toca la base real). Uso: node testes/texto-vaga.mjs
 import { controlar, copia, resumir } from '../supabase/functions/texto-vaga/nucleo.ts';
-import { textoAnuncio } from '../scripts/texto-anuncio.mjs';
+import { deHimalayas, textoAnuncio } from '../scripts/texto-anuncio.mjs';
 let falhas = 0;
 const ok = (nome, c) => { if (!c) falhas++; console.log(`  ${c ? 'OK   ' : 'FALHA'} ${nome}`); };
 const a = { titulo: 'Vendedor', empresa: 'Tienda X', ciudad: 'Luque', texto: 'Buscamos vendedor para atender a los clientes del salón, ordenar la mercadería y cerrar la caja al final del día. Horario de 08:00 a 17:00. Requisitos: 2 años de experiencia. Salario 3.200.000 Gs.' };
@@ -21,4 +21,9 @@ ok('Anuncio sin detalles: no inventa', (await resumir(a, ia({ alcanza: false, de
 ok('Exige vivir en otro país: avisa', (await resumir(a, ia({ otro_pais: true, descripcion: buena }))).estado === 'otro_pais');
 const t = textoAnuncio('<body><nav>Menú</nav><main><h1>Vendedor</h1><p>Atenci&oacute;n al p&uacute;blico.</p><p>Llamar al 0981 123 456 o a@b.com</p>' + '<p>Relleno del anuncio.</p>'.repeat(12) + '<h2>Ofertas similares</h2><p>Chofer</p></main></body>', { description: '&lt;p&gt;Corto&lt;/p&gt;', workHours: '8 a 17' });
 ok('Lee la página sin menú, contacto ni ofertas parecidas', /^Corto\nHorario: 8 a 17/.test(t) && /Atención al público/.test(t) && !/Menú|Chofer|0981|a@b/.test(t));
+ok('Falta de tildes no pasa', /tildes/.test(controlar(buena + ' Pide atencion al detalle.', [], a)));
+ok('Trabajo que puede no pagarse: avisa', (await resumir(a, ia({ riesgo: true, descripcion: buena }))).estado === 'alerta');
+const him = (x) => JSON.stringify({ jobs: [{ title: 'Data Lead', companyName: 'Acme', description: '<p>Lead data.</p>', applicationLink: 'https://himalayas.app/companies/acme/jobs/data-lead?utm_source=api', locationRestrictions: [], ...x }] });
+ok('Himalayas: toma el aviso correcto', /Lead data/.test(deHimalayas(him({}), 'Data  lead', 'ACME').texto) && deHimalayas(him({ title: 'Otro' }), 'Data Lead', 'Acme') === null);
+ok('Himalayas: nota si no acepta Paraguay', deHimalayas(him({ locationRestrictions: ['Mexico'] }), 'Data Lead', 'Acme').fuera && !deHimalayas(him({ locationRestrictions: ['Paraguay'] }), 'Data Lead', 'Acme').fuera);
 process.exit(falhas ? 1 : 0);
