@@ -21,7 +21,7 @@ export function mercadoBody(jobs, root, paginas = new Map(), hoy = new Date()) {
   const empresas = contar(jobs, (j) => (j.confidential || /confidencial/i.test(j.company_name || '') ? null : j.company_name));
   const areas = contar(jobs, (j) => (AREAS.includes(j.area) ? j.area : 'Otros'));
   const nuevas = jobs.filter((j) => hoy - new Date(j.published_at) < 7 * 864e5).length;
-  const conReq = jobs.filter((j) => j.requirements), pedidos = PEDIDOS.map(([n, re]) => [n, conReq.filter((j) => re.test(llano(`${j.requirements}`))).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  const conReq = jobs.filter((j) => j.requirements), pedidos = PEDIDOS.map(([n, re]) => [n, conReq.filter((j) => re.test(llano(`${j.requirements}`))).length]).filter(([, n]) => n >= conReq.length / 100).sort((a, b) => b[1] - a[1]);
   const pct = (n, total) => Math.round((n / total) * 100);
   const mod = contar(jobs, (j) => j.modality), jor = contar(jobs, (j) => j.jornada), nJor = jor.reduce((a, [, n]) => a + n, 0);
   const fecha = new Intl.DateTimeFormat('es-PY', { timeZone: 'America/Asuncion', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(hoy);
