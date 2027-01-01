@@ -382,7 +382,11 @@ async function resumirAnuncios() {
         const [p] = await q(`insert into robo_textos (anuncio) values ($1) returning id`, [JSON.stringify({ titulo: v.title, empresa: v.source_company, ciudad: v.modality === 'remoto' ? '' : v.city, modalidad: v.modality, texto, lecciones })]);
         const resp = await fetch(`${FN}/functions/v1/texto-vaga`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pase: p.id }), signal: AbortSignal.timeout(140000) });
         r = await resp.json().catch(() => ({ estado: 'error', motivo: `HTTP ${resp.status}` }));
-        if (r.estado === 'error') { if (++seguidos >= 3) { erros.push(`resúmenes: la IA no responde (${r.motivo})`); break; } } else seguidos = 0;
+        if (r.estado === 'error') {   // la IA gratis se satura por ratos: espera, sigue con otra y vuelve a probar esta al final
+          if (++seguidos >= 6) { erros.push(`resúmenes: la IA no responde (${r.motivo})`); break; }
+          if (!v.repetida) { v.repetida = true; filas.push(v); }
+          await sleep(60000 * Math.min(seguidos, 4));
+        } else seguidos = 0;
       }
     } catch (err) { r = { estado: err.robots ? 'sin_datos' : 'sin_pagina', motivo: err.message }; }
     if (r.estado === 'listo' && (await q(`select cardinality(job_flag_words($1)) n`, [`${v.title} ${r.descripcion} ${r.requisitos || ''}`]))[0].n) Object.assign(r, { estado: 'alerta', motivo: 'palabras de riesgo en el texto' });   // palabras de riesgo: lo mira el equipo

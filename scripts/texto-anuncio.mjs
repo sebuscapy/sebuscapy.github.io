@@ -16,10 +16,11 @@ const FIN = /\n[^\n]{0,40}(vacantes|ofertas|empleos|trabajos|puestos|oportunidad
 const llano = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export const urlHimalayas = (titulo, empresa) => `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(`${empresa} ${titulo}`.slice(0, 150))}`;
 export function deHimalayas(respuesta, titulo, empresa) {
-  const j = (JSON.parse(respuesta).jobs || []).find((x) => llano(x.companyName) === llano(empresa) && llano(x.title) === llano(titulo));
-  if (!j || !/^https:\/\/himalayas\.app\//.test(j.applicationLink || '')) return null;
-  const paises = [j.locationRestrictions || []].flat();
-  return { enlace: j.applicationLink, fuera: paises.length > 0 && !paises.includes('Paraguay'), texto: tapar(`${aTexto(j.description)}\nJornada: ${j.employmentType || ''}`).slice(0, 7000) };
+  const fuera = (x) => { const paises = [x.locationRestrictions || []].flat(); return paises.length > 0 && !paises.includes('Paraguay'); };
+  const iguales = (JSON.parse(respuesta).jobs || []).filter((x) => llano(x.companyName) === llano(empresa) && llano(x.title) === llano(titulo) && /^https:\/\/himalayas\.app\//.test(x.applicationLink || ''));
+  const j = iguales.find((x) => !fuera(x)) || iguales[0];   // el mismo cargo puede estar publicado una vez por país
+  if (!j) return null;
+  return { enlace: j.applicationLink, fuera: fuera(j), texto: tapar(`${aTexto(j.description)}\nJornada: ${j.employmentType || ''}`).slice(0, 7000) };
 }
 
 export function textoAnuncio(h, jp) {
