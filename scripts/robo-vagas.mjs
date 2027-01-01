@@ -17,7 +17,7 @@ const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 80);      // vacancias nuevas p
 const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 60);  // ídem, para los sitios propios de las empresas (cuenta aparte)
 const DIAS_EMPRESA = 90;                                    // en el sitio de la empresa, lo que sigue en la lista sigue abierto
 const SOLO_TEXTOS = process.env.ROBO_SO_TEXTOS === 'true';    // no busca vacancias nuevas: solo mejora los textos
-const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 120));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
+const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 150));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
 const PAUSA_IA_MS = 9000;                                   // el cupo gratis permite 15 pedidos por minuto
 const PAUSA_MS = Number(process.env.ROBO_PAUSA_MS ?? 2500); // entre pedidos al mismo sitio
 const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
@@ -358,7 +358,8 @@ const FN = (await readFile(new URL('../src/assets/js/config.js', import.meta.url
 const muestras = [];
 async function resumirAnuncios() {
   const lecciones = regra('licao').filter((r) => /^texto\b/i.test(r.padrao)).map((r) => { usa(r); return r.valor; });
-  const hoy = (await q(`select count(*)::int n from jobs where ingest_meta->'texto'->>'em' > to_char(now() at time zone 'utc' - interval '20 hours', 'YYYY-MM-DD"T"HH24:MI')`))[0].n;
+  // El cupo gratis de Gemini se renueva a la medianoche de California.
+  const hoy = (await q(`select count(*)::int n from jobs where ((ingest_meta->'texto'->>'em')::timestamptz at time zone 'America/Los_Angeles')::date = (now() at time zone 'America/Los_Angeles')::date`))[0].n;
   const limite = ENSAIO ? MAX_TEXTOS : Math.max(0, MAX_TEXTOS - hoy);
   const filas = await q(`select id, title, source_company, city, modality, source_name, source_url, coalesce(ingest_meta->>'titulo', title) titulo_bruto, coalesce((ingest_meta->'texto'->>'intentos')::int, 0) intentos from (
       select *, row_number() over (partition by source_name order by created_at desc) rn from jobs
@@ -384,7 +385,7 @@ async function resumirAnuncios() {
         if (r.estado === 'error') { if (++seguidos >= 3) { erros.push(`resúmenes: la IA no responde (${r.motivo})`); break; } } else seguidos = 0;
       }
     } catch (err) { r = { estado: err.robots ? 'sin_datos' : 'sin_pagina', motivo: err.message }; }
-    if (r.estado === 'listo' && (await q(`select cardinality(job_flag_words($1)) n`, [`${v.title} ${r.descripcion} ${r.requisitos || ''}`]))[0].n) r.estado = 'alerta';   // palabras de riesgo: lo mira el equipo
+    if (r.estado === 'listo' && (await q(`select cardinality(job_flag_words($1)) n`, [`${v.title} ${r.descripcion} ${r.requisitos || ''}`]))[0].n) Object.assign(r, { estado: 'alerta', motivo: 'palabras de riesgo en el texto' });   // palabras de riesgo: lo mira el equipo
     if (hi && r.estado === 'listo') { r.descripcion += ' Aviso publicado en Himalayas (himalayas.app).'; conta('textos', 'de_himalayas'); }
     conta('textos', r.estado);
     if (['otro_pais', 'alerta', 'reprobado', 'sin_pagina'].includes(r.estado)) pendentes.push({ tipo: 'texto', estado: r.estado, motivo: r.motivo || undefined, titulo: v.title, empresa: v.source_company, url: v.source_url });

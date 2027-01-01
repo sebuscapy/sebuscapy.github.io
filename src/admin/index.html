@@ -8,9 +8,10 @@
 <body>
 <div class="app sem-acesso">
   <nav class="sidebar grain web-dark" aria-label="Menu" style="position:relative">
-    <a href="../" aria-label="Se Busca PY, ir para o início" style="gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px"><img src="../assets/img/favicon.svg" width="34" height="34" alt="">Se Busca PY</a>
-    <a href="../">Início</a>
-    <button type="button" data-tab="aprov" aria-current="page">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
+    <a href="./" data-ir="inicio" aria-label="Se Busca PY, início do painel" style="gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px"><img src="../assets/img/favicon.svg" width="34" height="34" alt="">Se Busca PY</a>
+    <button type="button" data-tab="inicio" aria-current="page">Início do painel</button>
+    <a href="../">Ver o site ↗</a>
+    <button type="button" data-tab="aprov">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="den">Denúncias <span class="tag" id="b-den" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="rec">Recursos <span class="tag" id="b-rec" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="pedret">Pedidos de retirada <span class="tag" id="b-pedret" style="background:#F76707;color:#10204A">0</span></button>
@@ -18,6 +19,7 @@
     <button type="button" data-tab="vag">Vagas e acessos</button>
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
+    <button type="button" data-tab="rel">Relatório</button>
     <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
     <button type="button" data-tab="chat">Chat e contatos <span class="tag" id="b-chat" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="robo">Robô de vagas</button>
@@ -48,7 +50,15 @@
         <button type="button" class="btn btn-line" id="mfa-voltar">Voltar</button></form>
     </div>
     <div id="mfa-aviso" hidden class="alert alert-warn" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span style="flex:1 1 260px"><strong>Proteja o painel com o seu celular.</strong> Hoje só a senha separa qualquer pessoa das suas aprovações.</span><button type="button" class="btn btn-dark btn-sm" data-mfa-ativar>Ativar agora</button></div>
-    <section data-panel="aprov">
+    <button type="button" id="volta-inicio" class="btn btn-line btn-sm" data-ir="inicio" hidden>‹ Início do painel</button>
+    <section data-panel="inicio">
+      <h1 style="font-size:30px">Início do painel</h1>
+      <h2 style="font-size:20px;margin:16px 0 10px" id="inicio-filas-t">Carregando…</h2><div class="stats" id="inicio-filas"></div>
+      <h2 style="font-size:20px;margin:26px 0 10px">Últimos 7 dias</h2><div class="stats" id="inicio-numeros"><p class="muted">Carregando…</p></div>
+      <div class="card" id="inicio-robo" style="margin-top:16px;font-size:14px">Carregando…</div>
+      <p class="row" style="margin-top:16px;gap:8px"><button type="button" class="btn btn-dark btn-sm" data-ir="rel">Abrir o relatório</button><button type="button" class="btn btn-line btn-sm" data-ir="add">Adicionar vaga</button><a class="btn btn-line btn-sm" href="../">Ver o site ↗</a></p>
+    </section>
+    <section data-panel="aprov" hidden>
       <h1 style="font-size:30px">Aprovações</h1>
       <p class="muted">Empresas verificadas publicam na hora, quantas vagas tiverem. Aqui chegam as contas novas e as vagas retidas pela revisão automática: palavras de risco, as primeiras com link externo e as alteradas depois de publicadas. Quem confirma um e-mail do mesmo domínio do site da empresa, com RUC ativo e nome que corresponde na DNIT, é aprovado sozinho, e a primeira vaga espera a sua conferência. A empresa recebe um e-mail quando a conta é aprovada ou recusada e quando uma vaga retida é publicada ou recusada.</p>
       <h2 style="font-size:20px;margin:22px 0 10px">Contas de empresas</h2><div id="contas" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -126,13 +136,22 @@
     <section data-panel="res" hidden>
       <h1 style="font-size:30px">Resultados do teste</h1>
       <p class="muted" id="dia"></p>
+      <div class="seg" data-periodos role="group" aria-label="Período" style="margin-top:12px;width:fit-content"></div>
       <div class="stats" id="kpis" style="margin-top:16px"></div>
+      <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:8px">O que chama a atenção</h2><div id="destaques"></div></div>
       <div class="row" style="align-items:stretch;margin-top:16px">
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">Cliques em “Postularme” por cidade</h2><div id="por-cidade" style="display:flex;flex-direction:column;gap:10px"></div></div>
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm as visitas</h2><div id="por-fonte" style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
       <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm os acessos ao site (últimos 90 dias)</h2><div id="mapa"></div></div>
       <div class="card row" style="margin-top:16px"><span style="flex:1 1 320px"><h2 style="font-size:18px">Respostas das empresas: “Contratou alguém por Se Busca PY?”</h2><span class="muted" style="font-size:14px">Perguntado quando a vaga vence.</span></span><span class="row" id="contratou"></span></div>
+    </section>
+    <section data-panel="rel" hidden>
+      <div class="nao-imprime"><h1 style="font-size:30px">Relatório</h1>
+        <p class="muted">Escolha o período. No celular, «Imprimir ou salvar em PDF» abre a tela de impressão: dali dá para salvar ou compartilhar o PDF.</p>
+        <div class="seg" data-periodos role="group" aria-label="Período" style="margin-top:12px;width:fit-content"></div>
+        <p class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn btn-dark btn-sm" data-relatorio-acao="imprimir" disabled>Imprimir ou salvar em PDF</button><button type="button" class="btn btn-line btn-sm" data-relatorio-acao="planilha" disabled>Baixar planilha</button></p></div>
+      <div id="relatorio" style="margin-top:16px"></div>
     </section>
     <section data-panel="contas" hidden>
       <h1 style="font-size:30px">Contas e equipe</h1>

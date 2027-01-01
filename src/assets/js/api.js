@@ -486,10 +486,27 @@ export async function siteCountries() {
   const c = await sb();
   return must(await c.rpc('site_countries', { days: 90 }));
 }
-export async function adminStats() {
-  if (DEMO) return { views: 0, applies: 0, shares: 0, jobs_company: 0, jobs_daily: 0, companies: 1, companies_approved: 0, reports: 1, removed: 0, hires: {}, by_city: [], by_source: [] };
+// Números do painel (início, resultados e relatório). dias = 0: desde a primeira visita.
+export async function adminRelatorio(dias) {
+  if (DEMO) return demoRelatorio(dias);
   const c = await sb();
-  return must(await c.rpc('admin_stats', { days: 90 }));
+  return must(await c.rpc('admin_relatorio', { p_dias: dias }));
+}
+function demoRelatorio(dias) {
+  const n = dias || 24;
+  const serie = Array.from({ length: n }, (_, i) => ({ dia: new Date(Date.now() - (n - 1 - i) * 86400000).toISOString().slice(0, 10), visitas: (i * 7) % 23 + 4, leituras: (i * 5) % 19 + 3, cliques: (i * 3) % 7, vagas: (i * 11) % 31 }));
+  const s = (k) => serie.reduce((a, d) => a + d[k], 0);
+  const vagas = DEMO_JOBS.slice(0, 8).map((j, i) => ({ id: j.id, title: j.title, cidade: soloRemota(j) ? 'Remoto' : j.city, area: j.area, fonte: i % 3 ? 'Fuente de ejemplo' : 'LinkedIn', status: i === 5 ? 'expired' : 'published', slug: j.slug || j.id, no_ar: i !== 5, leituras: 30 - i * 3, cliques: i === 2 || i === 6 ? 0 : 9 - i, envios: i === 1 ? 2 : 0 }));
+  const por = (k) => Object.values(vagas.reduce((m, v) => { const g = (m[v[k]] ||= { nome: v[k], novas: 0, no_ar: 0, leituras: 0, cliques: 0, retiradas: 0 }); g.novas++; g.no_ar += +v.no_ar; g.leituras += v.leituras; g.cliques += v.cliques; return m; }, {})).sort((a, b) => b.cliques - a.cliques);
+  const agora = new Date().toISOString(), v = s('visitas');
+  const total = { visitas: v, leituras: s('leituras'), cliques: s('cliques'), envios: 2, vagas: s('vagas'), vagas_empresas: 1, retiradas: 1, denuncias: 1, empresas: 1 };
+  return { dias: n, desde: new Date(Date.now() - (n - 1) * 86400000).toISOString(), ate: agora, primeira_visita: new Date(Date.now() - 23 * 86400000).toISOString(),
+    agora: { no_ar: 7, vencem_3d: 2, boletim: 3 }, total, anterior: dias === 7 ? { visitas: 60, leituras: 70, cliques: 12, envios: 1, vagas: 80, denuncias: 0, empresas: 0 } : null, serie,
+    horas: [{ hora: 9, n: Math.ceil(v / 2) }, { hora: 20, n: Math.floor(v / 2) }], origens: [{ origem: 'linkedin', n: Math.ceil(v * .6) }, { origem: 'directo', n: v - Math.ceil(v * .6) - 1 }, { origem: 'google', n: 1 }],
+    paginas: [{ origem: 'linkedin', pagina: '/', n: Math.ceil(v * .6) }, { origem: 'directo', pagina: '/vacancias.html', n: v - Math.ceil(v * .6) - 1 }, { origem: 'google', pagina: '/guia.html', n: 1 }],
+    cidades: por('cidade'), areas: por('area'), fontes: por('fonte'), vagas, curriculos: [{ empresa: 'empresa-de-ejemplo', n: 2 }],
+    retiradas: [{ title: 'Auxiliar de depósito', cidade: 'Luque', fonte: 'Fuente de ejemplo', quando: agora }], denuncias: [{ motivo: 0, status: 'open', quando: agora, title: 'Vendedor/a técnico' }],
+    empresas: [{ nome: '[Empresa de ejemplo]', cidade: 'Ciudad del Este', status: 'approved', quando: agora, vagas: 2, no_ar: 1 }], contratou: { si: 1 } };
 }
 
 // Mismas reglas que job_flag_words en la base de datos (supabase/migrations): aviso inmediato en el formulario.
