@@ -44,7 +44,7 @@ const enlaces = (h, base) => { const m = new Map(); for (const [, href, t] of h.
 async function sitio(id, home) {
   const out = [`=== ${id} ${home}`]; let p = null;
   const b = new URL(home), sin = b.host.replace(/^www\./, '');
-  for (const u of [home, `https://${sin}${b.pathname}`, `http://${b.host}${b.pathname}`]) {
+  for (const u of [home, `https://${sin}${b.pathname}${b.search}`, `http://${b.host}${b.pathname}`]) {
     try { p = await abre(u); break; } catch (e) { out.push(`  x ${u}: ${e.message}${e.cause ? ' ' + (e.cause.code || e.cause.message) : ''}`); if (/robots\.txt no permite/.test(e.message)) break; }
   }
   if (!p) return out.join('\n');
@@ -52,7 +52,7 @@ async function sitio(id, home) {
   out.push(`  ok ${p.url} (${p.h.length}) ${todos.length} enlaces | ${txt((p.h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').slice(0, 90)}`);
   const c = todos.filter(([u, t]) => (EMP.test(t) || EMP.test(decodeURIComponent(new URL(u).pathname).replace(/[-_]/g, ' '))) );
   c.slice(0, 8).forEach(([u, t]) => out.push(`  > ${t} | ${u}`));
-  if (todos.length < 5) out.push(`  texto: ${txt(p.h).slice(0, 200)}`);
+  out.push(`  texto: ${txt(p.h).slice(0, 3000)}`); todos.slice(0, 60).forEach(([u, t]) => out.push(`  - ${t} | ${u}`));
   for (const [u] of c.filter(([u]) => /^http/.test(u) && !FUERA.test(u)).slice(0, 2)) {
     try {
       const q = await abre(u); out.push(`  [pagina] ${q.url}`, `    ${txt(q.h.replace(/<(header|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')).slice(0, 1200)}`);
