@@ -33,7 +33,8 @@ export async function listJobs(f = {}) {
   const c = await sb();
   // Desempate pelo id: vagas publicadas no mesmo instante (lotes da busca diária) não podem repetir nem sumir ao tocar «Ver más».
   let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + limit - 1);
-  if (f.q) { const t = f.q.replace(/[%,()]/g, ' ').trim(); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
+  // Con o sin tilde da lo mismo («tecnico» encuentra «técnico»): en palabras largas cada vocal, y la n o ñ entre vocales, vale por cualquier letra.
+  if (f.q) { const t = f.q.replace(/[%,()_\\]/g, ' ').trim().split(/\s+/).map((w) => (w.length < 5 ? w : w.replace(/(?<=[aeiouáéíóú])[nñ](?=[aeiouáéíóú])|[aeiouáéíóúü]/gi, '_'))).join(' '); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
   if (f.cities?.length) {
     const cs = f.cities.filter((x) => x !== 'Remoto');
     const parts = [];

@@ -1,0 +1,55 @@
+// El chat distingue búsquedas de preguntas. Uso: node testes/chat-entender.mjs
+import { readFileSync } from 'node:fs';
+import { entender, departamento } from '../src/assets/js/chat-entender.js';
+const ler = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url)));
+const faq = ler('./chat-faq.json'), PY = ler('../src/data/distritos.json');
+const cid = { CAPITAL: 'Asunción (Distrito Capital)', ALL: Object.keys(PY).flatMap((d) => PY[d].map((name) => ({ name, dept: d }))) };
+let falhas = 0;
+const ok = (nome, c, extra = '') => { if (!c) falhas++; console.log(`  ${c ? 'OK   ' : 'FALHA'} ${nome}${c ? '' : ` → ${extra}`}`); };
+const busca = (t, termo, cidade = null) => { const r = entender(t, faq, cid); ok(`busca: ${t}`, r.busca && r.busca.termo === termo && r.busca.cidade === cidade, JSON.stringify({ ...r, faq: r.faq?.chave })); };
+const pronta = (t, chave) => { const r = entender(t, faq, cid); ok(`resposta «${chave}»: ${t}`, !r.busca && (r.faq?.chave ?? 'ia') === chave, JSON.stringify({ ...r, faq: r.faq?.chave })); };
+// Conversa real del 01/01/2027
+pronta('Vocês estão localizados em que cidade?', 'ubicacion');
+pronta('Quem é o responsável ou membros a equipe?', 'responsable');
+busca('Busco mais detalhes sobre vagas em Cambyretá', '', 'Cambyretá');
+busca('Vagas em Cambyreta', '', 'Cambyretá');
+pronta('trabalho há 7 anos, quantos dias de férias tenho?', 'vacaciones');
+pronta('Posso me candidatar a mais de uma vaga?', 'varias');
+// Búsquedas
+busca('vendedor en Luque', 'vendedor', 'Luque');
+busca('vagas de motorista em Ciudad del Este', 'motorista', 'Ciudad del Este');
+busca('trabajo en CDE', '', 'Ciudad del Este');
+busca('¿Hay vacantes de chofer en Encarnación?', 'chofer', 'Encarnación');
+busca('¿qué vacancias hay en Luque?', '', 'Luque');
+busca('quero trabalhar como cozinheiro em Hernandarias', 'cozinheiro', 'Hernandarias');
+busca('busco trabajo de limpieza', 'limpieza');
+busca('trabajo remoto', '');
+busca('Luque', '', 'Luque');
+busca('tem vaga de caixa?', 'caixa');
+busca('procuro emprego', '');
+busca('¿dónde puedo encontrar trabajo en Itauguá?', '', 'Itauguá');
+busca('empleo administrativo Asunción', 'administrativo', 'Asunción');
+busca('busco trabajo con IPS en Luque', 'ips', 'Luque');
+// Preguntas que hablan de trabajo
+pronta('trabajo hace 3 años, ¿cuántas vacaciones me corresponden?', 'vacaciones');
+pronta('¿cuánto es el aguinaldo si trabajo 6 meses?', 'aguinaldo');
+pronta('trabajo los domingos, ¿cómo me pagan las horas extras?', 'horas-extras');
+pronta('me despidieron del trabajo, ¿qué me corresponde?', 'ia');
+pronta('fui demitido do trabalho sem justa causa', 'ia');
+pronta('a empresa pode pedir foto e idade na vaga?', 'ia');
+pronta('moro em Foz, posso trabalhar em Ciudad del Este sem residência?', 'frontera');
+pronta('¿qué documentos necesito para trabajar en Ciudad del Este?', 'ia');
+pronta('quero publicar uma vaga em Luque', 'empresa');
+pronta('Quero retirar uma vaga minha', 'retiro');
+pronta('Posso receber as vagas por e-mail?', 'boletin');
+pronta('Tem vagas que pedem português?', 'portugues');
+pronta('¿De dónde salen las vacancias?', 'fuente');
+pronta('De donde son ustedes?', 'ubicacion');
+pronta('Quais dias ficam abertos?', 'horario');
+pronta('é grátis?', 'gratis');
+pronta('Como me candidato a uma vaga?', 'postular');
+pronta('¿Quién ganó el partido?', 'ia');
+ok('Puesto en portugués se busca en español', entender('vagas de motorista em Luque', faq, cid).busca.consulta === 'chofer');
+ok('Cambyretá: Encarnación está entre las otras ciudades', departamento('Cambyretá', cid).cidades.includes('Encarnación') && departamento('Cambyretá', cid).nome === 'Itapúa');
+ok('Asunción y Central van juntas', departamento('Asunción', cid).cidades.includes('Luque'));
+console.log(falhas ? `${falhas} falhas` : 'Todo OK'); process.exit(falhas ? 1 : 0);

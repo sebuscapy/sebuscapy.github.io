@@ -23,6 +23,7 @@ ok('Sin fuente válida no pasa', (await responder(P, 'es', fontes, ia(R('Tenés 
 ok('El verificador puede frenar la respuesta', (await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles.'), { aprovada: false, motivo: 'x' }))).estado === 'reprovada');
 ok('Si el verificador contesta raro, no se muestra', (await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles.'), {}))).estado === 'reprovada');
 ok('Tema ajeno: no responde', (await responder('¿Quién ganó el partido?', 'es', fontes, ia({ responde: false }))).estado === 'sem_resposta');
+ok('En portugués no queda «Equipo»', /Equipe Se Busca PY/.test((await responder(P, 'pt', fontes, ia(R('O site é mantido pelo Equipo Se Busca PY.')))).resposta));
 const g = (parts, finishReason = 'STOP') => ({ candidates: [{ finishReason, content: { parts } }] });
 ok('Lee la respuesta de Gemini sin el razonamiento', lerGemini(g([{ text: 'pienso', thought: true }, { text: '{"a":1}' }])).a === 1);
 const falla = (x) => { try { lerGemini(x); return false; } catch { return true; } };

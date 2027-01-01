@@ -6,6 +6,7 @@ import { chatFaq, chatDuvida, chatUsou, chatIA, chatIAUtil, contactSend, listJob
 import { loadCities } from './cities.js';
 import { lang } from './i18n.js';
 import { norm, esc } from './lib.js';
+import { OFENSA, entender, departamento } from './chat-entender.js';
 
 const T = {
   es: {
@@ -13,6 +14,7 @@ const T = {
     hola: '¡Hola! Soy el asistente de Se Busca PY. Preguntame lo que necesites o escribí el puesto y la ciudad que buscás (por ejemplo «vendedor en Luque»).',
     placeholder: 'Escribí tu pregunta…', enviar: 'Enviar', ver: 'Ver más',
     vagas: (n, q) => n ? `Encontré ${n} vacancia${n === 1 ? '' : 's'} abierta${n === 1 ? '' : 's'}${q ? ` para «${q}»` : ''}:` : `No encontré vacancias abiertas${q ? ` para «${q}»` : ''} ahora. Probá con otra palabra o mirá todas:`,
+    semCidade: (q, d, t) => `No encontré vacancias abiertas para «${q}» ahora. ${t ? `Estas son para «${t}»` : 'Estas están'} en otras ciudades de ${d}:`,
     todas: 'Ver todas en la página de vacancias', noSe: 'Desconozco ese tema. Solo puedo ayudarte con vacancias y con el funcionamiento de Se Busca PY. Si te interesa, podés completar el formulario de contacto y el equipo te responde.',
     respeito: 'Estoy para ayudarte con vacancias y con el sitio. Si querés, contame qué puesto buscás o en qué ciudad.',
     siMsg: 'Completar el formulario', otra: 'No, gracias', nome: 'Tu nombre', email: 'Tu correo', msg: 'Tu mensaje', mandar: 'Enviar mensaje',
@@ -27,6 +29,7 @@ const T = {
     hola: 'Olá! Sou o assistente do Se Busca PY. Pergunte o que precisar ou escreva o cargo e a cidade que procura (por exemplo «vendedor em Luque»).',
     placeholder: 'Escreva sua pergunta…', enviar: 'Enviar', ver: 'Ver mais',
     vagas: (n, q) => n ? `Encontrei ${n} vaga${n === 1 ? '' : 's'} aberta${n === 1 ? '' : 's'}${q ? ` para «${q}»` : ''}:` : `Não encontrei vagas abertas${q ? ` para «${q}»` : ''} agora. Tente outra palavra ou veja todas:`,
+    semCidade: (q, d, t) => `Não encontrei vagas abertas para «${q}» agora. ${t ? `Estas são para «${t}»` : 'Estas ficam'} em outras cidades de ${d}:`,
     todas: 'Ver todas na página de vagas', noSe: 'Desconheço esse tema. Só posso ajudar com vagas e com o funcionamento do Se Busca PY. Se tiver interesse, você pode preencher o formulário de contato e a equipe responde.',
     respeito: 'Estou aqui para ajudar com vagas e com o site. Se quiser, me conte que cargo procura ou em que cidade.',
     siMsg: 'Preencher o formulário', otra: 'Não, obrigado', nome: 'Seu nome', email: 'Seu e-mail', msg: 'Sua mensagem', mandar: 'Enviar mensagem',
@@ -41,47 +44,7 @@ const L = () => T[lang() === 'pt' ? 'pt' : 'es'];
 const ROOT = document.documentElement.dataset.root || '/';
 const url = (p) => (p && p.startsWith('/') ? ROOT + p.slice(1) : p);
 
-// Palabras que no dicen nada sobre el tema
-const VAZIAS = new Set('el la los las un una unos unas de del al a en y o que como cual cuales donde quien para por con sin mi mis tu tus su sus es son se me te le lo hay hola buenas buenos dias tardes noches quiero quisiera necesito puedo saber gracias favor o os as um uma de do da dos das no na nos nas em e ou que como qual quais onde quem para por com sem meu minha seu sua eu voce tem ter olá ola oi preciso posso queria obrigado por favor pra'.split(' '));
-const palavras = (s) => norm(s).replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !VAZIAS.has(w));
-// Lenguaje ofensivo: el asistente no lo repite ni lo registra, y responde con cortesía.
-const OFENSA = /\b(put[ao]s?|mierda|carajo|pelotud[oa]|boludo|idiota|imbecil|estupid[oa]|hdp|concha|forr[oa]|caralho|porra|merda|buceta|viad[oa]|arrombad[oa]|fdp|otari[oa]|desgraciad[oa]|tarad[oa])\b/;
-const BUSCA = /\b(vacancia|vacancias|vacante|vacantes|vaga|vagas|empleo|emprego|empleos|empregos|trabajo|trabalho|puesto|cargo|busco|procuro|buscando|procurando)\b/;
-
 let faq = null, cidades = null, aberto = false, box, log, input, montado = false;
-
-function responder(texto) {
-  // Las claves de varias palabras («de donde son») se buscan como frase: pueden estar hechas solo de palabras vacías.
-  const frase = ` ${norm(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
-  const directa = faq.find((f) => (f.palavras || []).some((k) => k.includes(' ') && frase.includes(` ${k} `)));
-  if (directa) return directa;
-  const ws = palavras(texto);
-  if (!ws.length) return null;
-  let melhor = null, nota = 0;
-  for (const f of faq) {
-    const chaves = new Set([...(f.palavras || []), ...palavras(f.pergunta_es), ...palavras(f.pergunta_pt)]);
-    let n = 0;
-    for (const w of ws) if (chaves.has(w) || [...chaves].some((k) => k.length > 4 && (k.startsWith(w) || w.startsWith(k)))) n++;
-    const s = n / Math.max(2, Math.min(ws.length, 4));
-    if (s > nota) { nota = s; melhor = f; }
-  }
-  return nota >= 0.5 ? melhor : null;
-}
-
-// «vendedor en Luque», «vagas de motorista em Ciudad del Este», «trabajo en CDE»
-function pedidoDeBusca(texto) {
-  const n = ' ' + norm(texto).replace(/[^a-z0-9ñ ]+/g, ' ') + ' ';
-  let cidade = null;
-  const apelidos = { cde: 'Ciudad del Este', asu: 'Asunción', 'pj caballero': 'Pedro Juan Caballero' };
-  for (const [k, v] of Object.entries(apelidos)) if (n.includes(` ${k} `)) cidade = v;
-  if (!cidade) for (const c of cidades?.ALL || []) if (c.key.length > 3 && n.includes(` ${c.key} `) && (!cidade || c.key.length > norm(cidade).length)) cidade = c.name;
-  let resto = n;
-  if (cidade) resto = resto.replace(` ${norm(cidade)} `, ' ').replace(/ (cde|asu) /, ' ');
-  const termo = palavras(resto).filter((w) => !BUSCA.test(w) && !['ciudad', 'cidade', 'remoto'].includes(w)).join(' ');
-  const remoto = /\b(remoto|home office|desde casa|teletrabajo)\b/.test(n);
-  if (!BUSCA.test(n) && !cidade && !remoto) return null;
-  return { termo, cidade, remoto };
-}
 
 function bolha(html, quem = 'bot') {
   const d = document.createElement('div');
@@ -116,17 +79,38 @@ async function mostrar(f, texto) {
   botoes([[L().maisAlgo, () => rapidas()]]);
 }
 
+const itens = (rows) => `<ul class="chat-vagas">${rows.map((j) => `<li><a href="${ROOT}vacancia/${encodeURIComponent(j.slug)}/">${esc(j.title)}</a><span>${esc(j.company_name || j.source_company || '')} · ${esc(jobPlace(j, (s) => (s === 'Remoto' && lang() === 'pt' ? 'Remota' : s)))}</span></li>`).join('')}</ul>`;
+const todas = (q, cs) => {
+  const qs = new URLSearchParams(); if (q) qs.set('q', q); cs.forEach((c) => qs.append('c', c));
+  return `<a href="${ROOT}vacancias.html${qs.toString() ? '?' + qs : ''}">${esc(L().todas)}</a>`;
+};
+
+// Devuelve false si no encontró nada y el texto parecía una pregunta: entonces se responde como pregunta.
 async function buscar(p, texto) {
   const espera = bolha('…');
   try {
     const cs = p.remoto ? ['Remoto'] : p.cidade ? [p.cidade] : [];
-    const { rows, total } = await listJobs({ q: p.termo || undefined, cities: cs, limit: 5 });
-    const rotulo = [p.termo, p.cidade || (p.remoto ? 'remoto' : '')].filter(Boolean).join(' · ');
-    const qs = new URLSearchParams(); if (p.termo) qs.set('q', p.termo); cs.forEach((c) => qs.append('c', c));
-    espera.innerHTML = `${esc(L().vagas(total, rotulo))}${rows.length ? `<ul class="chat-vagas">${rows.map((j) => `<li><a href="${ROOT}vacancia/${encodeURIComponent(j.slug)}/">${esc(j.title)}</a><span>${esc(j.company_name || j.source_company || '')} · ${esc(jobPlace(j, (s) => (s === 'Remoto' && lang() === 'pt' ? 'Remota' : s)))}</span></li>`).join('')}</ul>` : ''}<a href="${ROOT}vacancias.html${qs.toString() ? '?' + qs : ''}">${esc(L().todas)}</a>`;
+    const { rows, total } = await listJobs({ q: p.consulta || undefined, cities: cs, limit: 5 });
+    if (!total && p.pergunta && !p.cidade) { espera.remove(); return false; }
+    let html = esc(L().vagas(total, [p.termo, p.cidade || (p.remoto ? 'remoto' : '')].filter(Boolean).join(' · ')));
+    let fim = todas(total ? p.consulta : '', total ? cs : []);
+    if (rows.length) html += itens(rows);
+    else if (p.cidade) {
+      // Sin vacancias en la ciudad: las de otras ciudades del mismo departamento, primero con el mismo puesto.
+      const d = departamento(p.cidade, cidades);
+      for (const q of d?.cidades.length ? [...new Set([p.consulta, ''])] : []) {
+        const r = await listJobs({ q: q || undefined, cities: d.cidades, limit: 5 });
+        if (!r.total) continue;
+        html = `${esc(L().semCidade([p.termo, p.cidade].filter(Boolean).join(' · '), d.nome, q && p.termo))}${itens(r.rows)}`;
+        fim = todas(q, d.cidades); texto = '';
+        break;
+      }
+    }
+    espera.innerHTML = html + fim;
     if (!total && texto) chatDuvida(texto, lang(), location.pathname);
-  } catch { espera.innerHTML = `<a href="${ROOT}vacancias.html">${esc(L().todas)}</a>`; }
+  } catch { espera.innerHTML = todas('', []); }
   botoes([[L().maisAlgo, () => rapidas()]]);
+  return true;
 }
 
 function formulario(texto) {
@@ -179,9 +163,8 @@ async function perguntar(texto) {
   bolha(esc(texto), 'eu');
   if (/\b(contrase|senha|tarjeta|cartao|cartão|cvv)\b/i.test(texto)) { bolha(esc(L().nada)); return; }
   if (OFENSA.test(norm(texto))) { bolha(esc(L().respeito)); botoes([[L().maisAlgo, () => rapidas()]]); return; }
-  const f = responder(texto);
-  const p = pedidoDeBusca(texto);
-  if (p && (!f || f.chave === 'buscar' || (p.termo && f.chave !== 'contato'))) { await buscar(p, texto); return; }
+  const { faq: f, busca } = entender(texto, faq, cidades);
+  if (busca && await buscar(busca, texto)) return;
   if (f) { mostrar(f, texto); return; }
   await perguntarIA(texto);
 }

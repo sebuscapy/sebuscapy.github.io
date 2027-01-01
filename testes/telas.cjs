@@ -30,6 +30,7 @@ const titulo = (t) => { secao = t; };
   ok('Resposta da IA aparece com aviso', /12 días hábiles[^]*escrita por IA/.test(await p.locator('.chat-log').textContent()));
   await p.click('.chat-chips button:has-text("Me sirvió")'); await p.waitForTimeout(200);
   ok('Visitante avalia a resposta', /Gracias/.test(await p.locator('.chat-log').textContent()));
+  ok('Cidade sem vagas mostra outras do departamento', /No encontré vacancias abiertas para «Cambyretá» ahora\. Estas están en otras ciudades de Itapúa/.test(await pergunta('más detalles sobre vacancias en Cambyretá')));
   ok('Sem resposta segura, oferece o formulário', /Desconozco ese tema/.test(await pergunta('¿Quién ganó el partido?')) && (await p.locator('.chat-chips button', { hasText: 'Completar el formulario' }).count()) === 1);
   await p.context().close();
   titulo('Candidato no computador');
