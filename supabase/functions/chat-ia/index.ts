@@ -29,10 +29,10 @@ async function ia(papel: 'redator' | 'verificador', sistema: string, usuario: st
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sistema }] },
       contents: [{ role: 'user', parts: [{ text: usuario }] }],
-      generationConfig: { responseFormat: { text: { mimeType: 'application/json', schema: FORMATO[papel] } }, maxOutputTokens: 3000, thinkingConfig: { thinkingLevel: papel === 'verificador' ? 'medium' : 'minimal' } },
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: FORMATO[papel], maxOutputTokens: 3000, thinkingConfig: { thinkingLevel: papel === 'verificador' ? 'medium' : 'minimal' } },
     }),
   });
-  if (!r.ok) throw new Error(`IA: ${r.status}`);
+  if (!r.ok) throw new Error(`IA: ${r.status} ${String((await r.json().catch(() => null))?.error?.message || '').slice(0, 150)}`);
   return lerGemini(await r.json());
 }
 

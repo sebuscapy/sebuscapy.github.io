@@ -16,6 +16,7 @@ let r = await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles de vacac
 ok('Respuesta con base se muestra', r.estado === 'mostrada' && r.link === '/guia.html');
 ok('Número inventado no pasa', (await responder(P, 'es', fontes, ia(R('Tenés 45 días de vacaciones pagadas.')))).estado === 'reprovada');
 ok('Monto correcto pasa con otro formato', conferir('El salario mínimo es 3044000 guaraníes, IPS 16,5 %.', ['sitio:guia-derechos'], fontes) === null);
+ok('Puede repetir un número de la pregunta', (await responder('¿Cuántas vacaciones tengo con 4 años?', 'es', fontes, ia(R('Con 4 años tenés 12 días hábiles.')))).estado === 'mostrada');
 ok('Enlace o correo inventado no pasa', (await responder(P, 'es', fontes, ia(R('Escribí a ayuda@sebusca.com para saberlo.')))).estado === 'reprovada');
 ok('Sin fuente válida no pasa', (await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles.', ['inventada'])))).estado === 'reprovada');
 ok('El verificador puede frenar la respuesta', (await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles.'), { aprovada: false, motivo: 'x' }))).estado === 'reprovada');
