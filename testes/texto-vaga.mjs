@@ -14,6 +14,8 @@ ok('Copia del anuncio no pasa', !!copia('Va a atender a los clientes del salón,
 ok('Correo o enlace no pasa', !!controlar(buena + ' Escribir a x@y.com', [], a));
 ok('Texto corto no pasa', !!controlar('Busca vendedor.', [], a));
 ok('El verificador puede frenarlo', (await resumir(a, ia({ descripcion: buena }, { aprobado: false, motivo: 'x' }))).estado === 'reprobado');
+ok('Requisito corto parecido al anuncio pasa', controlar(buena, ['Ordenar la mercadería y cerrar la caja al final del día'], a) === null);
+ok('Arregla «Itap&uacute;a»', /Itapúa y mañana/.test((await resumir(a, ia({ descripcion: buena + ' En Itap&uacute;a y ma&ntilde;ana.' }))).descripcion));
 let n = 0;
 r = await resumir(a, async (m, s, u) => (m === 'verificador' ? { aprobado: true } : { alcanza: true, requisitos: [], descripcion: n++ ? buena : buena + ' Pide 9 años.', visto: u }));
 ok('Si falla un control, lo escribe de nuevo una vez', r.estado === 'listo' && n === 2);
