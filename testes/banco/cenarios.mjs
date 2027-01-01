@@ -1000,6 +1000,17 @@ titulo('Jornada, perguntas e avisos no celular');
   await sys('delete from jobs where id = any($1)', [[r1.id, r2.id, r3.id]]); await sys('delete from auth.users where id = $1', [em.id]);
 }
 
+// ---------------------------------------------------------------- um nome por empresa e por fonte
+titulo('Nomes de empresa e de fonte');
+{
+  const nova = async (emp, fonte, extra = '') => (await sys(`insert into jobs (source, source_name, source_company, source_url, title, area, city, modality, description, status, expires_at, apply_url) values ('daily', $1, $2, 'https://f.py/' || gen_random_uuid(), 'Auditor', 'Administración', 'Luque', 'presencial', 'Descripción del puesto de auditoría.', 'published', now() + interval '9 days', 'https://f.py/x') returning id, source_company e, source_name f`, [fonte, emp])).rows?.[0];
+  const a = await nova(' ey ', 'mercadolaboral.com.py'), b = await nova('Empresa Cualquiera', 'LinkedIn'), d = await nova(null, 'LinkedIn');
+  ok('Nome conhecido entra com a forma oficial', a?.e === 'EY Paraguay' && a?.f === 'MercadoLaboral.com.py', JSON.stringify(a));
+  ok('Nome desconhecido ou vazio fica como veio', b?.e === 'Empresa Cualquiera' && b?.f === 'LinkedIn' && d?.e === null, JSON.stringify([b, d]));
+  ok('Visitante e empresa não leem nem mudam a lista de nomes', !!(await como(anon, 'select * from agendador.nombres_oficiales')).erro && !!(await como(anon, `select agendador.nombre_oficial('empresa', 'ey')`)).erro);
+  await sys('delete from jobs where id = any($1)', [[a.id, b.id, d.id]]);
+}
+
 // ---------------------------------------------------------------- ações do painel que ainda não tinham teste
 titulo('Painel: países, lista «no publicar», regras do robô, chat e contatos');
 {
