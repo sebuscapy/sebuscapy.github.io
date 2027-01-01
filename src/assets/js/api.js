@@ -577,8 +577,10 @@ export async function contactSend(f) {
   const c = await sb();
   must(await c.rpc('contact_send', { p_nome: f.nome, p_email: f.email, p_mensagem: f.mensagem, p_pagina: f.pagina, p_lang: f.lang }));
 }
-export async function adminContatos() { if (DEMO) return { mensagens: [], duvidas: [], faq: [] }; const c = await sb(); return must(await c.rpc('admin_contatos')); }
+const DEMO_DUVIDAS = [{ id: 1, pergunta: '¿Atienden los domingos?', lang: 'es', criado_em: new Date().toISOString(), consulta: 'A equipe responde mensagens aos domingos?', orientacao: null }, { id: 2, pergunta: '¿Hay vacancias para menores?', lang: 'es', criado_em: new Date().toISOString(), consulta: null, orientacao: null }];
+export async function adminContatos() { if (DEMO) return { mensagens: [], duvidas: DEMO_DUVIDAS.map((d) => ({ ...d })), faq: [] }; const c = await sb(); return must(await c.rpc('admin_contatos')); }
 export async function adminContatoStatus(id, status) { const c = await sb(); must(await c.rpc('admin_contato_status', { p_id: id, p_status: status })); }
+export async function adminDuvidaOrientar(id, texto) { if (DEMO) { DEMO_DUVIDAS.find((d) => d.id === id).orientacao = texto; return; } const c = await sb(); must(await c.rpc('admin_duvida_orientar', { p_id: id, p_texto: texto })); }
 export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }
 
 // ---------- boletín de vacancias por correo ----------

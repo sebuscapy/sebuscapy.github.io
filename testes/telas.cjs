@@ -203,6 +203,9 @@ const titulo = (t) => { secao = t; };
   const bl = p.locator('#contas-lista [data-acao=bloquear]').first();
   await bl.click(); await bl.click(); await p.waitForTimeout(700);
   ok('Bloquear conta (dois toques)', (await p.locator('#contas-lista .tag', { hasText: 'Bloqueada' }).count()) >= 1);
+  await p.click('[data-tab=chat]'); await p.waitForTimeout(500);
+  await p.locator('[data-dv-form] textarea').fill('Sim, todos os dias.'); await p.locator('[data-dv-form] button').click(); await p.waitForTimeout(600);
+  ok('Orientar uma pergunta do chat', /orientação recebida/.test(await p.locator('#duvidas').textContent()) && (await p.locator('[data-dv-form]').count()) === 0);
   await p.context().close();
 
   titulo('Equipe: analista');

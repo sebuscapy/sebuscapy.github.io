@@ -27,6 +27,7 @@ const itens = [
   [n(c.denuncias), plural(n(c.denuncias), 'denúncia aberta', 'denúncias abertas'), plural(n(c.denuncias), 'denuncia abierta', 'denuncias abiertas')],
   [n(c.recursos), plural(n(c.recursos), 'recurso aberto', 'recursos abertos'), plural(n(c.recursos), 'apelación abierta', 'apelaciones abiertas')],
   [n(c.retiros), plural(n(c.retiros), 'pedido de retirada de vaga para confirmar', 'pedidos de retirada de vaga para confirmar'), plural(n(c.retiros), 'pedido de retiro por confirmar', 'pedidos de retiro por confirmar')],
+  [n(c.duvidas), plural(n(c.duvidas), 'pergunta do chat que precisa da sua orientação', 'perguntas do chat que precisam da sua orientação'), plural(n(c.duvidas), 'pregunta del chat que necesita tu orientación', 'preguntas del chat que necesitan tu orientación')],
   [n(c.contatos), plural(n(c.contatos), 'mensagem nova do formulário de contato', 'mensagens novas do formulário de contato'), plural(n(c.contatos), 'mensaje nuevo del formulario de contacto', 'mensajes nuevos del formulario de contacto')],
 ].filter(([q]) => q > 0);
 const total = itens.reduce((s, [q]) => s + q, 0);

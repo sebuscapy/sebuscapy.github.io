@@ -45,6 +45,10 @@ const BUSCA = /\b(vacancia|vacancias|vacante|vacantes|vaga|vagas|empleo|emprego|
 let faq = null, cidades = null, aberto = false, box, log, input, montado = false;
 
 function responder(texto) {
+  // Las claves de varias palabras («de donde son») se buscan como frase: pueden estar hechas solo de palabras vacías.
+  const frase = ` ${norm(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  const directa = faq.find((f) => (f.palavras || []).some((k) => k.includes(' ') && frase.includes(` ${k} `)));
+  if (directa) return directa;
   const ws = palavras(texto);
   if (!ws.length) return null;
   let melhor = null, nota = 0;

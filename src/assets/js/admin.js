@@ -1,6 +1,6 @@
 // Painel da equipe (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminNewsletter } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -581,13 +581,16 @@ $('#robo-regras')?.addEventListener('click', async (e) => {
 async function loadChat() {
   const d = await adminContatos();
   const novos = d.mensagens.filter((m) => m.status === 'novo').length;
-  $('#b-chat').textContent = novos;
+  $('#b-chat').textContent = novos + d.duvidas.filter((x) => x.consulta && !x.orientacao).length;
   $('#contatos').innerHTML = d.mensagens.length ? d.mensagens.map((m) => `<div class="card row" data-ct="${m.id}" style="border-left:5px solid ${m.status === 'novo' ? '#F76707' : '#CBD5E1'}">
       <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:4px"><strong>${esc(m.nome)}</strong><span style="font-size:14px">${esc(m.email)} · ${m.lang === 'pt' ? 'português' : 'espanhol'} · ${new Date(m.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${m.pagina ? ` · página ${esc(m.pagina)}` : ''}</span>
       <span style="font-size:14px;white-space:pre-line">${esc(m.mensagem)}</span></span>
       <span class="row" style="gap:8px"><a class="btn btn-dark btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Se Busca PY')}">Responder por e-mail</a>
       ${m.status === 'novo' ? '<button type="button" class="btn btn-line btn-sm" data-ct-st="respondido">Marcar como respondida</button>' : ''}<button type="button" class="btn btn-line btn-sm" data-ct-st="arquivado">Arquivar</button></span></div>`).join('') : '<p class="muted">Nenhuma mensagem.</p>';
-  $('#duvidas').innerHTML = d.duvidas.length ? d.duvidas.map((x) => `<div class="card row" data-dv="${x.id}" style="padding:8px 14px;font-size:14px"><span style="flex:1 1 300px">«${esc(x.pergunta)}» <span class="muted">· ${x.lang === 'pt' ? 'pt' : 'es'} · ${new Date(x.criado_em).toLocaleDateString('pt-BR')}</span></span><button type="button" class="btn btn-line btn-sm" data-dv-ok>Resolvida</button></div>`).join('') : '<p class="muted">Nenhuma pergunta pendente.</p>';
+  // Primeiro as que esperam uma orientação da equipe; as outras o Claude avalia nas rotinas diárias.
+  const espera = (x) => x.consulta && !x.orientacao;
+  $('#duvidas').innerHTML = d.duvidas.length ? [...d.duvidas].sort((a, b) => !!espera(b) - !!espera(a)).map((x) => `<div class="card row" data-dv="${x.id}" style="padding:10px 14px;font-size:14px${espera(x) ? ';border-left:5px solid #F76707' : ''}"><span style="flex:1 1 300px">«${esc(x.pergunta)}» <span class="muted">· ${x.lang === 'pt' ? 'pt' : 'es'} · ${new Date(x.criado_em).toLocaleDateString('pt-BR')}${x.orientacao ? ' · orientação recebida: a resposta entra na próxima rotina' : x.consulta ? '' : ' · será avaliada na próxima rotina'}</span></span><button type="button" class="btn btn-line btn-sm" data-dv-ok>${espera(x) ? 'Ignorar' : 'Resolvida'}</button>
+      ${espera(x) ? `<form data-dv-form style="flex:1 1 100%;display:flex;flex-direction:column;gap:8px"><label class="f"><strong>O Claude pergunta: ${esc(x.consulta)}</strong><textarea class="input" name="texto" rows="2" required minlength="2" maxlength="1000" placeholder="Escreva com suas palavras; o Claude redige a resposta em espanhol e português."></textarea></label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Enviar orientação</button></form>` : ''}</div>`).join('') : '<p class="muted">Nenhuma pergunta pendente.</p>';
   $('#faq-lista').innerHTML = d.faq.map((f) => `<div class="card" style="padding:8px 14px;font-size:14px;${f.ativo ? '' : 'opacity:.55'}"><strong>${esc(f.pergunta_es)}</strong> <span class="muted">· ${f.origem === 'claude' ? 'ensinada pelo Claude' : 'da equipe'}${f.usos ? ` · usada ${f.usos}×` : ''}</span></div>`).join('');
 }
 $('#contatos')?.addEventListener('click', async (e) => {
@@ -599,6 +602,13 @@ $('#duvidas')?.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-dv-ok]'); if (!b) return;
   b.disabled = true;
   try { await adminDuvidaResolvida(+b.closest('[data-dv]').dataset.dv); await loadChat(); } catch { b.disabled = false; }
+});
+
+$('#duvidas')?.addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-dv-form]'); if (!f) return;
+  e.preventDefault();
+  const b = f.querySelector('button'); b.disabled = true;
+  try { await adminDuvidaOrientar(+f.closest('[data-dv]').dataset.dv, f.texto.value.trim()); await loadChat(); toast('Orientação enviada.'); } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
 });
 
 // ---------- boletim de vagas por e-mail ----------

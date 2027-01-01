@@ -757,6 +757,12 @@ ok('Freio: o mesmo e-mail não manda dezenas de mensagens', (await um(null, `sel
 r = await como(ADMIN, 'select admin_contatos() x');
 ok('Mensagem de contato nova entra no aviso por e-mail da equipe', !!(await sys(`select 1 from agendador.avisos_pendencias() where tipo = 'contato'`)).count);
 ok('Equipe vê mensagens, dúvidas e respostas', !r.erro && r.rows[0].x.mensagens.length >= 1 && r.rows[0].x.duvidas.length === 1, r.erro);
+await sys(`update chat_duvidas set consulta = 'Qual é a resposta certa?'`);
+ok('Dúvida com consulta entra no aviso por e-mail da equipe', !!(await sys(`select 1 from agendador.avisos_pendencias() where tipo = 'duvida'`)).count);
+ok('Visitante não orienta respostas', !!(await como(anon, `select admin_duvida_orientar((select 1), 'texto')`)).erro);
+ok('Empresa comum não orienta respostas', !!(await como({ ...a, aal: 'aal1' }, `select admin_duvida_orientar(1, 'texto')`)).erro);
+r = await como(ADMIN, `select admin_duvida_orientar(${(await um(null, 'select max(id) id from chat_duvidas')).id}, 'Explicar que o site não vende passagens.')`);
+ok('Equipe orienta a resposta e a pendência sai do aviso', !r.erro && !(await sys(`select 1 from agendador.avisos_pendencias() where tipo = 'duvida'`)).count && !!(await um(null, 'select orientacao from chat_duvidas where orientacao is not null')), r.erro);
 ok('Empresa comum não vê as mensagens', !!(await como({ ...a, aal: 'aal1' }, 'select admin_contatos()')).erro);
 
 // 21. Endurecimento (auditoria 30/12/2026): o visitante nem executa funções de administração.
