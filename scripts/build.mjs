@@ -27,7 +27,8 @@ function fill(html, root) {
     .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
-    .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE);
+    .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE)
+    .replaceAll('{{year}}', new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'America/Asuncion' }).format(new Date()));
 }
 
 // Política de contenido (CSP): el navegador solo ejecuta los archivos del sitio, el control contra robots de

@@ -1,5 +1,5 @@
 // Arranque común de todas las páginas públicas
-import { initLang, applyI18n } from './i18n.js';
+import { initLang, applyI18n, t } from './i18n.js';
 import { trafficSource, storage } from './lib.js';
 import { track } from './api.js';
 import { DEMO, CONFIG } from './config.js';
@@ -29,7 +29,7 @@ export function boot({ page } = {}) {
   initLang();
   const btn = document.querySelector('.menu-btn');
   const menu = document.getElementById('menu-movil');
-  const setMenu = (open) => { menu.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  const setMenu = (open) => { menu.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); btn.dataset.esAria = open ? 'Cerrar menú' : 'Abrir menú'; btn.setAttribute('aria-label', t(btn.dataset.esAria)); };
   btn?.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu?.classList.contains('open')) { setMenu(false); btn.focus(); } });
   document.addEventListener('click', (e) => { if (menu?.classList.contains('open') && !menu.contains(e.target) && !btn.contains(e.target)) setMenu(false); });

@@ -117,6 +117,7 @@ async function run(append = false) {
   } catch (e) {
     res.innerHTML = `<div class="empty"><strong>${esc(t('No pudimos cargar las vacancias'))}</strong><span>${esc(t('Revisá tu conexión y probá de nuevo.'))}</span></div>`;
   }
+  res.style.minHeight = ''; // el alto reservado evita que el pie salte mientras carga
 }
 $('#resultados').addEventListener('click', (e) => {
   const d = e.target.closest('[data-dept-all]'); if (d) { state.cities = py.PY[d.dataset.deptAll]; run(); }

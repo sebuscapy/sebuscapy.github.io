@@ -8,7 +8,7 @@
 </head>
 <body>
 <!--#header-->
-<main id="contenido">
+<main id="contenido" tabindex="-1">
   <section class="web-bg" style="background-color:#fff;border-bottom:1px solid var(--line);position:relative;overflow:hidden">
     <div class="glow deco" aria-hidden="true" style="width:520px;height:520px;right:-140px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.18),rgba(12,133,153,.10) 50%,transparent 72%)"></div>
     <div class="wrap" style="padding-top:clamp(32px,5vw,64px);padding-bottom:28px;position:relative">
@@ -19,7 +19,7 @@
         <div class="seg" role="group" aria-label="Región" id="regiones" style="font-size:14px"><button type="button" data-r="all" aria-pressed="true" data-i18n>Todo el país</button><button type="button" data-r="or" aria-pressed="false" data-i18n>Región Oriental</button><button type="button" data-r="occ" aria-pressed="false" data-i18n>Chaco</button></div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin-top:18px">
-        <p aria-live="polite" class="muted" style="margin:0;font-size:14px" id="conteo"></p>
+        <p aria-live="polite" class="muted" style="margin:0;font-size:14px" id="conteo" data-i18n>263 ciudades en 17 departamentos y el Distrito Capital</p>
         <label class="check" style="font-size:14px;font-weight:600"><input type="checkbox" id="solo"><span data-i18n>Solo ciudades con vacancias</span></label>
         <span class="muted" style="font-size:13px;display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#C5CBD8"></span><span data-i18n>En gris: todavía sin vacancias</span></span>
       </div>
@@ -27,7 +27,7 @@
   </section>
   <div class="wrap" style="padding-top:32px;padding-bottom:72px">
     <div id="vacio" hidden class="empty" style="margin-bottom:18px"><strong data-i18n>No encontramos esa ciudad</strong><span data-i18n>Revisá cómo se escribe o probá con el nombre del departamento.</span></div>
-    <div class="dept-cols" id="deptos"></div>
+    <div class="dept-cols" id="deptos" style="min-height:100vh"></div>
     <p class="muted" style="font-size:13px;max-width:720px;line-height:1.6" data-i18n>Lista de los 263 distritos oficiales (17 departamentos y el Distrito Capital). Si tu localidad es una compañía o colonia, buscá el distrito al que pertenece.</p>
   </div>
 </main>

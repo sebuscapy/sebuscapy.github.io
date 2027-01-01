@@ -36,6 +36,10 @@ export function applyI18n(root = document) {
     if (!el.dataset.esAria) el.dataset.esAria = el.getAttribute('aria-label') || '';
     el.setAttribute('aria-label', pt ? (PT[el.dataset.esAria] ?? el.dataset.esAria) : el.dataset.esAria);
   });
+  root.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+    if (!el.dataset.esAlt) el.dataset.esAlt = el.getAttribute('alt') || '';
+    el.setAttribute('alt', pt ? (PT[el.dataset.esAlt] ?? el.dataset.esAlt) : el.dataset.esAlt);
+  });
   root.querySelectorAll('[data-salary]').forEach((el) => {
     el.textContent = pt ? salaryLabel(el.dataset.salary, (es) => PT[es] ?? es) : el.dataset.salary;
   });

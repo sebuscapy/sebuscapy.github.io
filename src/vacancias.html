@@ -8,7 +8,7 @@
 </head>
 <body>
 <!--#header-->
-<main id="contenido">
+<main id="contenido" tabindex="-1">
   <div class="search-band grain web-dark">
     <form class="search" role="search" id="buscar">
       <label class="field"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10204A" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="sr-only" data-i18n>Cargo o palabra clave</span><input name="q" placeholder="Cargo o palabra clave" data-i18n-ph></label>
@@ -45,7 +45,7 @@
       </aside>
       <section class="content">
         <div class="sec-head" style="margin-bottom:12px"><h1 style="font-size:clamp(24px,3vw,32px);font-weight:800" id="titulo" aria-live="polite" data-i18n>Vacancias</h1></div>
-        <div id="resultados"></div>
+        <div id="resultados" style="min-height:100vh"></div>
         <div style="margin-top:18px;text-align:center"><button class="btn btn-ghost" type="button" id="mas" hidden data-i18n>Ver más vacancias</button></div>
       </section>
     </div>

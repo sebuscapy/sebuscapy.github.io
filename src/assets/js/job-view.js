@@ -170,7 +170,7 @@ export function jobJsonLd(j, siteUrl) {
     description: `<p>${esc(j.description).replace(/\n/g, '<br>')}</p>${j.requirements ? `<p>${esc(j.requirements).replace(/\n/g, '<br>')}</p>` : ''}`,
     datePosted: (j.published_at || new Date().toISOString()).slice(0, 10),
     validThrough: j.expires_at,
-    hiringOrganization: j.confidential || !j.company_name ? { '@type': 'Organization', name: 'Empresa confidencial', sameAs: siteUrl } : { '@type': 'Organization', name: j.company_name, ...(j.company_website ? { sameAs: j.company_website } : {}) },
+    hiringOrganization: j.confidential || !j.company_name ? { '@type': 'Organization', name: 'confidential' } : { '@type': 'Organization', name: j.company_name, ...(j.company_website ? { sameAs: j.company_website } : {}) },
     jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', ...(j.city !== SIN_CIUDAD ? { addressLocality: j.city } : {}), ...(j.department ? { addressRegion: j.department } : {}), addressCountry: 'PY' } },
     directApply: false,
     url: `${siteUrl}/vacancia/${j.slug}/`,
