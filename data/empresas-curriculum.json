@@ -11,6 +11,7 @@
 {"empresa":"Panal Seguros","rubro":"finanzas","formulario":"https://www.panalseguros.com.py/trabaja-con-nosotros"},
 {"empresa":"Royal Seguros","rubro":"finanzas","formulario":"https://www.royalseguros.com.py/trabaja"},
 {"empresa":"Coomecipar","rubro":"finanzas","formulario":"https://www.coomecipar.coop.py/f/rrhh"},
+{"empresa":"Cooperativa San Lorenzo","rubro":"finanzas","correo":"rrhhseleccion@sanlorenzo.coop.py"},
 {"empresa":"Cooperativa Universitaria","rubro":"finanzas","formulario":"https://www.universitaria.coop/trabajaConNosotros"},
 {"empresa":"Asismed","rubro":"salud","formulario":"https://www.asismed.com.py/trabajo.php","nota_es":"Tocá «Registrarme» en la página de la empresa.","nota_pt":"Toque em «Registrarme» na página da empresa."},
 {"empresa":"Centro Médico Bautista","rubro":"salud","formulario":"https://www.cmb.org.py/contacto","correo":"seleccion@cmb.org.py","nota_es":"En el formulario, elegí el asunto «Trabajá con nosotros».","nota_pt":"No formulário, escolha o assunto «Trabajá con nosotros»."},
@@ -22,6 +23,7 @@
 {"empresa":"Supermercados Gran Vía","rubro":"comercio","formulario":"https://www.granvia.com.py/trabajo","correo":"rrhh@granvia.com.py","nota_es":"Solo para quienes viven en Alto Paraná.","nota_pt":"Só para quem mora em Alto Paraná."},
 {"empresa":"Shopping China","rubro":"comercio","formulario":"https://www.shoppingchina.com.py/reclutamiento","nota_es":"El formulario incluye una evaluación: reservá un rato para completarlo.","nota_pt":"O formulário inclui uma avaliação: reserve um tempo para completar."},
 {"empresa":"Luminotecnia (Piroy)","rubro":"comercio","formulario":"https://www.luminotecnia.com.py/trabaja-con-nosotros"},
+{"empresa":"NGO","rubro":"comercio","formulario":"https://ngosaeca.com.py/trabaja-con-nosotros","correo":"uniteanuestroequipo@ngosaeca.com.py"},
 {"empresa":"Sallustro","rubro":"comercio","formulario":"https://www.sallustro.com.py/trabaja-con-nosotros"},
 {"empresa":"Automaq","rubro":"vehiculos","formulario":"https://automaq.com.py/trabaja-con-nosotros"},
 {"empresa":"Condor","rubro":"vehiculos","formulario":"https://grupocondor.com.py/trabaja-con-nosotros/"},
@@ -43,5 +45,6 @@
 {"empresa":"Puerto Fénix","rubro":"obras","formulario":"https://www.puertofenix.com.py/trabaja-con-nosotros"},
 {"empresa":"Terport","rubro":"obras","formulario":"https://www.terport.com.py/es/jobs"},
 {"empresa":"Universidad del Pacífico","rubro":"servicios","formulario":"https://upacifico.edu.py/trabaja-con-nosotros/"},
+{"empresa":"PwC Paraguay","rubro":"servicios","correo":"py_formaparte@pwc.com"},
 {"empresa":"Vouga Abogados","rubro":"servicios","correo":"talento@vouga.com.py","nota_es":"Enviá también una breve carta de presentación.","nota_pt":"Envie também uma breve carta de apresentação."}
 ]
