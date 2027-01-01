@@ -202,6 +202,12 @@ function hiringRoom(h) {
   const lugar = [...h.matchAll(/hr-Location-pin[^>]*>\s*<\/i>([\s\S]*?)<\//g)].map((x) => txt(x[1])).find(Boolean) || (t.match(/Actualizar mi perfil.*?Compartir (?:--> )?(.{0,200}?), Paraguay/) || [])[1]?.replace(titulo, '') || '';
   return { title: titulo, dias: diasDesde((t.match(/Hace \d+ (?:horas?|d[ií]as?|semanas?|mes(?:es)?)|Hoy|Ayer/i) || [])[0] || ''), mod: (t.match(/\b(Presencial|Remoto|H[ií]brido)\b/) || [])[0] || '', jobLocation: { address: { addressLocality: lugar, addressCountry: /Paraguay/.test(t) ? 'PY' : '' } } };
 }
+// «Chofer Corporativo (para Ciudad del Este)»: la ciudad sale del cargo; si nombra dos, vale la primera.
+function ciudadEntreParentesis(t) {
+  const m = t.match(/^(.*\S)\s*\((?:para|en) ([^()]+)\)$/i); if (!m) return { titulo: t };
+  const n = norm(m[2].split(/\s+y\s+|,|\//)[0]).replace(/^ciuad /, 'ciudad '), c = CIDADE_POR_NORM.get(n);
+  return c ? { titulo: m[1], ciudad: c } : { titulo: t };
+}
 async function* sitioEmpresa(fonte) {
   const padrao = new RegExp(fonte.enlace), abiertas = new Set();
   for (const lista of fonte.listas) {
@@ -223,8 +229,9 @@ async function* sitioEmpresa(fonte) {
     const dias = jp.dias ?? (jp.datePosted ? Math.floor((Date.now() - Date.parse(jp.datePosted)) / 864e5) : null);
     if (jp.validThrough && Date.parse(jp.validThrough) < Date.now()) { conta(fonte.id, 'vencida'); continue; }
     if (dias != null && dias > DIAS_EMPRESA) { conta(fonte.id, 'vieja'); continue; }
+    const { titulo, ciudad: delCargo } = ciudadEntreParentesis(txt(jp.title));
     yield {
-      url, titulo: txt(jp.title), empresa: fonte.empresa, cidade: [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', ') || fonte.ciudad || '',
+      url, titulo, empresa: fonte.empresa, cidade: delCargo || [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', ') || fonte.ciudad || '',
       modalidade: jp.jobLocationType === 'TELECOMMUTE' ? 'remoto' : (jp.mod || ''), dias, validThrough: jp.validThrough, apply: url, propia: true,
     };
   }
