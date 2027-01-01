@@ -1,6 +1,6 @@
 import { boot } from './app.js';
 import { listJobs, counts, newsletterInscrever } from './api.js';
-import { jobRow, AREAS, AREA_ICONS } from './job-view.js';
+import { jobRow, AREA_ICONS, SIN_CIUDAD } from './job-view.js';
 import { cityCombobox } from './cities.js';
 import { t, applyI18n } from './i18n.js';
 import { esc, toast } from './lib.js';
@@ -25,8 +25,13 @@ async function render() {
     `<a href="vacancias.html?area=${encodeURIComponent(a)}" style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;text-decoration:none"><span style="flex:0 0 38px;height:38px;border-radius:11px;background:${bg};display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></span><span style="flex:1;font-weight:600;font-size:15px">${esc(t(a))}</span><span class="muted" style="font-size:13px">${c.areas?.[a] || ''}</span></a>`).join('');
   document.querySelectorAll('[data-count-city]').forEach((el) => {
     const n = c.cities?.[el.dataset.countCity] || 0;
-    el.textContent = n ? `${n} ${t(n === 1 ? 'vacancia abierta' : 'vacancias abiertas')}` : t('Ver vacancias');
+    el.textContent = n ? `${n} ${t(n === 1 ? 'vacancia abierta' : 'vacancias abiertas')}` : t('Sin vacancias por ahora');
   });
+  // Atajos: no se ofrece un filtro que hoy no trae nada, y las ciudades son las que más vacancias tienen.
+  document.getElementById('chip-pt')?.toggleAttribute('hidden', c.portuguese === 0);
+  const fijas = new Set([...document.querySelectorAll('[data-count-city]')].map((el) => el.dataset.countCity));
+  const top = Object.entries(c.cities || {}).filter(([n]) => !fijas.has(n) && n !== SIN_CIUDAD).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 7);
+  if (top.length) document.getElementById('ciudades-top').innerHTML = top.map(([n]) => `<a class="chip-pill" href="vacancias.html?ciudad=${encodeURIComponent(n)}">${esc(n)}</a>`).join('');
 }
 render();
 document.addEventListener('langchange', render);

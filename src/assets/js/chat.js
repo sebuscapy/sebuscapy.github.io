@@ -1,6 +1,7 @@
 // Asistente del sitio: chat automático (sin personas y sin inteligencia artificial paga).
 // Responde con las preguntas frecuentes guardadas en la base (chat_faq), busca vacancias por cargo y ciudad,
 // y cuando no sabe, registra la duda (para que el equipo o Claude agreguen la respuesta) y ofrece el formulario de contacto.
+import { jobPlace } from './job-view.js';
 import { chatFaq, chatDuvida, chatUsou, contactSend, listJobs } from './api.js';
 import { loadCities } from './cities.js';
 import { lang } from './i18n.js';
@@ -112,7 +113,7 @@ async function buscar(p, texto) {
     const { rows, total } = await listJobs({ q: p.termo || undefined, cities: cs, limit: 5 });
     const rotulo = [p.termo, p.cidade || (p.remoto ? 'remoto' : '')].filter(Boolean).join(' · ');
     const qs = new URLSearchParams(); if (p.termo) qs.set('q', p.termo); cs.forEach((c) => qs.append('c', c));
-    espera.innerHTML = `${esc(L().vagas(total, rotulo))}${rows.length ? `<ul class="chat-vagas">${rows.map((j) => `<li><a href="${ROOT}vacancia/${encodeURIComponent(j.slug)}/">${esc(j.title)}</a><span>${esc(j.company_name || j.source_company || '')} · ${esc(j.city)}</span></li>`).join('')}</ul>` : ''}<a href="${ROOT}vacancias.html${qs.toString() ? '?' + qs : ''}">${esc(L().todas)}</a>`;
+    espera.innerHTML = `${esc(L().vagas(total, rotulo))}${rows.length ? `<ul class="chat-vagas">${rows.map((j) => `<li><a href="${ROOT}vacancia/${encodeURIComponent(j.slug)}/">${esc(j.title)}</a><span>${esc(j.company_name || j.source_company || '')} · ${esc(jobPlace(j, (s) => (s === 'Remoto' && lang() === 'pt' ? 'Remota' : s)))}</span></li>`).join('')}</ul>` : ''}<a href="${ROOT}vacancias.html${qs.toString() ? '?' + qs : ''}">${esc(L().todas)}</a>`;
     if (!total && texto) chatDuvida(texto, lang(), location.pathname);
   } catch { espera.innerHTML = `<a href="${ROOT}vacancias.html">${esc(L().todas)}</a>`; }
   botoes([[L().maisAlgo, () => rapidas()]]);
@@ -198,6 +199,7 @@ export function iniciarChat() {
 #chat-sbpy{position:fixed;right:16px;bottom:16px;z-index:60;font-family:inherit}
 #chat-sbpy .chat-botao{display:flex;align-items:center;gap:8px;background:#10204A;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(16,32,74,.28);cursor:pointer;min-height:48px}
 #chat-sbpy.aberto .chat-botao{display:none}
+@media (max-width:700px){#chat-sbpy .chat-botao{padding:0;width:52px;height:52px;justify-content:center}#chat-sbpy .chat-botao span{display:none}#chat-sbpy.cede:not(.aberto){visibility:hidden}}
 #chat-sbpy .chat-painel{width:min(370px,calc(100vw - 32px));height:min(560px,calc(100vh - 32px));background:#fff;border:1px solid #DDE3EE;border-radius:18px;box-shadow:0 16px 48px rgba(16,32,74,.25);display:flex;flex-direction:column;overflow:hidden}
 #chat-sbpy .chat-topo{background:#10204A;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
 #chat-sbpy .chat-topo strong{display:block;font-size:15px}#chat-sbpy .chat-topo small{color:#C5CDE2;font-size:12px}
@@ -226,7 +228,7 @@ export function iniciarChat() {
   box = document.createElement('div');
   box.id = 'chat-sbpy';
   const l = L();
-  box.innerHTML = `<button type="button" class="chat-botao" aria-expanded="false" aria-controls="chat-painel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg><span>${esc(l.abrir)}</span></button>
+  box.innerHTML = `<button type="button" class="chat-botao" aria-expanded="false" aria-controls="chat-painel" aria-label="${esc(l.abrir)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg><span>${esc(l.abrir)}</span></button>
   <div class="chat-painel" id="chat-painel" role="dialog" aria-label="${esc(l.titulo)}" hidden>
     <div class="chat-topo"><span><strong>${esc(l.titulo)}</strong><small>${esc(l.sub)}</small></span><button type="button" class="chat-fechar" aria-label="${esc(l.cerrar)}">×</button></div>
     <div class="chat-log" aria-live="polite"></div>
@@ -235,6 +237,9 @@ export function iniciarChat() {
   </div>`;
   document.body.append(box);
   box.querySelector('.chat-botao').addEventListener('click', abrir);
+  // En el celular el botón se aparta mientras «Postularme» está a la vista, para no taparlo.
+  const postular = document.getElementById('postular');
+  if (postular && 'IntersectionObserver' in window) new IntersectionObserver(([x]) => box.classList.toggle('cede', x.isIntersecting)).observe(postular);
   box.querySelector('.chat-fechar').addEventListener('click', fechar);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto) fechar(); });
 }

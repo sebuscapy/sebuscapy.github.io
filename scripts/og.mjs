@@ -1,4 +1,5 @@
 // Imagen de vista previa (1200x630) para cuando alguien comparte una vacancia por WhatsApp
+import { soloRemota } from '../src/assets/js/job-view.js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,7 @@ export async function renderOgImages(jobs, OUT) {
   await writeFile(join(OUT, 'assets/img/og-resumo.png'), render(ogSvg({ title: 'Nuevas vacancias en Paraguay', chips: ['Todo el país', 'Gratis'], rosette })));
   const map = {};
   for (const j of jobs) {
-    const chips = [j.city === 'Ciudad no informada' ? 'Paraguay' : j.city, MOD[j.modality], DOCS[j.documents]].filter(Boolean).slice(0, 3);
+    const chips = [soloRemota(j) ? '' : j.city === 'Ciudad no informada' ? 'Paraguay' : j.city, MOD[j.modality], DOCS[j.documents]].filter(Boolean).slice(0, 3);
     const file = `assets/img/og/${j.slug}.png`;
     await writeFile(join(OUT, file), render(ogSvg({ title: j.title, chips, rosette })));
     map[j.slug] = file;

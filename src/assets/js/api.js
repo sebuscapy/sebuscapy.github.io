@@ -2,6 +2,7 @@
 import { CONFIG, DEMO } from './config.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
+import { soloRemota } from './job-view.js';
 import { browserCountry } from './timezones.js';
 import { salaryText } from './salary.js';
 
@@ -20,7 +21,7 @@ export async function listJobs(f = {}) {
   if (DEMO) {
     let rows = DEMO_JOBS.filter((j) => {
       if (f.q) { const t = norm(f.q); if (!norm(`${j.title} ${j.area} ${j.description} ${j.company_name || ''}`).includes(t)) return false; }
-      if (f.cities?.length && !f.cities.includes(j.city) && !(f.cities.includes('Remoto') && j.modality === 'remoto')) return false;
+      if (f.cities?.length && !(f.cities.includes(j.city) && !soloRemota(j)) && !(f.cities.includes('Remoto') && j.modality === 'remoto')) return false;
       if (f.areas?.length && !f.areas.includes(j.area)) return false;
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
       if (f.docs?.length && !f.docs.includes(j.documents)) return false;
@@ -36,7 +37,9 @@ export async function listJobs(f = {}) {
   if (f.cities?.length) {
     const cs = f.cities.filter((x) => x !== 'Remoto');
     const parts = [];
-    if (cs.length) parts.push(`city.in.(${cs.map((x) => `"${x.replace(/"/g, '')}"`).join(',')})`);
+    // Las remotas de otros sitios no cuentan como vacancias de la ciudad (ver soloRemota en job-view.js).
+    const en = `city.in.(${cs.map((x) => `"${x.replace(/"/g, '')}"`).join(',')})`;
+    if (cs.length) parts.push(`and(${en},modality.neq.remoto)`, `and(${en},source.eq.company)`);
     if (f.cities.includes('Remoto')) parts.push('modality.eq.remoto');
     q = q.or(parts.join(','));
   }
@@ -65,9 +68,9 @@ export async function companyJobs(name) {
 }
 export async function counts() {
   if (DEMO) {
-    const cities = {}, areas = {};
-    DEMO_JOBS.forEach((j) => { cities[j.city] = (cities[j.city] || 0) + 1; areas[j.area] = (areas[j.area] || 0) + 1; });
-    return { total: DEMO_JOBS.length, cities, areas };
+    const cities = {}, areas = {}, docs = {};
+    DEMO_JOBS.forEach((j) => { if (!soloRemota(j)) cities[j.city] = (cities[j.city] || 0) + 1; docs[j.documents] = (docs[j.documents] || 0) + 1; areas[j.area] = (areas[j.area] || 0) + 1; });
+    return { total: DEMO_JOBS.length, cities, areas, docs, portuguese: DEMO_JOBS.filter((j) => j.wants_portuguese).length };
   }
   const c = await sb();
   return must(await c.rpc('public_counts'));

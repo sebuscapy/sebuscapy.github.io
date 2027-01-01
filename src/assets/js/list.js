@@ -1,6 +1,6 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
 import { boot } from './app.js';
-import { listJobs } from './api.js';
+import { listJobs, counts } from './api.js';
 import { jobCard, AREAS, SIN_CIUDAD, cityLabel } from './job-view.js';
 import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
 import { t, applyI18n } from './i18n.js';
@@ -32,6 +32,13 @@ $$('input[name=mod]').forEach((i) => { i.checked = state.modality.includes(i.val
 $$('input[name=doc]').forEach((i) => { i.checked = state.docs.includes(i.value); });
 $('input[name=pt]').checked = state.pt;
 applyI18n($('#filtros'));
+// Los filtros de idioma y documentos que hoy no traen ninguna vacancia se ocultan (salvo que ya estén marcados).
+counts().then((c) => {
+  const ocultar = (i, n) => { if (n === 0 && !i.checked) i.closest('label').hidden = true; };
+  ocultar($('input[name=pt]'), c.portuguese);
+  if (c.docs) $$('input[name=doc]').forEach((i) => ocultar(i, c.docs[i.value] || 0));
+  $$('#filtros fieldset').forEach((f) => { const l = [...f.querySelectorAll('input[name=pt], input[name=doc]')]; if (l.length && l.every((i) => i.closest('label').hidden)) f.hidden = true; });
+}).catch(() => {});
 
 function syncUrl() {
   const p = new URLSearchParams();

@@ -1,7 +1,7 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
 import { getJob, report, requestTakedown, track } from './api.js';
-import { jobPageBody, expiresLabel, esc } from './job-view.js';
+import { jobPageBody, expiresLabel, esc, titleWithPlace } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
 
@@ -31,7 +31,7 @@ async function ensureRendered() {
   const job = slug ? await getJob(slug).catch(() => null) : null;
   if (!job) { showUnavailable(); return null; }
   const box = document.getElementById('vacancia');
-  document.title = `${job.title} en ${job.city} | Se Busca PY`;
+  document.title = `${titleWithPlace(job)} | Se Busca PY`;
   box.innerHTML = jobPageBody(job, document.documentElement.dataset.root || '/');
   applyI18n(box);
   return job.id;

@@ -248,7 +248,7 @@ for (const fonte of FONTES) {
       if (CHAVES.has(chave)) { conta(fonte.id, 'ya_estaban'); continue; }
       const a = area(titulo);
       if (a.duvida) pendentes.push({ tipo: 'area', titulo, empresa, url: v.url });
-      const descricao = `${empresa} busca personal para el puesto de «${titulo}» en ${c.cidade}${MOD_TXT[mod]}. Vacancia publicada en ${fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
+      const descricao = `${empresa} busca personal para el puesto de «${titulo}»${mod === 'remoto' ? '' : ` en ${c.cidade}`}${MOD_TXT[mod]}. Vacancia publicada en ${fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
       const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + Math.max(3, 21 - (v.dias ?? 0)) * 864e5);
       URLS.add(v.url); CHAVES.add(chave); novas++; daFonte++;
       inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });

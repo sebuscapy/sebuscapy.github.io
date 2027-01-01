@@ -474,6 +474,13 @@ r = await sys('select expire_jobs()');
 ok('Vaga vencida sai do ar sozinha', (await um(SUPER, 'select status from jobs where id = $1', [vagaPendente]))?.status === 'expired', r.erro);
 r = await como(anon, 'select public_counts() c');
 ok('Contagem pública de vagas funciona', r.rows?.[0]?.c?.total >= 1, r.erro);
+const cAntes = r.rows?.[0]?.c;
+await sys(`insert into jobs (source, status, source_name, source_url, source_company, title, area, city, modality, description, apply_url)
+  values ('daily', 'published', 'Fuente', 'https://fuente.test/remota', 'Remota Contagem', 'Diseñador remoto de prueba', 'Otros', 'Asunción', 'remoto', 'Vacancia remota de prueba para la contagem.', 'https://fuente.test/remota')`);
+r = await como(anon, 'select public_counts() c');
+const cDepois = r.rows?.[0]?.c;
+ok('Vaga remota de outra fonte entra no total, mas não na cidade', cDepois?.total === cAntes?.total + 1 && (cDepois?.cities?.['Asunción'] || 0) === (cAntes?.cities?.['Asunción'] || 0), r.erro);
+ok('Contagem traz documentos e português', typeof cDepois?.portuguese === 'number' && !!cDepois?.docs, r.erro);
 
 titulo('15. Avisos por e-mail para a equipe');
 const zera = () => sys(`update agendador.avisos_estado set avisadas = '{}', preparadas = null, enviado_em = null, lembrete_em = null, disparado_em = null`);

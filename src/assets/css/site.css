@@ -303,3 +303,5 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 .site-footer .col a:not(.btn){padding:10px 0}
 .site-footer .col{gap:0}
 @media (pointer:coarse){.btn-sm{min-height:44px}.lang button{min-height:44px;min-width:44px}}
+/* Guía en la portada: los botones largos bajan de línea en el celular en vez de salirse. */
+.guia-txt .btn{white-space:normal;text-align:left;padding-top:10px;padding-bottom:10px}

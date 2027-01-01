@@ -7,7 +7,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, placeName, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -142,28 +142,25 @@ await build({
 
 // Una página por vacancia
 const jobs = await fetchJobs();
-// Google pide la descripción completa del puesto en JobPosting: el texto modelo (cargo, empresa y ciudad)
-// no lleva datos estructurados, para no arriesgar los resultados enriquecidos de todo el sitio.
-const descripcionPropia = (j) => !/publicada en LinkedIn\. Los detalles completos/.test(j.description || '') && (j.description || '').length >= 100;
 const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
 // Duas vagas com o mesmo cargo e a mesma cidade teriam o mesmo título no Google: nesses casos o título leva a empresa.
-const tituloBase = (j) => `${j.title} en ${placeName(j.city)}`.toLowerCase();
+const tituloBase = (j) => titleWithPlace(j).toLowerCase();
 const repetidos = jobs.reduce((m, j) => m.set(tituloBase(j), (m.get(tituloBase(j)) || 0) + 1), new Map());
 for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
   const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
-  const lugar = placeName(j.city);
-  const descr = `${j.title} en ${lugar}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
+  const conLugar = titleWithPlace(j);
+  const descr = `${conLugar}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
   // Todo se reemplaza en una sola pasada y con una función: así el texto que escribe la empresa nunca se vuelve a
   // interpretar como marcador ({{...}}) ni como patrón de reemplazo ($`, $&).
   const values = {
-    title: esc(`${j.title} en ${lugar}${repetidos.get(tituloBase(j)) > 1 && company ? `, ${company}` : ''} | Se Busca PY`),
+    title: esc(`${conLugar}${repetidos.get(tituloBase(j)) > 1 && company ? `, ${company}` : ''} | Se Busca PY`),
     description: esc(descr),
-    og_title: esc(`Se busca: ${j.title} en ${lugar}`),
+    og_title: esc(`Se busca: ${conLugar}`),
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
     url,
-    jsonld: descripcionPropia(j) && j.city !== SIN_CIUDAD ? jobJsonLd(j, SITE) : '',   // Google exige la ciudad
+    jsonld: hasFullDescription(j) && (j.city !== SIN_CIUDAD || soloRemota(j)) ? jobJsonLd(j, SITE) : '',   // Google exige la ciudad
     body: jobPageBody(j, '../../', P.rosette),
   };
   const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
@@ -184,7 +181,7 @@ for (const [slug, { name, jobs: list }] of porEmpresa) {
   const n = list.length;
   const values = {
     title: esc(`Vacancias de ${name} en Paraguay | Se Busca PY`),
-    description: esc(`${n} ${n === 1 ? 'vacancia abierta' : 'vacancias abiertas'} de ${name}, empresa verificada por Se Busca PY: ${list.slice(0, 3).map((j) => `${j.title} en ${placeName(j.city)}`).join(', ')}${n > 3 ? ' y más' : ''}.`),
+    description: esc(`${n} ${n === 1 ? 'vacancia abierta' : 'vacancias abiertas'} de ${name}, empresa verificada por Se Busca PY: ${list.slice(0, 3).map((j) => titleWithPlace(j)).join(', ')}${n > 3 ? ' y más' : ''}.`),
     url,
     body: companyPageBody(name, list, '../../', url),
   };

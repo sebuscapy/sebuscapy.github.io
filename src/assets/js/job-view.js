@@ -21,6 +21,21 @@ export const cityLabel = (city, t = id) => (city === SIN_CIUDAD ? t(SIN_CIUDAD) 
 // Lugar para frases como «Vendedor en …» (títulos, LinkedIn): nunca «en Ciudad no informada».
 export const placeName = (city) => (city === SIN_CIUDAD ? 'Paraguay' : city);
 
+// Vacancias remotas reunidas de otros sitios: la fuente les pone una ciudad cualquiera (casi siempre Asunción), así que
+// se muestran como «Remoto». Las que publica una empresa conservan la ciudad que eligió.
+export const esPublica = (j) => (j.source ? j.source === 'daily' : !j.verified);
+export const soloRemota = (j) => j.modality === 'remoto' && esPublica(j);
+export const jobPlace = (j, t = id) => (soloRemota(j) ? t('Remoto') : cityLabel(j.city, t));
+// «Vendedor en Luque», «Diseñador (remoto)»
+export const titleWithPlace = (j) => (soloRemota(j) ? (/remot[oea]/i.test(j.title) ? j.title : `${j.title} (remoto)`) : `${j.title} en ${placeName(j.city)}`);
+// Si el aviso original no dice el salario no se puede afirmar que sea «a convenir».
+export const noSalary = (j) => (esPublica(j) ? 'Salario no informado' : 'Salario a convenir');
+// Google pide la descripción completa del puesto en JobPosting: los resúmenes cortos con enlace a otro sitio no llevan datos estructurados.
+export function hasFullDescription(j) {
+  const largo = `${j.description || ''} ${j.requirements || ''}`.trim().length;
+  return esPublica(j) ? largo >= 300 && !/(publicada en LinkedIn\. Los detalles completos|las funciones, los requisitos y la postulación están en el anuncio original)/.test(j.description || '') : largo >= 100;
+}
+
 export function companyLabel(j, t = id) {
   if (j.confidential) return t('Empresa confidencial verificada');
   return j.company_name || t('Empresa');
@@ -77,7 +92,7 @@ export function companyUrl(name, root = '') { return `${root}empresas/${companyS
 export function jobRow(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-row" href="${jobUrl(j, root)}">${avatar(j)}
-    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(cityLabel(j.city, t))}</span></span>
+    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(jobPlace(j, t))}</span></span>
     <span class="tags">${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}<span class="tag">${esc(t(MODALITY[j.modality]))}</span></span>
     <span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -86,7 +101,7 @@ export function jobCard(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
     <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
-      <span class="meta"><span>${esc(cityLabel(j.city, t))}</span><span>${esc(t(MODALITY[j.modality]))}</span><span>${esc(j.salary ? salaryLabel(j.salary, t) : t('Salario a convenir'))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="meta"><span>${esc(jobPlace(j, t))}</span>${soloRemota(j) ? '' : `<span>${esc(t(MODALITY[j.modality]))}</span>`}<span>${esc(j.salary ? salaryLabel(j.salary, t) : t(noSalary(j)))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
       <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -112,7 +127,7 @@ export const waLink = (phone) => { const n = waNumber(phone); return n ? `https:
 const waHref = (j) => (j.apply_whatsapp ? `https://wa.me/${j.apply_whatsapp}` : null);
 // Solo WhatsApp (o un enlace wa.me): la página explica cómo escribir.
 const soloWhatsApp = (j) => !j.apply_email && (!j.apply_url ? !!j.apply_whatsapp : isWhatsApp(j.apply_url));
-const applyLabel = (url) => (isWhatsApp(url) ? 'Postularme por WhatsApp' : isLinkedIn(url) ? 'Postularme en LinkedIn' : 'Postularme en el sitio de la empresa');
+const applyLabel = (j) => (isWhatsApp(j.apply_url) ? 'Postularme por WhatsApp' : isLinkedIn(j.apply_url) ? 'Postularme en LinkedIn' : esPublica(j) ? 'Ver el anuncio y postularme' : 'Postularme en el sitio de la empresa');
 // Sin JavaScript el botón sigue funcionando: abre el correo o, si no hay, el enlace.
 export function applyHref(j) { return j.apply_email ? mailHref(j) : j.apply_url || waHref(j); }
 
@@ -127,7 +142,7 @@ function applyDialog(j, company) {
   ];
   return `<dialog id="d-postular" aria-labelledby="t-postular" style="width:min(520px,92vw);border:0;border-radius:18px;padding:24px;color:#10204A">
   <div style="display:flex;flex-direction:column;gap:14px">
-    <div><h2 id="t-postular" style="margin:0;font-size:22px;font-weight:800">${esc(j.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(company)}, ${esc(placeName(j.city))}</p></div>
+    <div><h2 id="t-postular" style="margin:0;font-size:22px;font-weight:800">${esc(j.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(company)}, ${esc(soloRemota(j) ? 'Remoto' : placeName(j.city))}</p></div>
     <div style="background:#FFF1E6;border:1px solid #FDBA74;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
       <span style="font-size:14px;font-weight:600">${I('Enviá tu currículum a este correo')}</span>
       <strong id="correo" style="font-size:18px;overflow-wrap:anywhere;user-select:all">${esc(j.apply_email)}</strong>
@@ -137,7 +152,7 @@ function applyDialog(j, company) {
     <div class="mail-options">${webmail.map(([cls, label, href]) => `<a class="btn btn-line ${cls}" href="${esc(safeHref(href))}" target="_blank" rel="noopener nofollow">${I(label)}</a>`).join('')}<a class="btn btn-line mail-app" href="${esc(safeHref(mailHref(j)))}">${I('Abrir mi app de correo')}</a></div>
     <p class="muted solo-pc" style="margin:0;font-size:13px">${I('«Mi app de correo» abre el programa de correo de tu computadora, como Outlook.')}</p>
     <p class="muted solo-cel" style="margin:0;font-size:13px">${I('En el celular conviene usar tu app de correo: las otras opciones pueden abrir solo la bandeja de entrada.')}</p>
-    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener nofollow">${I(isWhatsApp(j.apply_url) ? 'Escribir por WhatsApp' : isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : 'Postularme en el sitio de la empresa')}</a></div>` : ''}
+    ${j.apply_url ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés postularte por acá')}</span><a class="btn btn-line" style="align-self:flex-start" href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener nofollow">${I(isWhatsApp(j.apply_url) ? 'Escribir por WhatsApp' : isLinkedIn(j.apply_url) ? 'Ver la vacancia en LinkedIn' : applyLabel(j))}</a></div>` : ''}
     ${j.apply_whatsapp ? `<div style="border-top:1px solid #EEF1F7;padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">${I('También podés escribir por WhatsApp')}</span><a class="btn btn-wa" style="align-self:flex-start" href="${esc(safeHref(waHref(j)))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a></div>` : ''}
     <p style="margin:0;font-size:13px;font-weight:600;color:#9A3412">${I('Nunca pagues para postularte.')}</p>
     <form method="dialog"><button class="btn btn-line btn-sm">${I('Volver a la vacancia')}</button></form>
@@ -159,6 +174,7 @@ export function jobJsonLd(j, siteUrl) {
     directApply: false,
     url: `${siteUrl}/vacancia/${j.slug}/`,
   };
+  if (soloRemota(j)) delete data.jobLocation; // remota sin ciudad real: alcanza con el país de quien se postula
   if (j.modality === 'remoto') { data.jobLocationType = 'TELECOMMUTE'; data.applicantLocationRequirements = { '@type': 'Country', name: 'Paraguay' }; }
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
@@ -191,9 +207,9 @@ export function jobPageBody(j, root, rosette = '') {
         <p style="margin:8px 0 0;font-size:16px;color:#D6DEEE">${esc(company)}${pubDate ? `, <span data-i18n>publicada el</span> <span data-date="${esc(j.published_at)}">${esc(pubDate)}</span>` : ''}, <span data-i18n>vence el</span> <span data-date="${esc(j.expires_at)}">${esc(expDate)}</span></p></div>
     </div>
     <div class="facts-row">
-      <span class="fact">${ICO(P_PIN)}${j.city === SIN_CIUDAD ? `${I(SIN_CIUDAD)}: ${I('consultá la ubicación en el anuncio original')}` : `${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}`}</span>
+      ${soloRemota(j) ? '' : `<span class="fact">${ICO(P_PIN)}${j.city === SIN_CIUDAD ? `${I(SIN_CIUDAD)}: ${I('consultá la ubicación en el anuncio original')}` : `${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}`}</span>`}
       <span class="fact">${ICO(P_BAG)}${I(MODALITY[j.modality])}</span>
-      <span class="fact">${ICO(P_MONEY)}${j.salary ? `<span data-salary="${esc(j.salary)}">${esc(j.salary)}</span>` : I('Salario a convenir')}</span>
+      <span class="fact">${ICO(P_MONEY)}${j.salary ? `<span data-salary="${esc(j.salary)}">${esc(j.salary)}</span>` : I(noSalary(j))}</span>
       ${doc ? `<span class="fact">${ICO(P_DOC)}${I(doc.label)}</span>` : ''}
       <span class="fact" data-expires="${esc(j.expires_at)}">${ICO(P_CLOCK)}<span class="exp-label">${esc(expiresLabel(j.expires_at))}</span></span>
     </div>
@@ -203,13 +219,13 @@ export function jobPageBody(j, root, rosette = '') {
   <article class="panel">
     <div class="tags"><span class="tag">${I(j.area)}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${I('Pide portugués')}</span>` : ''}${j.verified ? `<span class="tag tag-ok">✓ ${I('Publicada por la empresa')}</span>` : `<span class="tag tag-orange">${I('Vacancia pública reunida por Se Busca PY')}</span>`}</div>
     <h2>${I('Sobre el puesto')}</h2>
-    <div class="prose">${esc(j.description)}</div>
+    <div class="prose">${esc(soloRemota(j) ? j.description.replace(` en ${j.city}, con trabajo remoto`, ', con trabajo remoto') : j.description)}</div>
     ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
     ${doc ? `<h2>${I('Documentos')}</h2><div class="docs-box">${ICO(P_DOC, '#0C6B7A')}<span style="display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.55"><strong>${I(doc.long)}</strong><a href="${root}guia.html?situacion=ext" style="font-weight:600">${I('Qué documentos necesitás')}</a></span></div>` : ''}
     <h2>${I('Cómo postularse')}</h2>
     <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${soloWhatsApp(j) ? `${I('Se abre una conversación de WhatsApp con el número del anuncio. Presentate, contá para qué puesto escribís y preguntá cómo enviar tu currículum.')} <strong style="color:#9A3412">${I('Nunca pagues nada para postularte.')}</strong>` : j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
     <div class="apply-bar">
-      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(safeHref(applyHref(j)))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : j.apply_url ? applyLabel(j.apply_url) : 'Postularme por WhatsApp')}</a>
+      <a class="btn btn-orange" id="postular" style="flex:1 1 240px;min-height:52px" href="${esc(safeHref(applyHref(j)))}" target="_blank" rel="noopener nofollow" data-job="${esc(j.id)}">${I(j.apply_email ? 'Postularme' : j.apply_url ? applyLabel(j) : 'Postularme por WhatsApp')}</a>
       ${j.apply_whatsapp && (j.apply_email || j.apply_url) ? `<a class="btn btn-wa" style="flex:0 1 auto;min-height:52px" href="${esc(safeHref(waHref(j)))}" target="_blank" rel="noopener nofollow" data-apply-extra>${I('Escribir por WhatsApp')}</a>` : ''}
     </div>
     ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(safeHref(j.source_url))}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}

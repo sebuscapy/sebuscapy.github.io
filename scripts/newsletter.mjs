@@ -3,6 +3,7 @@
 //  2) la edición del turno (06:00 o 18:00 de Paraguay) con las vacancias nuevas del período.
 // Con NEWSLETTER_AMOSTRA=true manda solo una muestra al equipo y no registra nada.
 // El registro del GitHub es público: aquí solo se escriben cantidades, nunca correos.
+import { soloRemota } from '../src/assets/js/job-view.js';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, rmSync, mkdtempSync } from 'node:fs';
@@ -129,7 +130,7 @@ function edicaoCorreo({ lang, email, token, cidades, areas, vagas, desde, ate, a
   const assunto = (amostra ? '[Muestra] ' : '') + t.assunto(vagas.length, hora(ate));
   const itensHtml = lista.map((j) => {
     const url = utm(`${SITE}/vacancia/${encodeURIComponent(j.slug)}/`, camp);
-    const meta = [j.confidential ? t.confidencial : j.company_name || t.confidencial, j.city, t.mod[j.modality] || ''].filter(Boolean).join(' · ');
+    const meta = [j.confidential ? t.confidencial : j.company_name || t.confidencial, soloRemota(j) ? null : j.city, t.mod[j.modality] || ''].filter(Boolean).join(' · ');
     const tags = [area(j.area), j.verified ? t.verificada : null, j.wants_portuguese ? t.pt : null].filter(Boolean)
       .map((x) => `<span style="display:inline-block;background:#EEF1F7;border-radius:999px;padding:3px 10px;margin:6px 6px 0 0;font-size:12px;color:#2A3450">${esc(x)}</span>`).join('');
     return `<tr><td style="padding:14px 0;border-top:1px solid #E4E8F1">
@@ -147,7 +148,7 @@ function edicaoCorreo({ lang, email, token, cidades, areas, vagas, desde, ate, a
   const texto = [
     ...(amostra ? [t.amostra, ''] : []),
     t.titulo(vagas.length), t.periodo(fmt(desde), fmt(ate)), filtros, '',
-    ...lista.map((j) => `• ${j.title} — ${[j.confidential ? t.confidencial : j.company_name || t.confidencial, j.city].join(', ')}\n  ${SITE}/vacancia/${encodeURIComponent(j.slug)}/`),
+    ...lista.map((j) => `• ${j.title} — ${[j.confidential ? t.confidencial : j.company_name || t.confidencial, soloRemota(j) ? t.mod.remoto : j.city].join(', ')}\n  ${SITE}/vacancia/${encodeURIComponent(j.slug)}/`),
     ...(resto > 0 ? ['', t.mais(resto)] : []), '', `${t.verTodas}: ${SITE}/vacancias.html`, '', t.aviso, '', '—', t.porque(email), `${t.cambiar}: ${mudar}`, `${t.sair}: ${sair}`, '',
   ].join('\r\n');
   return { assunto, texto, html: casca(corpo, rodape), sair };
@@ -196,7 +197,7 @@ async function enviar(para, msg) {
 const VAGAS_SQL = `select slug, title, area, city, modality, company_name, confidential, verified, wants_portuguese, published_at
   from public_jobs where published_at > $1 and published_at <= $2 order by verified desc, published_at desc`;
 const filtra = (vagas, cidades, areas) => vagas.filter((j) =>
-  (!cidades.length || cidades.includes(j.city) || (cidades.includes('Remoto') && j.modality === 'remoto'))
+  (!cidades.length || (cidades.includes(j.city) && !soloRemota(j)) || (cidades.includes('Remoto') && j.modality === 'remoto'))
   && (!areas.length || areas.includes(j.area)));
 
 async function amostra() {
