@@ -572,12 +572,14 @@ export async function chatFaq() {
 }
 export async function chatDuvida(pergunta, lang, pagina) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_registrar_duvida', { p_pergunta: pergunta, p_lang: lang, p_pagina: pagina }); } catch { /* nunca rompe el chat */ } }
 // IA generativa del chat: la función del servidor devuelve solo respuestas ya controladas. Cualquier falla = null (siguen las respuestas fijas).
-export async function chatIA(pergunta, lang, pagina) {
+// Sin «aceite» (mayor de 18 y de acuerdo), la función contesta { estado: 'aceite' } y no manda nada a la IA.
+export async function chatIA(pergunta, lang, pagina, aceite) {
+  if (DEMO && !aceite) return { estado: 'aceite' };
   if (DEMO) return /vacaciones|férias/i.test(pergunta) ? { id: 'demo', resposta: 'Tenés 12 días hábiles de vacaciones pagadas hasta los 5 años de antigüedad.', link: '/guia.html' } : null;
   try {
     const c = await sb();
-    const { data, error } = await c.functions.invoke('chat-ia', { body: { pergunta, lang, pagina }, signal: AbortSignal.timeout(20000) });
-    return !error && data?.estado === 'ok' ? data : null;
+    const { data, error } = await c.functions.invoke('chat-ia', { body: { pergunta, lang, pagina, aceite, fuso: Intl.DateTimeFormat().resolvedOptions().timeZone }, signal: AbortSignal.timeout(26000) });
+    return !error && ['ok', 'aceite'].includes(data?.estado) ? data : null;
   } catch { return null; }
 }
 export async function chatIAUtil(id, util) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_ia_util', { p_id: id, p_util: util }); } catch { /* idem */ } }

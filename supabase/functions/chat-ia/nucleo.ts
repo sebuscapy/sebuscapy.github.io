@@ -10,6 +10,17 @@ const palavras = (s: string) => [...new Set(norm(s).replace(/[^a-z0-9]+/g, ' ').
 // Datos personales: no salen del sitio ni quedan guardados.
 export const limpar = (s: string) => String(s ?? '').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[correo]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[número]').replace(/\s+/g, ' ').trim().slice(0, 300);
 
+// Texto de la respuesta de Gemini (sin las partes de razonamiento). Si se cortó o vino vacía, es un error.
+export function lerGemini(r: any) {
+  const c = r?.candidates?.[0];
+  if (c?.finishReason !== 'STOP') throw new Error(`IA: ${c?.finishReason || r?.promptFeedback?.blockReason || 'sin respuesta'}`);
+  return JSON.parse((c.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('').replace(/^\s*```(?:json)?|```\s*$/g, ''));
+}
+
+// El plan gratis no puede usarse con personas del Espacio Económico Europeo, Suiza o el Reino Unido: se mira el país de la conexión y el huso horario.
+const EUROPA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH GB'.split(' '));
+export const regiaoSemPlanoGratis = (pais: unknown, fuso: unknown) => EUROPA.has(String(pais || '').toUpperCase()) || /^(Europe\/|Atlantic\/(Canary|Madeira|Azores|Reykjavik)|Asia\/(Nicosia|Famagusta)|Africa\/Ceuta|Arctic\/)/.test(String(fuso || ''));
+
 // Las fuentes más parecidas a la pregunta (más «qué es», siempre), para no gastar el cupo gratis.
 export function escolher(pergunta: string, fontes: Fonte[], max = 8): Fonte[] {
   const ws = palavras(pergunta);

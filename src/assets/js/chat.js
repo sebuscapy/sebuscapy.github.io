@@ -17,8 +17,10 @@ const T = {
     respeito: 'Estoy para ayudarte con vacancias y con el sitio. Si querés, contame qué puesto buscás o en qué ciudad.',
     siMsg: 'Completar el formulario', otra: 'No, gracias', nome: 'Tu nombre', email: 'Tu correo', msg: 'Tu mensaje', mandar: 'Enviar mensaje',
     ok: '¡Listo! Recibimos tu mensaje y te respondemos por correo.', erro: 'No se pudo enviar. Revisá el correo y probá de nuevo.',
-    nada: 'Nunca pidas ni des dinero para postularte. No escribas contraseñas ni datos de tarjetas en el chat.', maisAlgo: '¿Algo más?',
+    nada: 'Nunca pidas ni des dinero para postularte. No escribas datos personales, contraseñas ni datos de tarjetas en el chat.', maisAlgo: '¿Algo más?',
     pensando: 'Buscando la respuesta…', ia: 'Respuesta escrita por IA con la información del sitio. Puede tener errores.', sirvio: 'Me sirvió', noSirvio: 'No me sirvió', gracias: '¡Gracias! Lo usamos para mejorar.',
+    aceite: 'No tengo una respuesta lista. Puedo pedirle una a la inteligencia artificial de Google (Gemini). Google usa lo que se le envía para mejorar sus productos, y puede haber personas que lo lean: no escribas tu nombre ni otros datos personales. ¿Tenés 18 años o más y querés seguir?',
+    sim: 'Sí, tengo 18 o más', nao: 'No, seguir sin IA', priv: 'Cómo cuidamos tus datos',
   },
   pt: {
     abrir: 'Posso ajudar?', titulo: 'Assistente do Se Busca PY', sub: 'Respostas automáticas, na hora', cerrar: 'Fechar o chat',
@@ -29,8 +31,10 @@ const T = {
     respeito: 'Estou aqui para ajudar com vagas e com o site. Se quiser, me conte que cargo procura ou em que cidade.',
     siMsg: 'Preencher o formulário', otra: 'Não, obrigado', nome: 'Seu nome', email: 'Seu e-mail', msg: 'Sua mensagem', mandar: 'Enviar mensagem',
     ok: 'Pronto! Recebemos sua mensagem e respondemos por e-mail.', erro: 'Não foi possível enviar. Confira o e-mail e tente de novo.',
-    nada: 'Nunca peça nem dê dinheiro para se candidatar. Não escreva senhas nem dados de cartão no chat.', maisAlgo: 'Algo mais?',
+    nada: 'Nunca peça nem dê dinheiro para se candidatar. Não escreva dados pessoais, senhas nem dados de cartão no chat.', maisAlgo: 'Algo mais?',
     pensando: 'Procurando a resposta…', ia: 'Resposta escrita por IA com as informações do site. Pode ter erros.', sirvio: 'Ajudou', noSirvio: 'Não ajudou', gracias: 'Obrigado! Usamos isso para melhorar.',
+    aceite: 'Não tenho uma resposta pronta. Posso pedir uma à inteligência artificial do Google (Gemini). O Google usa o que é enviado para melhorar os produtos dele, e pode haver pessoas que leiam: não escreva seu nome nem outros dados pessoais. Você tem 18 anos ou mais e quer continuar?',
+    sim: 'Sim, tenho 18 ou mais', nao: 'Não, seguir sem IA', priv: 'Como cuidamos dos seus dados',
   },
 };
 const L = () => T[lang() === 'pt' ? 'pt' : 'es'];
@@ -145,6 +149,32 @@ function formulario(texto) {
   });
 }
 
+// El permiso para usar la IA dura lo que dura la pestaña abierta.
+let permissao = null;
+try { permissao = sessionStorage.getItem('chat-ia'); } catch { /* sin almacenamiento: se pregunta de nuevo */ }
+function permitir(v) { permissao = v; try { sessionStorage.setItem('chat-ia', v); } catch { /* idem */ } }
+
+function semResposta(texto) {
+  chatDuvida(texto, lang(), location.pathname);
+  bolha(esc(L().noSe));
+  botoes([[L().siMsg, () => formulario(texto)], [L().otra, () => rapidas()]]);
+}
+
+async function perguntarIA(texto) {
+  if (permissao === 'nao') { semResposta(texto); return; }
+  const espera = bolha(esc(L().pensando));
+  const r = await chatIA(texto, lang(), location.pathname, permissao === 'sim');
+  if (r?.estado === 'aceite') {
+    espera.innerHTML = `${esc(L().aceite)}<br><a href="${ROOT}legal.html#privacidad">${esc(L().priv)}</a>`;
+    botoes([[L().sim, () => { permitir('sim'); perguntarIA(texto); }], [L().nao, () => { permitir('nao'); semResposta(texto); }]]);
+    return;
+  }
+  if (!r?.resposta) { espera.remove(); semResposta(texto); return; }
+  espera.innerHTML = `${esc(r.resposta)}${r.link && r.link.startsWith('/') ? `<br><a href="${esc(url(r.link))}">${esc(L().ver)}</a>` : ''}<small class="chat-ia">${esc(L().ia)}</small>`;
+  const voto = (v) => () => { chatIAUtil(r.id, v); bolha(esc(L().gracias)); if (!v) botoes([[L().siMsg, () => formulario(texto)], [L().maisAlgo, () => rapidas()]]); };
+  botoes([[L().sirvio, voto(true)], [L().noSirvio, voto(false)], [L().maisAlgo, () => rapidas()]]);
+}
+
 async function perguntar(texto) {
   bolha(esc(texto), 'eu');
   if (/\b(contrase|senha|tarjeta|cartao|cartão|cvv)\b/i.test(texto)) { bolha(esc(L().nada)); return; }
@@ -153,18 +183,7 @@ async function perguntar(texto) {
   const p = pedidoDeBusca(texto);
   if (p && (!f || f.chave === 'buscar' || (p.termo && f.chave !== 'contato'))) { await buscar(p, texto); return; }
   if (f) { mostrar(f, texto); return; }
-  const espera = bolha(esc(L().pensando));
-  const r = await chatIA(texto, lang(), location.pathname);
-  if (r?.resposta) {
-    espera.innerHTML = `${esc(r.resposta)}${r.link && r.link.startsWith('/') ? `<br><a href="${esc(url(r.link))}">${esc(L().ver)}</a>` : ''}<small class="chat-ia">${esc(L().ia)}</small>`;
-    const voto = (v) => () => { chatIAUtil(r.id, v); bolha(esc(L().gracias)); if (!v) botoes([[L().siMsg, () => formulario(texto)], [L().maisAlgo, () => rapidas()]]); };
-    botoes([[L().sirvio, voto(true)], [L().noSirvio, voto(false)], [L().maisAlgo, () => rapidas()]]);
-    return;
-  }
-  espera.remove();
-  chatDuvida(texto, lang(), location.pathname);
-  bolha(esc(L().noSe));
-  botoes([[L().siMsg, () => formulario(texto)], [L().otra, () => rapidas()]]);
+  await perguntarIA(texto);
 }
 
 async function abrir() {

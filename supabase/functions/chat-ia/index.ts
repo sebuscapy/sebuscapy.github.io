@@ -1,12 +1,12 @@
 // Chat con IA generativa de Se Busca PY (Supabase Edge Function, plan gratis).
-// Secreto necesario: GROQ_API_KEY. Sin él, el chat sigue con las respuestas fijas.
-import { limpar, responder, type Fonte } from './nucleo.ts';
+// Secreto necesario: GEMINI_API_KEY (Google AI Studio, sin facturación). Sin él, el chat sigue con las respuestas fijas.
+import { lerGemini, limpar, regiaoSemPlanoGratis, responder, type Fonte } from './nucleo.ts';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const URL_BD = env('SUPABASE_URL');
 const CHAVE_BD = env('SUPABASE_SERVICE_ROLE_KEY');
-const CHAVE_IA = env('GROQ_API_KEY');
-const MODELOS = { redator: env('CHAT_IA_REDATOR') || 'openai/gpt-oss-120b', verificador: env('CHAT_IA_VERIFICADOR') || 'openai/gpt-oss-20b' };
+const CHAVE_IA = env('GEMINI_API_KEY');
+const MODELOS = { redator: env('CHAT_IA_REDATOR') || 'gemini-3.5-flash-lite', verificador: env('CHAT_IA_VERIFICADOR') || 'gemini-3.5-flash-lite' };
 const SITIO = 'https://sebuscapy.github.io';
 const cors = { 'Access-Control-Allow-Origin': SITIO, 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' };
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -18,14 +18,22 @@ async function rpc(nome: string, corpo: unknown) {
   return t ? JSON.parse(t) : null;
 }
 
-async function ia(modelo: 'redator' | 'verificador', sistema: string, usuario: string) {
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+const FORMATO = {
+  redator: { type: 'object', properties: { responde: { type: 'boolean' }, resposta: { type: 'string' }, base: { type: 'array', items: { type: 'string' } } }, required: ['responde', 'resposta', 'base'] },
+  verificador: { type: 'object', properties: { aprovada: { type: 'boolean' }, motivo: { type: 'string' } }, required: ['aprovada', 'motivo'] },
+};
+async function ia(papel: 'redator' | 'verificador', sistema: string, usuario: string) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELOS[papel]}:generateContent`, {
     method: 'POST', signal: AbortSignal.timeout(12000),
-    headers: { Authorization: `Bearer ${CHAVE_IA}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: MODELOS[modelo], temperature: 0.2, max_completion_tokens: 900, reasoning_effort: 'low', response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] }),
+    headers: { 'x-goog-api-key': CHAVE_IA, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sistema }] },
+      contents: [{ role: 'user', parts: [{ text: usuario }] }],
+      generationConfig: { responseFormat: { text: { mimeType: 'application/json', schema: FORMATO[papel] } }, maxOutputTokens: 3000, thinkingConfig: { thinkingLevel: papel === 'verificador' ? 'medium' : 'minimal' } },
+    }),
   });
   if (!r.ok) throw new Error(`IA: ${r.status}`);
-  return JSON.parse((await r.json()).choices[0].message.content);
+  return lerGemini(await r.json());
 }
 
 // Huella del visitante para el límite diario: cambia cada día y no permite volver a la dirección IP.
@@ -46,6 +54,11 @@ Deno.serve(async (req: Request) => {
     const corpo = await req.json();
     const pergunta = limpar(corpo?.pergunta), lang = corpo?.lang === 'pt' ? 'pt' : 'es';
     if (pergunta.length < 4) return json({ estado: 'sem_resposta' });
+    // Condiciones del plan gratis de Gemini: mayores de 18 y fuera de Europa. Hasta que la persona acepte, no sale nada hacia la IA.
+    const pais = req.headers.get('cf-ipcountry');
+    console.log('chat-ia país', pais ? 'informado' : 'sin dato');
+    if (regiaoSemPlanoGratis(pais, corpo?.fuso)) return json({ estado: 'sem_resposta' });
+    if (corpo?.aceite !== true) return json({ estado: 'aceite' });
     const ini = await rpc('chat_ia_iniciar', { p_pergunta: pergunta, p_lang: lang, p_pagina: String(corpo?.pagina || '').slice(0, 200), p_origem: await huella(req) });
     if (ini.estado !== 'ok') return json({ estado: ini.estado });
     id = ini.id;
