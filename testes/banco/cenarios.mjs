@@ -830,6 +830,25 @@ ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.dispa
 ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
 await sys(`delete from newsletter_inscritos`);
 
+titulo('Página inicial automática e vagas encerradas');
+await sys(`insert into jobs (source, status, source_name, source_company, title, area, city, modality, description, apply_url, expires_at) select 'daily', 'published', 'Teste', case when i <= 3 then 'Loja Portada' when i = 4 then 'Empresa confidencial' else 'Firma ' || i end, 'Vendedor portada ' || i, 'Ventas', 'Luque', 'presencial', 'Texto de prueba suficientemente largo para la vacancia número ' || i, 'https://ejemplo.com.py/p' || i, now() + interval '10 days' from generate_series(1, 9) i`);
+const portada = async () => (await um(anon, 'select public_portada() p'))?.p;
+let po = await portada();
+ok('Visitante recebe a página inicial', !!po && po.vitrina.length > 0, JSON.stringify(po)?.slice(0, 200));
+ok('Vitrine traz uma vaga por empresa', po.vitrina.filter((x) => x.company_name === 'Loja Portada').length === 1);
+ok('Empresas: nunca as confidenciais', po.empresas.some((e) => e.nombre === 'Loja Portada' && e.n === 3) && !po.empresas.some((e) => /confidencial/i.test(e.nombre)));
+ok('Sem interesse suficiente, não há «mais procuradas»', Array.isArray(po.buscadas) && !po.buscadas.some((x) => /portada/.test(x.title)));
+ok('Novidades do dia contam as de agora', po.nuevas.dia >= 9 && Object.values(po.horas).reduce((a, b) => a + b, 0) >= 9);
+await sys(`insert into events (kind, job_id) select 'apply', id from jobs where title ~ '^Vendedor portada [5-9]$'`);
+po = await portada();
+ok('Com cliques, aparecem as mais procuradas', po.buscadas.length >= 4 && po.atajos.areas.includes('Ventas') && po.atajos.ciudades.includes('Luque'));
+ok('Não revela quantos acessos cada vaga teve', !/semana"|puntos|"mes"/.test(JSON.stringify(po.buscadas)));
+await sys(`update jobs set status = 'expired' where title = 'Vendedor portada 5'`); await sys(`update jobs set status = 'removed' where title = 'Vendedor portada 6'`);
+const cerr = async (n) => (await um(anon, `select public_vacancia_cerrada($1) v`, [(await um(null, `select slug from jobs where title = $1`, [n])).slug]))?.v;
+ok('Vaga vencida: área, cidade e cargo', (await cerr('Vendedor portada 5'))?.title === 'Vendedor portada 5');
+ok('Vaga retirada: nunca o cargo', (await cerr('Vendedor portada 6'))?.area === 'Ventas' && (await cerr('Vendedor portada 6')).title === null);
+ok('Vaga aberta: nada', (await cerr('Vendedor portada 7')) == null);
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';

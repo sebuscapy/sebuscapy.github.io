@@ -108,6 +108,28 @@ export function jobCard(j, root = '', t = id) {
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
 
+// Vacancias parecidas: misma área, misma ciudad (o las dos remotas) y palabras del cargo en común. Como mucho dos por empresa.
+const VACIAS = new Set(['para', 'con', 'del', 'las', 'los', 'una', 'and', 'the', 'remoto', 'remota', 'senior', 'junior', 'paraguay', 'turno', 'zona']);
+const palabras = (s) => new Set(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !VACIAS.has(w)).map((w) => w.slice(0, 7)));
+export function parecidas(j, jobs, max = 4) {
+  const mias = palabras(j.title), remota = soloRemota(j), porEmpresa = {};
+  return jobs.filter((x) => x.slug !== j.slug).map((x) => {
+    const comunes = [...palabras(x.title)].filter((w) => mias.has(w)).length;
+    const lugar = remota || soloRemota(x) ? (remota && soloRemota(x) ? 2 : 0) : x.city === j.city && j.city !== SIN_CIUDAD ? 3 : 0;
+    const tema = (x.area === j.area && j.area !== 'Otros' ? 3 : 0) + Math.min(comunes, 2) * 2;
+    return { x, p: tema || lugar === 3 ? tema + lugar : 0 };
+  }).filter((r) => r.p >= 3).sort((a, b) => b.p - a.p || String(b.x.published_at).localeCompare(String(a.x.published_at)))
+    .filter(({ x }) => { const e = x.confidential ? x.slug : companyLabel(x); porEmpresa[e] = (porEmpresa[e] || 0) + 1; return porEmpresa[e] <= 2; })
+    .slice(0, max).map((r) => r.x);
+}
+export function parecidasBody(lista, root = '', titulo = 'Vacancias parecidas') {
+  return lista.length ? `<section class="wrap" id="parecidas" style="padding-top:0;padding-bottom:64px"><h2 class="sec-title" style="margin-bottom:16px">${I(titulo)}</h2><div class="panel job-rows">${lista.map((x) => jobRow(x, root)).join('')}</div></section>` : '';
+}
+// Páginas por ciudad y por área (trabajo/<ciudad>/ y trabajo/area/<área>/): existen con tres vacancias o más.
+export const MIN_PAGINA = 3;
+export const ciudadUrl = (city, root = '') => `${root}trabajo/${companySlug(city)}/`;
+export const areaUrl = (area, root = '') => `${root}trabajo/area/${companySlug(area)}/`;
+
 const subjectOf = (j) => `Postulación: ${j.title} (vía Se Busca PY)`;
 const mailHref = (j) => `mailto:${encodeURIComponent(j.apply_email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subjectOf(j))}`;
 export function isLinkedIn(url) {

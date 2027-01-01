@@ -14,6 +14,8 @@
   // Si es una vacancia recién publicada (todavía sin página propia), la armamos aquí.
   if (/\/vacancia\/[^/]+\/?$/.test(location.pathname)) {
     import('{{root}}assets/js/vacancia.js');
+  } else if (/\/trabajo\/./.test(location.pathname)) {
+    import('{{root}}assets/js/trabajo.js');
   } else {
     const { boot } = await import('{{root}}assets/js/app.js');
     boot();

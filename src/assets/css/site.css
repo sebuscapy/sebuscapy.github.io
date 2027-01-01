@@ -322,3 +322,9 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 .cv-top h3{font-size:18px;line-height:1.2}.cv-top .muted{font-size:14px}
 .cv-nota{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
 .cv-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+
+/* Portada: novedades del día */
+.novedades{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;font-size:15px}
+.novedades[hidden]{display:none}
+.novedades>span{background:#E3F4F6;color:#0B4F5A;border-radius:12px;padding:9px 14px;line-height:1.4}
+.novedades>span+span{background:#FFE8D6;color:#8A2C0A}

@@ -26,6 +26,7 @@ export async function listJobs(f = {}) {
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
       if (f.docs?.length && !f.docs.includes(j.documents)) return false;
       if (f.pt && !j.wants_portuguese) return false;
+      if (f.empresa && j.company_name !== f.empresa) return false;
       return true;
     });
     return { rows: rows.slice(offset, offset + limit), total: rows.length };
@@ -48,6 +49,7 @@ export async function listJobs(f = {}) {
   if (f.modality?.length) q = q.in('modality', f.modality);
   if (f.docs?.length) q = q.in('documents', f.docs);
   if (f.pt) q = q.eq('wants_portuguese', true);
+  if (f.empresa) q = q.ilike('company_name', f.empresa.replace(/[%_\\]/g, '\\$&'));
   const { data, error, count } = await q;
   if (error) throw error;
   return { rows: data, total: count ?? data.length };
@@ -75,6 +77,24 @@ export async function counts() {
   }
   const c = await sb();
   return must(await c.rpc('public_counts'));
+}
+
+// Lo que cambia solo en la portada: vitrina, novedades, empresas, más buscadas, áreas y atajos.
+export async function portada() {
+  if (DEMO) {
+    const n = (k) => Object.entries(DEMO_JOBS.reduce((m, j) => { if (j[k]) m[j[k]] = (m[j[k]] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+    const areas = n('area').filter(([a]) => a !== 'Otros');
+    return { vitrina: DEMO_JOBS, nuevas: { dia: DEMO_JOBS.length, semana: DEMO_JOBS.length, empresas: 3, ciudades: 4 }, horas: DEMO_JOBS.reduce((m, j) => { const h = Math.floor(new Date(j.published_at) / 36e5); m[h] = (m[h] || 0) + 1; return m; }, {}), empresas: n('company_name').map(([nombre, c]) => ({ nombre, n: c })), buscadas: DEMO_JOBS.slice(0, 5),
+      areas: areas.slice(0, 6).map(([area, c]) => ({ area, n: c })), atajos: { areas: areas.slice(0, 3).map(([a]) => a), ciudades: n('city').slice(0, 2).map(([c]) => c) }, remotas: 2, portugues: 2 };
+  }
+  const c = await sb();
+  return must(await c.rpc('public_portada'));
+}
+// Área, ciudad y modalidad de una vacancia que ya no está abierta, para ofrecer parecidas.
+export async function vacanciaCerrada(slug) {
+  if (DEMO) return { area: 'Ventas', city: 'Luque', modality: 'presencial', source: 'company', title: null };
+  const c = await sb();
+  return must(await c.rpc('public_vacancia_cerrada', { p_slug: slug }));
 }
 
 export async function report(jobId, reason, details) {

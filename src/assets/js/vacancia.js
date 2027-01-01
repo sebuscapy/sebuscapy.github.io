@@ -1,16 +1,32 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
-import { getJob, report, requestTakedown, track } from './api.js';
-import { jobPageBody, expiresLabel, esc, titleWithPlace } from './job-view.js';
+import { getJob, listJobs, vacanciaCerrada, report, requestTakedown, track } from './api.js';
+import { jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
 
 const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
 
-// La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse.
+const ROOT = () => document.documentElement.dataset.root || '/';
+// Candidatas: la misma área (o las remotas) y la misma ciudad. La elección la hace parecidas(), igual que al generar el sitio.
+async function buscarParecidas(j, max) {
+  const lugar = soloRemota(j) ? ['Remoto'] : [j.city];
+  const r = await Promise.all([listJobs({ areas: [j.area], limit: 60 }), listJobs({ cities: lugar, areas: [j.area], limit: 30 }), listJobs({ cities: lugar, limit: 30 })]);
+  return parecidas(j, [...new Map(r.flatMap((x) => x.rows).map((x) => [x.slug, x])).values()], max);
+}
+function ponerParecidas(box, lista, titulo) {
+  if (!lista.length || document.getElementById('parecidas')) return;
+  box.insertAdjacentHTML('beforeend', parecidasBody(lista, ROOT(), titulo));
+  applyI18n(box);
+}
+
+// La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse. Abajo van otras parecidas.
 function showUnavailable() {
   document.title = `${t('Esta vacancia ya no está disponible')} | Se Busca PY`;
-  document.getElementById('vacancia').innerHTML = `<div class="wrap section"><div class="empty"><strong>${esc(t('Esta vacancia ya no está disponible'))}</strong><span>${esc(t('Puede haber vencido o la empresa la cerró.'))}</span><a class="btn btn-dark" href="${document.documentElement.dataset.root || '/'}vacancias.html">${esc(t('Ver vacancias abiertas'))}</a></div></div>`;
+  const box = document.getElementById('vacancia'), slug = slugFromAddress();
+  box.innerHTML = `<div class="wrap section"><div class="empty"><strong data-i18n>Esta vacancia ya no está disponible</strong><span data-i18n>Puede haber vencido o la empresa la cerró.</span><a class="btn btn-dark" href="${ROOT()}vacancias.html" data-i18n>Ver vacancias abiertas</a></div></div>`;
+  applyI18n(box);
+  if (slug) vacanciaCerrada(slug).then(async (v) => v && ponerParecidas(box, await buscarParecidas(v, 6), 'Estas siguen abiertas y se parecen')).catch(() => {});
 }
 
 const slugFromAddress = () => {
@@ -34,6 +50,7 @@ async function ensureRendered() {
   document.title = `${titleWithPlace(job)} | Se Busca PY`;
   box.innerHTML = jobPageBody(job, document.documentElement.dataset.root || '/');
   applyI18n(box);
+  buscarParecidas(job, 4).then((l) => ponerParecidas(box, l)).catch(() => {});
   return job.id;
 }
 

@@ -16,6 +16,7 @@ const state = {
   modality: P.getAll('mod'),
   docs: P.getAll('doc'),
   pt: P.has('pt'),
+  empresa: P.get('empresa') || '',   // llega desde «Empresas con más vacancias»
   openDept: null,
   offset: 0,
 };
@@ -48,6 +49,7 @@ function syncUrl() {
   state.modality.forEach((m) => p.append('mod', m));
   state.docs.forEach((d) => p.append('doc', d));
   if (state.pt) p.set('pt', '1');
+  if (state.empresa) p.set('empresa', state.empresa);
   history.replaceState(null, '', 'vacancias.html' + (p.toString() ? '?' + p : ''));
 }
 
@@ -87,7 +89,7 @@ $('#filtros').addEventListener('change', (e) => {
   state.pt = $('input[name=pt]').checked;
   run();
 });
-$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); run(); });
+$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false, empresa: '' }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); run(); });
 form.addEventListener('submit', (e) => {
   e.preventDefault(); state.q = form.q.value.trim();
   const v = combo.value(); if (cityInput.value.trim()) state.cities = citiesFromChoice(py, v.kind, v.value);
@@ -99,6 +101,9 @@ let last = [];
 async function run(append = false) {
   if (!append) state.offset = 0;
   syncUrl(); renderCities();
+  const emp = $('#sel-empresa');
+  emp.hidden = !state.empresa;
+  emp.innerHTML = state.empresa ? `<button type="button" class="sel-chip" aria-label="${esc(t('Quitar'))} ${esc(state.empresa)}">${esc(state.empresa)} ×</button>` : '';
   const res = $('#resultados');
   if (!append) res.innerHTML = `<p class="muted">${esc(t('Buscando…'))}</p>`;
   try {
@@ -123,6 +128,7 @@ $('#resultados').addEventListener('click', (e) => {
   const d = e.target.closest('[data-dept-all]'); if (d) { state.cities = py.PY[d.dataset.deptAll]; run(); }
   if (e.target.closest('[data-all]')) { state.cities = []; cityInput.value = ''; run(); }
 });
+$('#sel-empresa').addEventListener('click', (e) => { if (e.target.closest('button')) { state.empresa = ''; run(); } });
 $('#mas').addEventListener('click', () => { state.offset = last.length; run(true); });
 document.addEventListener('langchange', () => run());
 run();

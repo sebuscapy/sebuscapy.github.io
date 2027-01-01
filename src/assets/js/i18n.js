@@ -11,7 +11,9 @@ export function t(es) { return lang() === 'pt' ? (PT[es] ?? es) : es; }
 let tituloEs = null, tituloPosto = null;
 function titlePt(es) {
   if (PT[es]) return PT[es];
-  return es.replace(/^Vacancias de (.+) en Paraguay \| Se Busca PY$/, 'Vagas de $1 no Paraguai | Se Busca PY')
+  return es.replace(/^Vacancias de trabajo en (.+), Paraguay \| Se Busca PY$/, 'Vagas de emprego em $1, Paraguai | Se Busca PY')
+    .replace(/^Vacancias de (.+) en Paraguay \| Se Busca PY$/, (m, a) => (PT[a] ? `Vagas de ${PT[a]} no Paraguai | Se Busca PY` : m))
+    .replace(/^Vacancias de (.+) en Paraguay \| Se Busca PY$/, 'Vagas de $1 no Paraguai | Se Busca PY')
     .replace(/ en Paraguay(,| \|)/, ' no Paraguai$1')
     .replace(/^(.+) en (.+ \| Se Busca PY)$/, '$1 em $2');
 }

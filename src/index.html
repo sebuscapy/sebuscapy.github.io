@@ -29,7 +29,7 @@
         <button class="btn btn-orange" type="submit" data-i18n>Buscar vacancias</button>
       </form>
       <div class="chips" style="margin-top:22px"><span class="muted" data-i18n>Muy buscadas:</span>
-        <a class="chip" href="vacancias.html?q=Compras" data-i18n>Compras</a><a class="chip" href="vacancias.html?q=Ventas" data-i18n>Ventas</a><a class="chip" id="chip-pt" href="vacancias.html?pt=1" data-i18n>Bilingüe</a><a class="chip" href="vacancias.html?ciudad=Ciudad+del+Este">Ciudad del Este</a><a class="chip" href="vacancias.html?ciudad=Remoto" data-i18n>Remoto</a></div>
+        <span id="atajos" style="display:contents"><a class="chip" href="vacancias.html?q=Compras" data-i18n>Compras</a><a class="chip" href="vacancias.html?q=Ventas" data-i18n>Ventas</a><a class="chip" id="chip-pt" href="vacancias.html?pt=1" data-i18n>Bilingüe</a><a class="chip" href="vacancias.html?ciudad=Ciudad+del+Este">Ciudad del Este</a><a class="chip" href="vacancias.html?ciudad=Remoto" data-i18n>Remoto</a></span></div>
     </div>
     <div class="hero-art">
       <svg class="deco" aria-hidden="true" viewBox="0 0 600 600" width="100%" style="position:absolute;inset:0;pointer-events:none;z-index:1"><path d="M60 400 C 160 400, 220 360, 300 300" fill="none" stroke="#C2255C" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/><path d="M330 90 C 330 170, 320 230, 300 300" fill="none" stroke="#0C8599" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/><path d="M400 520 C 380 470, 340 380, 300 300" fill="none" stroke="#F76707" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/></svg>
@@ -46,14 +46,23 @@
 <div class="wrap section">
   <div class="layout">
     <section class="content">
+      <p class="novedades" id="novedades" hidden></p>
       <div class="sec-head"><h2 class="sec-title"><!--#flower--><span data-i18n>Recién publicadas</span></h2><a href="vacancias.html" style="font-weight:600;display:inline-flex;align-items:center;min-height:44px;padding:0 4px" data-i18n>Ver todas las vacancias</a></div>
       <div class="panel job-rows" id="recientes" aria-live="polite"><p class="muted" style="padding:22px" data-i18n>Cargando vacancias…</p></div>
+      <div id="buscadas" hidden style="margin-top:36px">
+        <div class="sec-head"><h2 style="font-weight:800;font-size:24px" data-i18n>Las más buscadas de la semana</h2></div>
+        <div class="panel job-rows" id="buscadas-lista"></div>
+      </div>
       <div class="li-strip" style="background:#FFF4EC;border-color:#FED7AA"><span data-i18n>¿No encontrás tu vacancia? Dejá tu currículum en empresas que lo reciben todo el año.</span><a class="btn btn-orange btn-sm" href="enviar-curriculum.html" data-i18n>Ver las empresas</a></div>
       <div class="li-strip"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg><span data-i18n>Recibí las vacancias nuevas todos los días en LinkedIn</span></span><a class="btn btn-li btn-sm" href="https://www.linkedin.com/company/sebuscapy/" target="_blank" rel="noopener" style="color:#fff"><span data-i18n>Seguir en LinkedIn</span></a></div>
     </section>
     <aside class="side" style="max-width:none">
       <h2 style="font-weight:800;font-size:24px;margin-bottom:16px" data-i18n>Buscá por área</h2>
       <div class="panel" style="padding:8px" id="areas"></div>
+      <div id="contratan" hidden>
+        <h2 style="font-weight:800;font-size:24px;margin:32px 0 16px" data-i18n>Empresas con más vacancias</h2>
+        <div class="panel" style="padding:8px" id="contratan-lista"></div>
+      </div>
     </aside>
   </div>
 

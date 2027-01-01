@@ -7,7 +7,8 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage, parecidas, parecidasBody } from '../src/assets/js/job-view.js';
+import { paginasTrabajo, tituloTrabajo, descripcionTrabajo, trabajoBody, indiceTrabajoBody, migasLd } from '../src/assets/js/trabajo-view.js';
 import { renderOgImages } from './og.mjs';
 import { revisar, curriculumCards, rubroChips } from '../src/assets/js/curriculum-view.js';
 
@@ -101,7 +102,7 @@ await mkdir(OUT, { recursive: true });
 const pages = [];
 for (const f of await walk(SRC)) {
   const rel = relative(SRC, f);
-  if (rel.startsWith('partials') || rel === '_vacancia.html' || rel === '_empresa.html') continue;
+  if (rel.startsWith('partials') || rel === '_vacancia.html' || rel === '_empresa.html' || rel === '_trabajo.html') continue;
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) continue;   // el JavaScript lo genera esbuild (más abajo), ya empaquetado
   const dest = join(OUT, rel);
   await mkdir(dirname(dest), { recursive: true });
@@ -126,7 +127,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica', 'trabajo']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',
@@ -167,7 +168,7 @@ for (const j of jobs) {
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
     url,
     jsonld: hasFullDescription(j) && (j.city !== SIN_CIUDAD || soloRemota(j)) ? jobJsonLd(j, SITE) : '',   // Google exige la ciudad
-    body: jobPageBody(j, '../../', P.rosette),
+    body: jobPageBody(j, '../../', P.rosette) + parecidasBody(parecidas(j, jobs), '../../'),
   };
   const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
   await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
@@ -195,12 +196,30 @@ for (const [slug, { name, jobs: list }] of porEmpresa) {
   await writeFile(join(OUT, 'empresas', slug, 'index.html'), tplEmpresa.replace(/\{\{(title|description|url|body)\}\}/g, (_, k) => values[k]));
 }
 
+// Una página por ciudad y por área con tres vacancias o más, y la lista de todas (trabajo/). Se rehacen en cada publicación.
+const paginas = paginasTrabajo(jobs);
+const tplTrabajo = await readFile(join(SRC, '_trabajo.html'), 'utf8');
+for (const p of [null, ...paginas]) {
+  const ruta = p ? p.ruta : 'trabajo/', root = '../'.repeat(ruta.split('/').length - 1);
+  const values = {
+    title: esc(p ? tituloTrabajo(p) : 'Vacancias por ciudad y por área en Paraguay | Se Busca PY'),
+    description: esc(p ? descripcionTrabajo(p) : 'Todas las ciudades y áreas con vacancias de trabajo abiertas hoy en Paraguay. Postularte es gratis.'),
+    url: `${SITE}/${ruta}`,
+    jsonld: JSON.stringify(migasLd(p, SITE)).replace(/</g, '\\u003c'),
+    body: p ? trabajoBody(p, paginas, root) : indiceTrabajoBody(paginas, root),
+  };
+  const html = withCsp(fill(tplTrabajo, root)).replace(/\{\{(title|description|url|jsonld|body)\}\}/g, (_, k) => values[k]);
+  await mkdir(join(OUT, ruta), { recursive: true });
+  await writeFile(join(OUT, ruta, 'index.html'), withSocial(html));
+}
+
 // sitemap y robots
 const today = new Date().toISOString().slice(0, 10);
 const urls = [...pages.map((p) => ({ loc: `${SITE}/${p}` })),
   ...jobs.map((j) => ({ loc: `${SITE}/vacancia/${j.slug}/`, lastmod: String(j.updated_at || j.published_at || today).slice(0, 10) })),
+  ...['trabajo/', ...paginas.map((p) => p.ruta)].map((r) => ({ loc: `${SITE}/${r}` })),
   ...[...porEmpresa.keys()].map((slug) => ({ loc: `${SITE}/empresas/${slug}/` }))];
 await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
-console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size} páginas de empresa, ${Object.keys(og).length} imágenes para compartir.`);
+console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size} páginas de empresa, ${paginas.length} páginas por ciudad y área, ${Object.keys(og).length} imágenes para compartir.`);
