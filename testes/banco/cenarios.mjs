@@ -830,6 +830,33 @@ ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.dispa
 ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
 await sys(`delete from newsletter_inscritos`);
 
+// ---------------------------------------------------------------- relatório do painel
+titulo('Relatório do painel');
+{
+  const rel = async (p, d) => (await um(p, 'select admin_relatorio($1) r', [d]))?.r;
+  ok('Visitante não abre o relatório', !!(await como(anon, 'select admin_relatorio(7)')).erro);
+  ok('Empresa não abre o relatório', !!(await como(a, 'select admin_relatorio(7)')).erro);
+  ok('Equipe sem o código do celular não abre o relatório', !!(await como(SUPER_SEM_CODIGO, 'select admin_relatorio(7)')).erro);
+  await sys('alter table events disable trigger user');
+  await sys('delete from events');
+  const j = (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, documents, status, expires_at, apply_url, published_at)
+    values ('daily', 'Fuente X', 'https://x.test/1', 'Diseñador remoto de prueba', 'Ventas', 'Asunción', 'remoto', 'Descripción suficientemente larga para la prueba del informe.', 'no_especifica', 'published', now() + interval '9 days', 'https://x.test/1', now()) returning id`));
+  const id = j.rows?.[0]?.id;
+  await sys(`insert into events (kind, job_id, page, source, created_at) values
+    ('view', null, '/', 'linkedin', now()), ('view', null, '/', 'google', now()), ('job_view', $1, null, null, now()), ('job_view', $1, null, null, now()), ('apply', $1, null, null, now()),
+    ('apply', null, '/enviar-curriculum.html#acme', null, now()), ('view', null, '/', 'linkedin', now() - interval '8 days'), ('view', null, '/', 'linkedin', now() - interval '20 days')`, [id]);
+  const r = await rel(SUPER, 7);
+  ok('Conta visitas, leituras e cliques só do período', r?.total.visitas === 2 && r.total.leituras === 2 && r.total.cliques === 2, JSON.stringify(r?.total || j.erro));
+  ok('Compara com o período anterior', r?.anterior?.visitas === 1);
+  ok('Série tem um ponto por dia e soma o total', r?.serie.length === 7 && r.serie.reduce((s, x) => s + x.visitas, 0) === 2);
+  ok('Vaga remota de outro site conta como «Remoto», não como Asunción', r?.cidades.some((x) => x.nome === 'Remoto' && x.cliques === 1) && !r.cidades.some((x) => x.nome === 'Asunción' && x.cliques > 0));
+  ok('Cliques em enviar currículo aparecem por empresa', r?.curriculos[0]?.empresa === 'acme');
+  const t = await rel(SUPER, 0);
+  ok('Desde o início: todas as visitas e sem comparação', t?.total.visitas === 4 && t.dias === 21 && t.anterior === null, `${t?.total.visitas} ${t?.dias}`);
+  await sys('delete from jobs where id = $1', [id]);
+  await sys('delete from events'); await sys('alter table events enable trigger user');
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
