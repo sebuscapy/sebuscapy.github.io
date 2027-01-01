@@ -1,16 +1,15 @@
 // Painel da equipe (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
-import { openStats } from './stats.js';
-import { loadInicio, loadResultados, loadRelatorio } from './admin-resultados.js';
+import { loadInicio, loadResultados, loadRelatorio, loadLinkedin, loadLinks } from './admin-resultados.js';
 import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
-import { canPost, linkedinPost } from './linkedin-post.js';
+import { loadVagas } from './admin-vagas.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
 document.documentElement.lang = 'pt-BR';
@@ -21,6 +20,11 @@ let papel = null;
 const gestor = () => papel === 'superadmin' || papel === 'admin';
 document.head.insertAdjacentHTML('beforeend', '<style>body[data-papel=analista] [data-so=gestor]{display:none!important}</style>');
 
+// No celular o menu fica recolhido numa barra: mostra a aba atual, o total de pendências e o botão que abre a lista.
+const menu = (abre) => { $('.app .sidebar').classList.toggle('aberto', abre); $('#menu-abrir').setAttribute('aria-expanded', String(abre)); };
+$('#menu-abrir').addEventListener('click', () => menu(!$('.app .sidebar').classList.contains('aberto')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.app .sidebar').classList.contains('aberto')) { menu(false); $('#menu-abrir').focus(); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.sidebar')) menu(false); });
 const ABAS = $$('[data-tab]').map((b) => b.dataset.tab);
 function tab(name, { historico = true } = {}) {
   // Cada aba entra no histórico: o «voltar» do navegador anda dentro do painel em vez de sair dele.
@@ -31,23 +35,26 @@ function tab(name, { historico = true } = {}) {
   if (name === 'inicio') loadInicio();
   if (name === 'res') loadResultados();
   if (name === 'rel') loadRelatorio();
+  if (name === 'li') loadLinkedin();
+  if (name === 'links') loadLinks();
+  $('#menu-aba').textContent = $(`[data-tab=${name}]`).firstChild.textContent.trim();
+  menu(false);
   if (name === 'contas') loadContas();
   if (name === 'chat') loadChat().catch(() => { $('#contatos').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
   if (name === 'sis') loadBoletim().catch(() => { $('#boletim-resumo').textContent = 'Não foi possível carregar.'; });
   if (name === 'robo') loadRobo().catch(() => { $('#robo-execucoes').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
 }
-// No celular o menu ocupa a tela toda: depois de escolher, a página desce até o conteúdo.
-const mostra = () => { if (matchMedia('(max-width:880px)').matches) $('#contenido').scrollIntoView(); else window.scrollTo(0, 0); };
+const mostra = () => window.scrollTo(0, 0);
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab(b.dataset.tab); mostra(); }));
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-ir]');
   if (!b || !papel) return; // sem entrar, o logo só recarrega a página do painel
   e.preventDefault();
-  $('#d-detalhe')?.close();
+  $('#d-detalhe')?.close(); $('#d-editar').close();
   tab(b.dataset.ir); mostra();
 });
 const abaDoEndereco = () => { const n = location.hash.slice(1); return ABAS.includes(n) && (n !== 'contas' || gestor()) ? n : 'inicio'; };
-window.addEventListener('popstate', () => { if (papel) { $('#d-detalhe')?.close(); tab(abaDoEndereco(), { historico: false }); } });
+window.addEventListener('popstate', () => { if (papel) { $('#d-detalhe')?.close(); $('#d-editar').close(); tab(abaDoEndereco(), { historico: false }); } });
 $('#sair').addEventListener('click', async () => { await signOut(); location.reload(); });
 
 const highlight = (text, words) => {
@@ -145,21 +152,6 @@ document.addEventListener('change', (e) => {
   if (!e.target.matches('[data-days]')) return;
   const b = e.target.closest('[data-j],[data-r]').querySelector('[data-sure]');
   if (b) { b.textContent = b.dataset.label; delete b.dataset.sure; }
-});
-
-const STATUS = { published: 'Publicada', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
-let allJobs = [];
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-stats]'); if (!b) return;
-  openStats({ title: allJobs.find((j) => j.id === b.dataset.stats)?.title || '', load: () => jobStats(b.dataset.stats), lang: 'pt' });
-});
-
-document.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-linkedin]'); if (!b) return;
-  const j = allJobs.find((x) => x.id === b.dataset.linkedin); if (!j) return;
-  const text = linkedinPost(j, CONFIG.SITE_URL);
-  try { await navigator.clipboard.writeText(text); toast('Texto copiado. Cole no LinkedIn e publique.'); }
-  catch { window.prompt('Copie o texto abaixo e cole no LinkedIn:', text); }
 });
 
 document.addEventListener('click', async (e) => {
@@ -431,15 +423,6 @@ $('#f-equipe').addEventListener('submit', async (e) => {
     e.target.reset(); await loadContas();
   } catch (err) { $('#m-equipe').innerHTML = `<div class="alert alert-err">Não foi possível: ${esc(err.message || 'erro')}</div>`; }
 });
-
-async function loadVagas() {
-  const [jobs, totals] = await Promise.all([adminAllJobs(), jobTotals()]);
-  allJobs = jobs;
-  $('#vagas').innerHTML = jobs.length ? jobs.map((j) => `<div class="card row">
-      <span style="flex:1 1 260px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}. ${esc(STATUS[j.status] || j.status)}</span></span>
-      <span style="font-size:14px">Leituras: <b>${Number(totals[j.id]?.views || 0)}</b></span><span style="font-size:14px">Candidatar: <b>${Number(totals[j.id]?.applies || 0)}</b></span>
-      <span class="row" style="gap:8px"><button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Ver estatísticas</button>${canPost(j) ? `<button type="button" class="btn btn-dark btn-sm" data-linkedin="${j.id}">Post para LinkedIn</button>` : ''}</span></div>`).join('') : '<p class="muted">Nenhuma vaga ainda.</p>';
-}
 
 async function loadAll() {
   loadChat().catch(() => {});

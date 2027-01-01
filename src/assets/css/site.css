@@ -247,7 +247,17 @@ table.t td{padding:14px 16px;border-top:1px solid #E5E7EB;vertical-align:middle}
 .app .sidebar [aria-current="page"]{background:rgba(255,255,255,.1);color:#fff;font-weight:600}
 .app main{flex:999 1 640px;min-width:0;padding:28px 32px 56px;display:flex;flex-direction:column;gap:24px}
 .app.sem-acesso [data-tab],.app.sem-acesso:not(.com-sessao) #sair,.app.sem-acesso [data-panel]{display:none}
-@media (max-width:880px){.app{align-content:flex-start}.app .sidebar{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}.app .sidebar button,.app .sidebar a{width:auto;gap:8px;padding:9px 12px}.app main{padding:20px 16px 40px}}
+.app .sidebar{position:relative}
+.menu-itens{display:flex;flex-direction:column;gap:6px;flex:1}
+.app .sidebar .menu-logo{gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px}
+.menu-aba,.app .sidebar #menu-abrir{display:none}
+@media (max-width:880px){.app{align-content:flex-start}.app main{padding:20px 16px 40px}
+.app .sidebar{position:sticky;top:0;z-index:30;max-width:none;flex-basis:100%;padding:8px 12px;max-height:100dvh;overflow-y:auto}
+.app .sidebar .menu-topo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.app .sidebar .menu-logo{width:auto;min-width:0;margin:0;padding:6px 0}.menu-aba:not(:empty){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app:not(.sem-acesso) .menu-marca{display:none}
+.app .sidebar #menu-abrir{display:flex;width:auto;flex:none;gap:8px;min-height:44px;border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:600}
+.app .sidebar #menu-n[hidden]{display:none}
+.app .sidebar:not(.aberto) .menu-itens{display:none}.menu-itens{padding:6px 0 10px;gap:2px}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .stat{background:#fff;border:1px solid #E5E7EB;border-radius:14px;padding:16px 18px}
 .stat b{display:block;font-family:var(--display);font-size:28px;margin-top:4px}
@@ -283,6 +293,17 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 [aria-busy=true]{opacity:.55}
 @media (max-width:520px){.bar-row{grid-template-columns:112px 1fr 40px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:14px}.colunas text{font-size:22px}}
 @media print{.app .sidebar,.nao-imprime,#volta-inicio,#mfa-aviso,.toast,.colunas-leitura{display:none!important}body{background:#fff}.app main{padding:0}#relatorio .card{border:0;padding:0;break-inside:auto}#relatorio .colunas,#relatorio tr{break-inside:avoid}#relatorio h2{break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* painel: metas, filtros, ações em várias vagas e edição */
+.meta{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;font-size:14px;padding:8px 0}
+.meta .track{grid-column:1/-1;background:#EEF1F7;border-radius:6px;height:12px;overflow:hidden}.meta .fill{display:block;height:100%;border-radius:6px;background:#0C8599}.meta .fill.feita{background:#166534}.meta .tag{justify-self:start}
+.filtros-vagas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}.filtros-vagas .larga{grid-column:1/-1}.filtros-vagas .f{min-width:0}.filtros-vagas select{width:100%;min-width:0}
+.vaga-marca{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:-8px 0 -8px -12px;cursor:pointer}.vaga-marca input,#marcar-todas{width:20px;height:20px}
+.lote{position:sticky;bottom:12px;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding:12px 16px;border-radius:14px;background:#fff;border:1px solid var(--line-2);box-shadow:0 10px 30px rgba(16,32,74,.22)}.lote[hidden]{display:none}.lote select{width:auto;display:inline-block;padding:8px}
+.link-linha{padding:12px 0;border-bottom:1px solid var(--line)}.link-linha:last-child{border:0}
+.sub{font-size:16px;margin:16px 0 6px}
+#d-editar{width:min(820px,96vw);max-height:92vh;border:0;border-radius:18px;padding:20px;color:var(--ink)}
+@media (max-width:520px){.filtros-vagas{grid-template-columns:1fr 1fr}}
 
 /* textos largos */
 .doc h2{margin:40px 0 12px;font-weight:800;font-size:26px}

@@ -7,8 +7,10 @@
 </head>
 <body>
 <div class="app sem-acesso">
-  <nav class="sidebar grain web-dark" aria-label="Menu" style="position:relative">
-    <a href="./" data-ir="inicio" aria-label="Se Busca PY, início do painel" style="gap:10px;justify-content:flex-start;color:#fff;font-weight:800;font-family:var(--display);font-size:18px;margin-bottom:12px"><img src="../assets/img/favicon.svg" width="34" height="34" alt="">Se Busca PY</a>
+  <nav class="sidebar grain web-dark" aria-label="Menu">
+    <div class="menu-topo"><a href="./" data-ir="inicio" aria-label="Se Busca PY, início do painel" class="menu-logo"><img src="../assets/img/favicon.svg" width="34" height="34" alt=""><span class="menu-marca">Se Busca PY</span><span class="menu-aba" id="menu-aba"></span></a>
+    <button type="button" id="menu-abrir" aria-expanded="false" aria-controls="menu-itens">Menu <span class="tag" id="menu-n" style="background:#F76707;color:#10204A" hidden>0</span></button></div>
+    <div class="menu-itens" id="menu-itens">
     <button type="button" data-tab="inicio" aria-current="page">Início do painel</button>
     <a href="../">Ver o site ↗</a>
     <button type="button" data-tab="aprov">Aprovações <span class="tag" id="b-aprov" style="background:#F76707;color:#10204A">0</span></button>
@@ -20,12 +22,15 @@
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
     <button type="button" data-tab="rel">Relatório</button>
+    <button type="button" data-tab="li">Posts do LinkedIn</button>
+    <button type="button" data-tab="links">Links das vagas</button>
     <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
     <button type="button" data-tab="chat">Chat e contatos <span class="tag" id="b-chat" style="background:#F76707;color:#10204A">0</span></button>
     <button type="button" data-tab="robo">Robô de vagas</button>
     <button type="button" data-tab="sis">Sistema</button>
     <span id="papel" class="muted" style="font-size:13px;color:#C9D3F0;margin-top:12px" hidden></span>
     <button type="button" id="sair" style="margin-top:auto">Sair</button>
+    </div>
   </nav>
   <main id="contenido" tabindex="-1">
     <div id="login" hidden class="card" style="max-width:420px">
@@ -53,8 +58,16 @@
     <button type="button" id="volta-inicio" class="btn btn-line btn-sm" data-ir="inicio" hidden>‹ Início do painel</button>
     <section data-panel="inicio">
       <h1 style="font-size:30px">Início do painel</h1>
+      <div id="inicio-alertas"></div>
       <h2 style="font-size:20px;margin:16px 0 10px" id="inicio-filas-t">Carregando…</h2><div class="stats" id="inicio-filas"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Últimos 7 dias</h2><div class="stats" id="inicio-numeros"><p class="muted">Carregando…</p></div>
+      <div class="card" style="margin-top:16px"><div class="detalhe-topo"><h2 style="font-size:18px">Metas</h2><button type="button" class="btn btn-line btn-sm" id="metas-editar" data-so="gestor" hidden>Mudar</button></div><div id="metas" style="margin-top:10px"><p class="muted">Carregando…</p></div>
+        <form id="f-metas" class="form" hidden style="margin-top:12px"><div class="grid-2">
+          <label class="f">Cliques por semana<input class="input" name="cliques" type="number" min="0" max="1000000" inputmode="numeric"></label>
+          <label class="f">Visitas por semana<input class="input" name="visitas" type="number" min="0" max="1000000" inputmode="numeric"></label>
+          <label class="f">Empresas aprovadas<input class="input" name="empresas" type="number" min="0" max="1000000" inputmode="numeric"></label>
+          <label class="f">Inscritos no boletim<input class="input" name="boletim" type="number" min="0" max="1000000" inputmode="numeric"></label></div>
+          <p class="muted nota">Deixe vazio para não acompanhar.</p><span class="row" style="gap:8px"><button class="btn btn-dark btn-sm">Salvar metas</button><button type="button" class="btn btn-line btn-sm" id="metas-cancelar">Cancelar</button></span></form></div>
       <div class="card" id="inicio-robo" style="margin-top:16px;font-size:14px">Carregando…</div>
       <p class="row" style="margin-top:16px;gap:8px"><button type="button" class="btn btn-dark btn-sm" data-ir="rel">Abrir o relatório</button><button type="button" class="btn btn-line btn-sm" data-ir="add">Adicionar vaga</button><a class="btn btn-line btn-sm" href="../">Ver o site ↗</a></p>
     </section>
@@ -97,8 +110,31 @@
     </section>
     <section data-panel="vag" hidden>
       <h1 style="font-size:30px">Vagas e acessos</h1>
-      <p class="muted">Leituras, toques em “Candidatar-me” e país de cada vaga. Suas visitas, logado, não entram na conta. “Post para LinkedIn” copia o texto pronto, com o link da vaga, das vagas publicadas pelas empresas: é só colar na página do Se Busca PY e publicar.</p>
-      <div id="vagas" style="display:flex;flex-direction:column;gap:12px;margin-top:16px"></div>
+      <p class="muted">Procure, filtre, edite e renove ou retire várias de uma vez. Suas visitas, logado, não entram na conta. “Post para LinkedIn” copia o texto pronto, com o link da vaga.</p>
+      <form id="f-vagas" class="card filtros-vagas" role="search" style="margin-top:14px">
+        <label class="f larga">Procurar por cargo, empresa ou área<input class="input" name="q" type="search" autocomplete="off"></label>
+        <label class="f">Situação<select class="input" name="status"></select></label>
+        <label class="f">Cidade<select class="input" name="cidade"></select></label>
+        <label class="f">Fonte<select class="input" name="fonte"></select></label>
+        <label class="f">Mostrar<select class="input" name="extra"><option value="">Todas</option><option value="vence">Vencem em 3 dias</option><option value="lida0">No ar e sem leitura</option><option value="clique0">Lidas e sem clique</option></select></label>
+        <label class="f">Ordem<select class="input" name="ordem"><option value="">Mais novas</option><option value="leituras">Mais lidas</option><option value="cliques">Mais cliques</option><option value="prazo">Vencem antes</option></select></label>
+        <button type="reset" class="btn btn-line btn-sm">Limpar filtros</button>
+      </form>
+      <div class="row" style="margin:14px 0 10px;justify-content:space-between"><label class="check"><input type="checkbox" id="marcar-todas"> Marcar todas as filtradas</label><strong id="vagas-total" aria-live="polite"></strong></div>
+      <div id="vagas" style="display:flex;flex-direction:column;gap:12px"></div>
+      <div id="lote" class="lote" hidden><strong id="lote-n"></strong>
+        <label>Por <select class="input" id="lote-dias" aria-label="Prazo da renovação"><option value="7">7 dias</option><option value="14" selected>14 dias</option><option value="30">30 dias</option></select></label>
+        <button type="button" class="btn btn-dark btn-sm" data-lote="renovar">Renovar</button><button type="button" class="btn btn-danger btn-sm" data-lote="retirar">Retirar do ar</button></div>
+    </section>
+    <section data-panel="li" hidden>
+      <h1 style="font-size:30px">Posts do LinkedIn</h1>
+      <p class="muted">Quantas pessoas cada post trouxe para o site. Conta quem tocou no link da vaga. Quem entrou pela página inicial ou pela lista não dá para ligar a um post. Curtidas e alcance ficam só no LinkedIn.</p>
+      <div id="li-resumo" style="margin-top:16px"></div>
+    </section>
+    <section data-panel="links" hidden>
+      <h1 style="font-size:30px">Links das vagas</h1>
+      <p class="muted">Todo dia, às 4h23 (Paraguai), o site abre o anúncio original de cada vaga. Se o anúncio fechou, a vaga sai do ar sozinha. Se o site não respondeu direito, ela aparece aqui para você conferir. O LinkedIn não permite essa leitura, então as vagas de lá não são testadas.</p>
+      <div id="links-resumo" style="margin-top:16px"></div>
     </section>
     <section data-panel="add" hidden>
       <h1 style="font-size:30px">Adicionar vaga da busca diária</h1>
@@ -143,6 +179,7 @@
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">Cliques em “Postularme” por cidade</h2><div id="por-cidade" style="display:flex;flex-direction:column;gap:10px"></div></div>
         <div class="card" style="flex:1 1 320px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm as visitas</h2><div id="por-fonte" style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
+      <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:4px">O que as pessoas buscam no site</h2><div id="buscas"></div></div>
       <div class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:12px">De onde vêm os acessos ao site (últimos 90 dias)</h2><div id="mapa"></div></div>
       <div class="card row" style="margin-top:16px"><span style="flex:1 1 320px"><h2 style="font-size:18px">Respostas das empresas: “Contratou alguém por Se Busca PY?”</h2><span class="muted" style="font-size:14px">Perguntado quando a vaga vence.</span></span><span class="row" id="contratou"></span></div>
     </section>
@@ -201,12 +238,45 @@
         <div class="card"><strong>Banco ativo</strong><br><span class="muted">A atualização a cada 30 minutos consulta o banco e evita que o plano grátis do Supabase pause o projeto.</span></div>
         <div class="card"><strong>Páginas das vagas para o Google</strong><br><span class="muted">Geradas a cada 30 minutos, com dados para o Google Vagas e imagem para o WhatsApp. Vagas vencidas saem do site e do Google.</span></div>
         <div class="card"><strong>Código do celular no painel</strong><br><span class="muted" id="mfa-estado"></span><br><button type="button" class="btn btn-line btn-sm" id="mfa-botao" data-mfa-ativar hidden style="margin-top:8px">Ativar</button></div>
-        <div class="card"><strong>Avisos por e-mail</strong><br><span class="muted">Quando chega empresa para aprovar, vaga em revisão, denúncia ou recurso, a equipe recebe um e-mail (no máximo um por hora) e, se ainda houver pendências, um lembrete por dia às 8h. O e-mail traz só as quantidades e o link do painel.</span><br><label style="display:flex;gap:8px;align-items:center;margin-top:8px;min-height:44px"><input type="checkbox" id="avisos-email" disabled> Receber os avisos no meu e-mail</label><span class="muted" id="avisos-estado" role="status"></span></div>
+        <div class="card"><strong>Avisos por e-mail</strong><br><span class="muted">Quando chega empresa para aprovar, vaga em revisão, denúncia ou recurso, a equipe recebe um e-mail (no máximo um por hora) e, se ainda houver pendências, um lembrete por dia às 8h. O e-mail traz só as quantidades e o link do painel. Também chega um aviso se o robô de vagas parar ou se as visitas caírem muito e, toda segunda-feira às 8h, o resumo da semana.</span><br><label style="display:flex;gap:8px;align-items:center;margin-top:8px;min-height:44px"><input type="checkbox" id="avisos-email" disabled> Receber os avisos no meu e-mail</label><span class="muted" id="avisos-estado" role="status"></span></div>
         <div class="card"><strong>Proteção contra robôs</strong><br><span class="muted" id="turnstile"></span></div>
       </div>
     </section>
   </main>
 </div>
+<dialog id="d-editar" aria-labelledby="d-editar-t">
+  <div class="detalhe-topo"><h2 id="d-editar-t">Editar vaga</h2><button type="button" class="btn btn-line btn-sm" data-fecha-edicao>Fechar</button></div>
+  <p class="muted nota" id="editar-nota"></p>
+  <form class="form" id="f-editar">
+    <div class="grid-2">
+      <label class="f">Cargo<input class="input" name="title" required maxlength="160"></label>
+      <label class="f">Empresa<input class="input" name="source_company"></label>
+      <label class="f">Área<select class="input" name="area"></select></label>
+      <label class="f">Cidade<span class="combo" style="display:block"><input class="input" name="city" required></span></label>
+      <label class="f">Modalidade<select class="input" name="modality"><option value="presencial">Presencial</option><option value="hibrido">Híbrido</option><option value="remoto">Remoto</option></select></label>
+      <label class="f">Documentos<select class="input" name="documents"><option value="no_especifica">Não informado</option><option value="acepta_extranjeros">Aceita estrangeiros</option><option value="ayuda_tramites">Ajuda com trâmites</option><option value="cedula_py">Pede cédula paraguaia</option></select></label>
+      <label class="f">Link para se candidatar<input class="input" name="apply_url" type="text" inputmode="url"></label>
+      <label class="f">E-mail para se candidatar<input class="input" name="apply_email" type="email"></label>
+      <label class="f">WhatsApp para se candidatar<input class="input" name="apply_whatsapp" inputmode="tel"></label>
+      <label class="f">Vence em<input class="input" name="expira" type="date"></label>
+    </div>
+    <fieldset class="salario"><legend>Salário (opcional)</legend>
+      <div class="salario-campos">
+        <label class="f">Moeda<select class="input" name="salary_currency"><option value="PYG">Gs.</option><option value="BRL">R$</option><option value="USD">US$</option></select></label>
+        <label class="f">Desde<input class="input" name="salary_min" inputmode="decimal" maxlength="16" autocomplete="off"></label>
+        <label class="f">Até<input class="input" name="salary_max" inputmode="decimal" maxlength="16" autocomplete="off"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="salary_commission"> + comissões</label>
+      <p class="salario-nota" id="editar-salario"></p>
+      <p class="salario-vista" aria-live="polite"><span>Vai aparecer assim:</span> <strong></strong></p>
+    </fieldset>
+    <label class="f">Descrição em espanhol<textarea name="description" rows="8" required minlength="20"></textarea></label>
+    <label class="f">Requisitos<textarea name="requirements" rows="4"></textarea></label>
+    <label class="check"><input type="checkbox" name="wants_portuguese"> Pede português</label>
+    <div id="m-editar" role="alert"></div>
+    <button type="submit" class="btn btn-dark" style="align-self:flex-start">Salvar</button>
+  </form>
+</dialog>
 <script type="module" src="../assets/js/admin.js"></script>
 </body>
 </html>

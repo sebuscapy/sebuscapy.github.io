@@ -220,6 +220,11 @@ const urls = [...pages.map((p) => ({ loc: `${SITE}/${p}` })),
   ...['trabajo/', ...paginas.map((p) => p.ruta)].map((r) => ({ loc: `${SITE}/${r}` })),
   ...[...porEmpresa.keys()].map((slug) => ({ loc: `${SITE}/empresas/${slug}/` }))];
 await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+// Posts del LinkedIn para el panel: fecha y vacancias de cada uno (un resumen lleva varias).
+const publicadas = Object.values(JSON.parse(await readFile(join(ROOT, 'data/linkedin-publicadas.json'), 'utf8').catch(() => '{}')).publicadas || {});
+const posts = new Map();
+for (const p of publicadas) { if (!p.slug) continue; const k = p.resumo || p.slug; if (!posts.has(k)) posts.set(k, { em: p.em || null, ...(p.resumo ? { resumo: p.resumo } : {}), slugs: [] }); posts.get(k).slugs.push(p.slug); }
+await writeFile(join(OUT, 'admin/linkedin.json'), JSON.stringify([...posts.values()]));
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
 console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size} páginas de empresa, ${paginas.length} páginas por ciudad y área, ${Object.keys(og).length} imágenes para compartir.`);

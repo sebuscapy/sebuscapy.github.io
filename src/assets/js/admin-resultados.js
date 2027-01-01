@@ -1,5 +1,6 @@
 // Início, resultados clicáveis e relatório do painel da equipe (em português).
-import { adminRelatorio, adminRobo, siteCountries } from './api.js';
+import { adminRelatorio, adminRobo, siteCountries, adminPainel, adminMetaSalvar, adminBuscas, adminLinkedin, linkedinPosts, adminVagasLote } from './api.js';
+import { vagasProntas, tituloPorSlug, loadVagas } from './admin-vagas.js';
 import { mapHTML } from './stats.js';
 import { $, $$, esc, toast } from './lib.js';
 
@@ -78,7 +79,7 @@ function mostraColuna(e) {
 function tabela(cols, rows, { vazio = 'Nada neste período.', limite = 15 } = {}) {
   if (!rows.length) return `<p class="muted">${esc(vazio)}</p>`;
   const linha = (r) => `<tr>${cols.map(([, f, n]) => `<td${n ? ' class="n"' : ''}>${f(r)}</td>`).join('')}</tr>`;
-  return `<div class="tabela"><table class="t"><thead><tr>${cols.map(([t, , n]) => `<th${n ? ' class="n"' : ''}>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, limite).map(linha).join('')}</tbody></table></div>${rows.length > limite ? `<p class="muted nota">Mostrando ${limite} de ${num(rows.length)}. A lista completa está em Relatório, «Baixar planilha».</p>` : ''}`;
+  return `<div class="tabela"><table class="t"><thead><tr>${cols.map(([t, , n]) => `<th${n ? ' class="n"' : ''}>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, limite).map(linha).join('')}</tbody></table></div>${rows.length > limite ? `<p class="muted nota">Mostrando ${limite} de ${num(rows.length)}.</p>` : ''}`;
 }
 const vagaLink = (v) => (v.no_ar ? `<a href="../vacancia/${encodeURIComponent(v.slug)}/" target="_blank" rel="noopener">${esc(v.title)}</a>` : `${esc(v.title)} <span class="muted">(${esc((SITUACAO[v.status] === 'No ar' ? 'Vencida' : SITUACAO[v.status] || v.status).toLowerCase())})</span>`);
 const COL_VAGA = [['Vaga', vagaLink], ['Cidade', (v) => esc(v.cidade)], ['Leituras', (v) => num(v.leituras), 1], ['Cliques', (v) => num(v.cliques), 1]];
@@ -214,7 +215,7 @@ async function carrega(alvo, pintar, novo) {
   const meu = ++pedido;
   seletores();
   alvo.setAttribute('aria-busy', 'true');
-  try { const r = await dados(dias, novo); if (meu === pedido) pintar(r); }
+  try { const r = await dados(dias, novo); if (meu === pedido) await pintar(r); }
   catch { if (meu === pedido) alvo.innerHTML = ERRO; }
   finally { alvo.removeAttribute('aria-busy'); }
 }
@@ -231,6 +232,8 @@ const CARTOES = (r) => [
 export function loadResultados(novo = false) {
   aoMudar = () => loadResultados();
   siteCountries().then(async (rows) => { $('#mapa').innerHTML = await mapHTML(rows, 'pt', { label: 'Visitas' }); }).catch(() => { $('#mapa').innerHTML = '<p class="muted">Não foi possível carregar o mapa.</p>'; });
+  const d = dias;
+  adminBuscas(d).then((b) => { if (d === dias) $('#buscas').innerHTML = blocoBuscas(b); }).catch(() => { $('#buscas').innerHTML = '<p class="muted">Não foi possível carregar as buscas.</p>'; });
   return carrega($('#kpis'), (r) => {
     const ini = r.primeira_visita && new Date(r.primeira_visita);
     $('#dia').textContent = `${ini ? `Dia ${Math.min(90, Math.floor((Date.now() - ini) / 86400000) + 1)} de 90.` : 'O teste começa com a primeira visita.'} Toque em qualquer número, cidade ou origem para ver os detalhes. Estatísticas sem cookies: ninguém é identificado.`;
@@ -247,7 +250,10 @@ export function loadResultados(novo = false) {
 export function loadRelatorio(novo = false) {
   aoMudar = () => loadRelatorio();
   $$('[data-relatorio-acao]').forEach((b) => { b.disabled = true; });
-  return carrega($('#relatorio'), (r) => {
+  const d = dias;
+  return carrega($('#relatorio'), async (r) => {
+    const buscas = await adminBuscas(d).catch(() => null);
+    if (d !== dias) return;
     const t = r.total, ant = r.anterior;
     const linha = (l, k) => ({ l, v: t[k], a: ant?.[k], x: variacao(r, k).split(' · ')[0] });
     const resumo = [linha('Visitas', 'visitas'), linha('Leituras de vagas', 'leituras'), linha('Cliques em “Postularme”', 'cliques'), linha('Compartilhamentos', 'envios'), linha('Vagas novas', 'vagas'), linha('Empresas novas', 'empresas'), linha('Denúncias', 'denuncias')];
@@ -260,7 +266,8 @@ export function loadRelatorio(novo = false) {
       ${bloco('Cidades: procura e oferta', tabela(colGrupo('Cidade'), r.cidades))}
       ${bloco('Áreas: procura e oferta', tabela(colGrupo('Área'), r.areas))}
       ${bloco('Fontes das vagas', tabela(COL_FONTE, r.fontes, { limite: 30 }))}
-      ${bloco('Lidas e sem nenhum clique', tabela(COL_VAGA, semClique(r), { limite: 10, vazio: 'Nenhuma vaga no ar nesta situação.' }))}`;
+      ${bloco('Lidas e sem nenhum clique', tabela(COL_VAGA, semClique(r), { limite: 10, vazio: 'Nenhuma vaga no ar nesta situação.' }))}
+      ${buscas ? bloco('O que as pessoas buscam no site', blocoBuscas(buscas)) : ''}`;
     $$('[data-relatorio-acao]').forEach((b) => { b.disabled = false; });
   }, novo);
 }
@@ -275,6 +282,7 @@ function planilha(r) {
     [], ['Vaga', 'Cidade', 'Área', 'Fonte', 'Situação', 'Leituras', 'Cliques', 'Compartilhada'], ...r.vagas.map((v) => [v.title, v.cidade, v.area, v.fonte, v.no_ar ? 'No ar' : v.status === 'published' ? 'Vencida' : SITUACAO[v.status] || v.status, v.leituras, v.cliques, v.envios])];
   return '\ufeff' + l.map((x) => x.map(celula).join(';')).join('\r\n');
 }
+document.addEventListener('vagas-mudaram', () => cache.clear());
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-relatorio-acao]');
   if (!b) return;
@@ -294,6 +302,7 @@ const FILAS = [['aprov', 'b-aprov', 'Aprovações'], ['den', 'b-den', 'Denúncia
 function filas() {
   const n = FILAS.map(([, id]) => Number($(`#${id}`).textContent) || 0);
   const total = n.reduce((a, b) => a + b, 0);
+  $('#menu-n').textContent = total; $('#menu-n').hidden = !total;
   $('#inicio-filas-t').textContent = total ? `Esperando você: ${num(total)}` : 'Nada esperando você';
   $('#inicio-filas').innerHTML = FILAS.map(([t, , l], i) => `<button type="button" class="stat stat-btn${n[i] ? ' stat-alerta' : ''}" data-ir="${t}"><span>${esc(l)}</span><b>${num(n[i])}</b><i>Abrir ›</i></button>`).join('');
 }
@@ -304,12 +313,93 @@ export function loadInicio() {
     $('#inicio-numeros').innerHTML = k.map(([l, c]) => `<button type="button" class="stat stat-btn" data-ir="res"><span>${esc(l)}</span><b>${num(r.total[c])}</b><small class="muted">${esc(variacao(r, c))}</small><i>Ver resultados ›</i></button>`).join('')
       + `<button type="button" class="stat stat-btn" data-ir="vag"><span>Vagas no ar</span><b>${num(r.agora.no_ar)}</b><small class="muted">${esc(plural(r.agora.vencem_3d, 'vence', 'vencem'))} em 3 dias</small><i>Ver vagas ›</i></button>`;
   }).catch(() => { $('#inicio-numeros').innerHTML = ERRO; });
+  carregaPainel().catch(() => { $('#metas').innerHTML = '<p class="muted">Não foi possível carregar as metas.</p>'; });
   adminRobo().then((d) => {
     const u = d.execucoes[0];
     const erros = u?.erros?.length || 0;
     $('#inicio-robo').innerHTML = u ? `<strong>Robô de vagas:</strong> última corrida em ${esc(new Date(u.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}${erros ? `, com ${plural(erros, 'erro', 'erros')}` : ', sem erros'}. ${plural(d.cargadas_7d, 'vaga carregada', 'vagas carregadas')} em 7 dias.` : '<strong>Robô de vagas:</strong> nenhuma corrida registrada.';
   }).catch(() => { $('#inicio-robo').textContent = 'Não foi possível ler o estado do robô.'; });
 }
+const METAS = [['cliques', 'Cliques por semana', 'nos últimos 7 dias'], ['visitas', 'Visitas por semana', 'nos últimos 7 dias'], ['empresas', 'Empresas aprovadas', 'no total'], ['boletim', 'Inscritos no boletim', 'no total']];
+let painel = null;
+async function carregaPainel() {
+  painel = await adminPainel();
+  $('#inicio-alertas').innerHTML = painel.alertas.map((a) => `<div class="alert alert-warn" style="margin-top:12px"><strong>Atenção:</strong> ${esc(a)}</div>`).join('');
+  const l = METAS.filter(([k]) => painel.metas[k]);
+  $('#metas').innerHTML = l.length ? l.map(([k, t, n]) => {
+    const a = painel.atual[k], m = painel.metas[k], p = Math.min(100, Math.round(a / m * 100));
+    return `<div class="meta"><span><strong>${esc(t)}</strong> <span class="muted">${esc(n)}</span></span><span><b>${num(a)}</b> de ${num(m)}</span><span class="track" role="progressbar" aria-label="${esc(t)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span class="fill${p >= 100 ? ' feita' : ''}" style="width:${p}%"></span></span>${p >= 100 ? '<span class="tag tag-ok">✓ Meta alcançada</span>' : ''}</div>`;
+  }).join('') : '<p class="muted">Nenhuma meta definida ainda.</p>';
+  $('#metas-editar').hidden = false;
+  return painel;
+}
+const editarMetas = (abre) => { $('#f-metas').hidden = !abre; $('#metas').hidden = abre; $('#metas-editar').hidden = abre; };
+$('#metas-editar').addEventListener('click', () => { METAS.forEach(([k]) => { $('#f-metas').elements[k].value = painel.metas[k] || ''; }); editarMetas(true); });
+$('#metas-cancelar').addEventListener('click', () => editarMetas(false));
+$('#f-metas').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('.btn-dark'); b.disabled = true;
+  try {
+    for (const [k] of METAS) { const v = Number(f.elements[k].value) || 0; if (v !== (painel.metas[k] || 0)) await adminMetaSalvar(k, v); }
+    await carregaPainel(); editarMetas(false); toast('Metas salvas.');
+  } catch { toast('Não foi possível salvar as metas.'); } finally { b.disabled = false; }
+});
+
+// ---------- o que as pessoas buscam ----------
+const nomeBusca = (b) => [b.termo && `«${b.termo}»`, b.cidade && `em ${b.cidade}`].filter(Boolean).join(' ');
+function blocoBuscas(b, limite = 10) {
+  if (!b.total) return `<p class="muted">${b.desde ? 'Nenhuma busca neste período.' : 'A contagem começou agora: as buscas aparecem aqui conforme as pessoas usarem o site.'}</p>`;
+  return `<p class="muted nota">${num(b.total)} ${b.total === 1 ? 'busca' : 'buscas'} no período, ${num(b.vazias)} sem nenhuma vaga.</p>
+    <h3 class="sub">Buscaram e não encontraram</h3>${tabela([['Busca', (x) => esc(nomeBusca(x))], ['Vezes', (x) => num(x.n), 1]], b.sem_resultado, { limite, vazio: 'Todas as buscas encontraram alguma vaga.' })}
+    <h3 class="sub">Mais buscadas</h3>${tabela([['Busca', (x) => esc(nomeBusca(x))], ['Vezes', (x) => num(x.n), 1], ['Sem vaga', (x) => num(x.vazias), 1]], b.mais, { limite })}`;
+}
+
+// ---------- links das vagas ----------
+const MOTIVO_LINK = [[/^HTTP (\d+)/, (m) => (m[1] === '403' || m[1] === '429' ? `O site recusou a leitura (erro ${m[1]})` : `O site respondeu com erro ${m[1]}`)], [/otra p[aá]gina/, () => 'O link leva para outra página'], [/no respondi[oó]/, () => 'O site não respondeu'], [/ya no existe/, () => 'A página não existe mais'], [/lista general/, () => 'O link leva para a lista geral do site'], [/plazo/, () => 'O prazo do anúncio passou'], [/dice «(.+)»/, (m) => `O anúncio diz «${m[1]}»`]];
+const motivoLink = (t) => { for (const [re, f] of MOTIVO_LINK) { const m = String(t || '').match(re); if (m) return f(m); } return t || 'Sem detalhe'; };
+const abrirLink = (u, t) => (/^https?:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
+export async function loadLinks() {
+  const el = $('#links-resumo');
+  try {
+    const { links: k } = await adminPainel();
+    const q = k.quebrados;
+    el.innerHTML = `<div class="stats">${ficha('Para conferir', q.length)}${ficha('Abertos na última leitura', k.abertas)}${ficha('Fechados em 14 dias', k.fechadas.length)}${ficha('Ainda sem teste', k.nao_lidas)}</div>
+      <p class="muted nota">${k.ultima ? `Última leitura: ${esc(new Date(`${k.ultima}Z`).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}.` : 'A primeira leitura ainda não aconteceu.'} «Ainda sem teste» inclui as vagas do LinkedIn e as que entraram nas últimas 20 horas.</p>
+      <section class="card" style="margin-top:12px"><h2 style="font-size:18px;margin-bottom:8px">Para você conferir</h2>${q.length ? q.map((x) => `<div class="row link-linha" data-link="${x.id}"><span style="flex:1 1 240px"><strong>${esc(x.title)}</strong><br><span class="muted" style="font-size:13px">${esc(x.fonte || 'Empresa cadastrada')} · ${esc(motivoLink(x.motivo))}</span></span><span class="row" style="gap:8px">${/^https?:/i.test(x.url || '') ? `<a class="btn btn-line btn-sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Abrir o anúncio</a>` : ''}<button type="button" class="btn btn-danger btn-sm" data-link-retirar>Retirar vaga</button></span></div>`).join('') : '<p class="muted">Nenhum link com problema.</p>'}</section>
+      <section class="card" style="margin-top:12px"><h2 style="font-size:18px;margin-bottom:8px">Saíram do ar sozinhas (14 dias)</h2>${tabela([['Vaga', (x) => abrirLink(x.url, x.title)], ['Motivo', (x) => esc(motivoLink(x.motivo))], ['Data', (x) => dataBR(x.quando)]], k.fechadas, { limite: 100, vazio: 'Nenhuma até agora.' })}</section>`;
+  } catch { el.innerHTML = '<div class="alert alert-err">Não foi possível carregar os links.</div>'; }
+}
+$('#links-resumo').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-link-retirar]'); if (!b) return;
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para retirar'; return; }
+  b.disabled = true;
+  try { await adminVagasLote([b.closest('[data-link]').dataset.link], 'retirar', 1); toast('Vaga retirada.'); loadVagas().catch(() => {}); await loadLinks(); }
+  catch { b.disabled = false; toast('Não foi possível retirar.'); }
+});
+
+// ---------- posts do LinkedIn ----------
+let ordemLi = 'visitas';
+export async function loadLinkedin() {
+  const el = $('#li-resumo');
+  try {
+    const [d, posts] = await Promise.all([adminLinkedin(), linkedinPosts(), vagasProntas().catch(() => {})]);
+    const nome = (s) => d.vagas[s]?.titulo || tituloPorSlug(s) || s.replace(/-[0-9a-f]{6}$/, '').replace(/-/g, ' ');
+    const lista = posts.map((p) => ({ ...p, visitas: p.slugs.reduce((n, s) => n + (d.vagas[s]?.visitas || 0), 0), cliques: p.slugs.reduce((n, s) => n + (d.vagas[s]?.cliques || 0), 0) }));
+    const ligadas = soma(lista, 'visitas');
+    // Hora do Paraguai, qualquer que seja o fuso do aparelho.
+    const hora = (p) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Asuncion', hour: '2-digit', hourCycle: 'h23' }).format(new Date(p.em)));
+    const turnos = [['Manhã (até 11h)', 0, 11], ['Começo da tarde (12h a 14h)', 12, 14], ['Fim da tarde (15h a 18h)', 15, 18], ['Noite (19h em diante)', 19, 23]].map(([n, a, b]) => { const g = lista.filter((p) => p.em && !p.resumo && hora(p) >= a && hora(p) <= b); return { nome: n, posts: g.length, media: g.length ? soma(g, 'visitas') / g.length : 0 }; });
+    const ordenada = [...lista].sort((a, b) => (ordemLi === 'visitas' ? b.visitas - a.visitas || b.cliques - a.cliques : 0) || String(b.em || '').localeCompare(a.em || ''));
+    const dec = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    el.innerHTML = `<div class="stats">${ficha('Posts feitos', lista.length)}${ficha('Visitas do LinkedIn', d.visitas)}${ficha('Ligadas a um post', ligadas)}${ficha('Visitas por post', lista.length ? dec(ligadas / lista.length) : '–')}</div>
+      <section class="card" style="margin-top:16px"><h2 style="font-size:18px;margin-bottom:8px">Por horário do post</h2>${tabela([['Horário', (x) => esc(x.nome)], ['Posts', (x) => num(x.posts), 1], ['Visitas por post', (x) => (x.posts ? dec(x.media) : '–'), 1]], turnos)}<p class="muted nota">Só os posts de uma vaga. Com poucos posts por horário, a diferença pode ser acaso.</p></section>
+      <section class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="font-size:18px">Cada post</h2><span class="seg" role="group" aria-label="Ordem">${[['visitas', 'Mais visitas'], ['data', 'Mais novos']].map(([k, t]) => `<button type="button" data-li-ordem="${k}" aria-pressed="${k === ordemLi}">${t}</button>`).join('')}</span></div>
+      ${tabela([['Post', (p) => (p.slugs.length > 1 || p.resumo ? `<details><summary>Resumo com ${plural(p.slugs.length, 'vaga', 'vagas')}</summary>${p.slugs.map((s) => esc(nome(s))).join('<br>')}</details>` : esc(nome(p.slugs[0])))], ['Data', (p) => (p.em ? dataBR(p.em) : '–')], ['Visitas', (p) => num(p.visitas), 1], ['Cliques', (p) => num(p.cliques), 1]], ordenada, { limite: 200, vazio: 'Nenhum post registrado.' })}
+      <p class="muted nota">Antes de 02/01/2027 a origem do clique não era anotada: nesses dias, a coluna Cliques conta todas as origens.</p></section>`;
+  } catch { el.innerHTML = '<div class="alert alert-err">Não foi possível carregar os posts.</div>'; }
+}
+$('#li-resumo').addEventListener('click', (e) => { const b = e.target.closest('[data-li-ordem]'); if (b) { ordemLi = b.dataset.liOrdem; loadLinkedin(); } });
+
 // Os contadores do menu chegam aos poucos: o início acompanha cada mudança.
 const vigia = new MutationObserver(filas);
 FILAS.forEach(([, id]) => vigia.observe($(`#${id}`), { childList: true, characterData: true, subtree: true }));
