@@ -6,6 +6,7 @@ import { bindSalary, readSalary, fillSalary } from './salary.js';
 import { canPost, linkedinPost } from './linkedin-post.js';
 import { openStats } from './stats.js';
 import { CONFIG } from './config.js';
+import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, norm, debounce } from './lib.js';
 
@@ -73,11 +74,15 @@ function prazo(j) {
   const d = diasAte(j.expires_at);
   return `No ar, vence ${d <= 0 ? 'hoje' : d === 1 ? 'em 1 dia' : `em ${d} dias`}`;
 }
+function porque(j) {
+  const m = j.status === 'review' ? motivosRetida(j).join('. ') : ['removed', 'rejected', 'expired'].includes(j.status) ? motivoRobo(j.admin_note) : '';
+  return m ? `<span data-motivo style="font-size:13px;color:#9A3412">${j.status === 'review' ? 'Por que foi retida' : 'Motivo'}: ${esc(m)}.</span>` : '';
+}
 function pintar() {
   $('#vagas-total').textContent = `${num(filtradas.length)} ${filtradas.length === 1 ? 'vaga' : 'vagas'}`;
   $('#vagas').innerHTML = filtradas.length ? filtradas.slice(0, mostrar).map((j) => `<div class="card row vaga-linha">
       <label class="vaga-marca"><input type="checkbox" data-marca="${j.id}" ${marcadas.has(j.id) ? 'checked' : ''} aria-label="Marcar ${esc(j.title)}"></label>
-      <span style="flex:1 1 220px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc([empresa(j), lugar(j), fonte(j)].filter(Boolean).join(' · '))}</span><span class="muted" style="font-size:13px">${esc(prazo(j))}</span></span>
+      <span style="flex:1 1 220px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc([empresa(j), lugar(j), fonte(j)].filter(Boolean).join(' · '))}</span><span class="muted" style="font-size:13px">${esc(prazo(j))}</span>${porque(j)}</span>
       <span style="font-size:14px">Leituras: <b>${num(totais[j.id]?.views)}</b></span><span style="font-size:14px">Cliques: <b>${num(totais[j.id]?.applies)}</b></span>
       <span class="row" style="gap:8px"><button type="button" class="btn btn-line btn-sm" data-editar="${j.id}">Editar</button><button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Estatísticas</button>${canPost(j) && estado(j) === 'published' ? `<button type="button" class="btn btn-line btn-sm" data-linkedin="${j.id}">Post para LinkedIn</button>` : ''}</span></div>`).join('')
     + (filtradas.length > mostrar ? `<button type="button" class="btn btn-line" data-mais>Mostrar mais ${num(Math.min(PAGINA, filtradas.length - mostrar))}</button>` : '') : '<p class="muted">Nenhuma vaga com esses filtros.</p>';
