@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
+import { revisar, curriculumCards, rubroChips } from '../src/assets/js/curriculum-view.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src'), OUT = join(ROOT, 'dist');
@@ -22,8 +23,12 @@ const SB_KEY = process.env.SUPABASE_ANON_KEY || pick('SUPABASE_ANON_KEY');
 const partial = async (n) => readFile(join(SRC, 'partials', n), 'utf8');
 const P = { head: await partial('head.html'), header: await partial('header.html'), footer: await partial('footer.html'), flower: await partial('flower.txt'), rosette: await partial('rosette.svg.txt') };
 
+// Empresas que reciben currículums sin publicar vacancias (enviar-curriculum.html)
+const CV = revisar(JSON.parse(await readFile(join(ROOT, 'data/empresas-curriculum.json'), 'utf8')));
+
 function fill(html, root) {
   return html
+    .replaceAll('{{cv_total}}', CV.length).replace('{{cv_rubros}}', () => rubroChips(CV)).replace('{{cv_lista}}', () => curriculumCards(CV))
     .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
@@ -121,7 +126,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',
