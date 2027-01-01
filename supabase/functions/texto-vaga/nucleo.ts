@@ -13,14 +13,13 @@ Reglas:
 - Usá SOLO lo que dice el anuncio. No completes con lo que suele hacer ese puesto, no deduzcas, no exageres. Si trae poco, escribí poco.
 - No copies frases del anuncio: nunca más de 6 palabras seguidas iguales.
 - No pongas montos de salario, teléfonos, correos, enlaces, direcciones exactas ni nombres de personas.
-- No pongas el sexo, la edad ni el estado civil que pida el anuncio, ni la fecha en que se publicó.
 - Escribí los números con las mismas cifras del anuncio. No uses números que no estén ahí.
 - Nada de elogios ni relleno («excelente oportunidad», «empresa líder», «las funciones están en el anuncio original»). No digas qué falta en el anuncio ni le hables al lector.
 - No repitas los requisitos dentro de la descripción.
 "alcanza": false si el anuncio no dice nada concreto además del cargo, la empresa, el lugar y la modalidad. Si al menos cuenta a qué se dedica la empresa, la jornada o hasta cuándo recibe postulaciones, es true: escribí 2 oraciones con eso.
 "riesgo": true solo si el anuncio pide dinero al candidato (curso, kit, inversión) o dice que el trabajo puede no pagarse.
 Escribí con todas las tildes y la ñ, y los nombres de ciudades y empresas tal como figuran. El lugar de trabajo es el del dato «ciudad»: no nombres otro.
-"otro_pais": true solo si el anuncio exige expresamente vivir o tener permiso de trabajo en un país que no es Paraguay. Si acepta «LATAM», «Latinoamérica», «Sudamérica», cualquier país o una lista que incluye Paraguay, es false; que la empresa o sus clientes sean de otro país, o que pida su horario, también es false.${lecciones.length ? `\nCorrecciones del equipo que tenés que respetar:\n${lecciones.map((l) => `- ${l}`).join('\n')}` : ''}
+"otro_pais": true solo si el anuncio exige expresamente vivir o tener permiso de trabajo en un país que no es Paraguay.${lecciones.length ? `\nCorrecciones del equipo que tenés que respetar:\n${lecciones.map((l) => `- ${l}`).join('\n')}` : ''}
 Devolvé solo un objeto JSON: {"alcanza": true o false, "otro_pais": true o false, "riesgo": true o false, "descripcion": "texto", "requisitos": ["frase"]}`;
 
 const VERIFICA = `Sos un verificador estricto. Recibís un ANUNCIO de trabajo y el RESUMEN que escribió otra IA.
