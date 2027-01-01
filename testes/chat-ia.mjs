@@ -12,6 +12,7 @@ const R = (resposta, base = ['sitio:guia-derechos']) => ({ responde: true, respo
 const P = '¿Cuántos días de vacaciones tengo?';
 ok('Correo y teléfono se tapan', limpar('soy ana@x.com tel 0981 123 456') === 'soy [correo] tel [número]');
 ok('Elige la fuente que corresponde', escolher(P, fontes)[0].chave === 'sitio:guia-derechos');
+ok('En portugués también llega la fuente', escolher('quantos dias de férias?', fontes).some((f) => f.chave === 'sitio:guia-derechos'));
 let r = await responder(P, 'es', fontes, ia(R('Tenés 12 días hábiles de vacaciones pagadas.')));
 ok('Respuesta con base se muestra', r.estado === 'mostrada' && r.link === '/guia.html');
 ok('Número inventado no pasa', (await responder(P, 'es', fontes, ia(R('Tenés 45 días de vacaciones pagadas.')))).estado === 'reprovada');

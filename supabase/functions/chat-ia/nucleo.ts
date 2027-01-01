@@ -21,7 +21,7 @@ export function lerGemini(r: any) {
 const EUROPA = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH GB'.split(' '));
 export const regiaoSemPlanoGratis = (pais: unknown, fuso: unknown) => EUROPA.has(String(pais || '').toUpperCase()) || /^(Europe\/|Atlantic\/(Canary|Madeira|Azores|Reykjavik)|Asia\/(Nicosia|Famagusta)|Africa\/Ceuta|Arctic\/)/.test(String(fuso || ''));
 
-// Las fuentes más parecidas a la pregunta (más «qué es», siempre), para no gastar el cupo gratis.
+// Van todos los textos del sitio (son pocos, y así no importa el idioma de la pregunta), los más parecidos primero; de las respuestas revisadas, solo las 8 más parecidas.
 export function escolher(pergunta: string, fontes: Fonte[], max = 8): Fonte[] {
   const ws = palavras(pergunta);
   const nota = (f: Fonte) => {
@@ -30,10 +30,8 @@ export function escolher(pergunta: string, fontes: Fonte[], max = 8): Fonte[] {
     return ws.reduce((n, w) => n + (casa(alvo, w) ? 3 : 0) + (casa(corpo, w) ? 1 : 0), 0) + (f.chave.startsWith('revisada:') ? 0.5 : 0);
   };
   const ord = fontes.map((f) => ({ f, n: nota(f) })).sort((a, b) => b.n - a.n);
-  const out = ord.filter((x) => x.n >= 1).slice(0, max).map((x) => x.f);
-  const fixa = fontes.find((f) => f.chave === 'sitio:que-es');
-  if (fixa && !out.includes(fixa)) out.push(fixa);
-  return out;
+  const revisadas = new Set(ord.filter((x) => x.f.chave.startsWith('revisada:') && x.n >= 1).slice(0, max).map((x) => x.f));
+  return ord.map((x) => x.f).filter((f) => !f.chave.startsWith('revisada:') || revisadas.has(f));
 }
 
 const SISTEMA = (pt: boolean) => `Sos el asistente de Se Busca PY, un sitio gratuito de vacancias de trabajo en Paraguay.
