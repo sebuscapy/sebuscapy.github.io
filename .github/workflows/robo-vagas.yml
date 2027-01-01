@@ -14,6 +14,10 @@ on:
         description: 'Solo mejora las descripciones cortas, sin buscar vacancias nuevas'
         type: boolean
         default: false
+      textos:
+        description: 'Cuántos resúmenes por día como máximo (vacío: el límite normal)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -34,6 +38,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           ROBO_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+          ROBO_TEXTOS: ${{ inputs.textos }}
           ROBO_SO_TEXTOS: ${{ inputs.so_textos && 'true' || 'false' }}
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
