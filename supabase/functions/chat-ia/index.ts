@@ -22,8 +22,16 @@ const FORMATO = {
   redator: { type: 'object', properties: { responde: { type: 'boolean' }, resposta: { type: 'string' }, base: { type: 'array', items: { type: 'string' } } }, required: ['responde', 'resposta', 'base'] },
   verificador: { type: 'object', properties: { aprovada: { type: 'boolean' }, motivo: { type: 'string' } }, required: ['aprovada', 'motivo'] },
 };
+// Si el modelo está saturado o sin cupo, se prueba una vez con el de reserva.
+const RESERVA = env('CHAT_IA_RESERVA') || 'gemini-3.1-flash-lite';
 async function ia(papel: 'redator' | 'verificador', sistema: string, usuario: string) {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELOS[papel]}:generateContent`, {
+  let r = await pedir(MODELOS[papel], papel, sistema, usuario);
+  if (r.status === 503 || r.status === 429) r = await pedir(RESERVA, papel, sistema, usuario);
+  if (!r.ok) throw new Error(`IA: ${r.status} ${String((await r.json().catch(() => null))?.error?.message || '').slice(0, 150)}`);
+  return lerGemini(await r.json());
+}
+function pedir(modelo: string, papel: 'redator' | 'verificador', sistema: string, usuario: string) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: 'POST', signal: AbortSignal.timeout(12000),
     headers: { 'x-goog-api-key': CHAVE_IA, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -32,8 +40,6 @@ async function ia(papel: 'redator' | 'verificador', sistema: string, usuario: st
       generationConfig: { responseMimeType: 'application/json', responseJsonSchema: FORMATO[papel], maxOutputTokens: 3000, thinkingConfig: { thinkingLevel: papel === 'verificador' ? 'medium' : 'minimal' } },
     }),
   });
-  if (!r.ok) throw new Error(`IA: ${r.status} ${String((await r.json().catch(() => null))?.error?.message || '').slice(0, 150)}`);
-  return lerGemini(await r.json());
 }
 
 // Huella del visitante para el límite diario: cambia cada día y no permite volver a la dirección IP.
