@@ -7,6 +7,8 @@ export const aTexto = (h) => decodifica(sinMarcas(decodifica(sinMarcas(h)))).rep
 const tapar = (s) => s.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[correo]').replace(/\+?\d[\d\s().-]{7,}\d/g, (m) => (m.replace(/\D/g, '').length >= 9 && !/^[\d.\s]*\.000\b/.test(m) ? '[número]' : m));
 const plano = (v) => (v == null ? '' : typeof v === 'object' ? [v].flat().map((x) => (typeof x === 'object' ? x.name || x.description || x.credentialCategory || (x.monthsOfExperience ? `${x.monthsOfExperience} meses` : '') : x)).filter(Boolean).join(', ') : String(v));
 const CAMPOS = { responsibilities: 'Funciones', qualifications: 'Requisitos', skills: 'Conocimientos', educationRequirements: 'Estudios', experienceRequirements: 'Experiencia', workHours: 'Horario', employmentType: 'Jornada', jobBenefits: 'Beneficios', industry: 'Rubro' };
+const JORNADA = { FULL_TIME: 'tiempo completo', PART_TIME: 'medio tiempo', CONTRACTOR: 'contratista', TEMPORARY: 'temporal', PER_DIEM: 'por día' };   // INTERN y OTHER suelen venir mal cargados
+const jornada = (v) => [v ?? []].flat().map((x) => JORNADA[String(x).toUpperCase().replace(/[\s-]/g, '_')]).filter(Boolean).join(', ');
 const FIN = /\n[^\n]{0,40}(vacantes|ofertas|empleos|trabajos|puestos|oportunidades|vacancias)[^\n]{0,20}(similares|relacionad[oa]s|parecid[oa]s|recomendad[oa]s)|\n(antes de irte al sitio|similar jobs|te puede interesar|tambi[eé]n te puede|recib[ií] (alertas|empleos|ofertas))/i;
 
 // Himalayas (himalayas.app) ofrece su bolsa de empleo remoto por una API pública: permite mostrar las vacancias en un sitio propio
@@ -24,7 +26,7 @@ export function textoAnuncio(h, jp) {
   const partes = [];
   const desc = aTexto(jp?.description);
   if (desc) partes.push(desc);
-  for (const [k, n] of Object.entries(CAMPOS)) { const t = aTexto(plano(jp?.[k])); if (t && !desc.includes(t)) partes.push(`${n}: ${t}`); }
+  for (const [k, n] of Object.entries(CAMPOS)) { const t = k === 'employmentType' ? jornada(jp?.[k]) : aTexto(plano(jp?.[k])); if (t && !desc.includes(t)) partes.push(`${n}: ${t}`); }
   if (desc.length < 400) {
     const limpio = h.replace(/<(script|style|nav|header|footer|form|aside|select)\b[\s\S]*?<\/\1>/gi, ' ');
     const cuerpo = (limpio.match(/<main\b[\s\S]*<\/main>/i) || limpio.match(/<article\b[\s\S]*?<\/article>/i) || limpio.match(/<body\b[\s\S]*/i) || [limpio])[0];
