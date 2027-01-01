@@ -23,12 +23,26 @@ function ponerParecidas(box, lista, titulo) {
 }
 
 // La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse. Abajo van otras parecidas.
-function showUnavailable() {
+// El nombre del puesto solo llega si venció (public_vacancia_cerrada): de las retiradas a pedido no se dice nada.
+function avisoCerrada(v) {
+  const lugar = v && (soloRemota(v) ? 'Remoto' : v.city), q = new URLSearchParams({ alerta: 1 });
+  if (v?.title) q.set('q', v.title.replace(/\/[ao]s?\b|\([^)]*\)/gi, '').trim().split(/\s+/)[0]);
+  if (lugar) q.set('c', lugar);
+  return `<div class="wrap section" style="padding-bottom:36px"><div class="empty cerrada">
+    <span class="tag" data-i18n>Vacancia cerrada</span>
+    <h1>${v?.title ? `${esc(v.title)}${lugar ? ` <small>${esc(lugar === 'Remoto' ? t('Remoto') : lugar)}</small>` : ''}` : `<span data-i18n>Esta vacancia ya no está disponible</span>`}</h1>
+    <p data-i18n>${v?.title ? 'Estuvo abierta en Se Busca PY, pero la empresa la cerró o venció el plazo. Ya no se puede postular.' : 'Puede haber vencido o la empresa la cerró.'}</p>
+    <div class="row" style="gap:10px">${v ? `<a class="btn btn-dark" href="${ROOT()}boletin.html?${esc(String(q))}" data-i18n>Avisarme si sale otra parecida</a>` : ''}<a class="btn ${v ? 'btn-line' : 'btn-dark'}" href="${ROOT()}vacancias.html" data-i18n>Ver vacancias abiertas</a></div>
+  </div></div>`;
+}
+async function showUnavailable() {
   document.title = `${t('Esta vacancia ya no está disponible')} | Se Busca PY`;
   const box = document.getElementById('vacancia'), slug = slugFromAddress();
-  box.innerHTML = `<div class="wrap section"><div class="empty"><strong data-i18n>Esta vacancia ya no está disponible</strong><span data-i18n>Puede haber vencido o la empresa la cerró.</span><a class="btn btn-dark" href="${ROOT()}vacancias.html" data-i18n>Ver vacancias abiertas</a></div></div>`;
+  const v = slug ? await Promise.race([vacanciaCerrada(slug).catch(() => null), new Promise((r) => setTimeout(r, 4000, null))]) : null;
+  box.innerHTML = avisoCerrada(v) + (v ? '<p class="wrap muted" id="buscando" data-i18n>Buscando otras parecidas…</p>' : '');
   applyI18n(box);
-  if (slug) vacanciaCerrada(slug).then(async (v) => v && ponerParecidas(box, await buscarParecidas(v, 6), 'Estas siguen abiertas y se parecen')).catch(() => {});
+  if (v) await buscarParecidas(v, 6).then((l) => ponerParecidas(box, l, 'Estas siguen abiertas y se parecen')).catch(() => {});
+  document.getElementById('buscando')?.remove();
 }
 
 const slugFromAddress = () => {

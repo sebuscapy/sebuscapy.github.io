@@ -119,6 +119,13 @@ const titulo = (t) => { secao = t; };
   ok('Quem volta vê quantas são novas', /desde tu última visita/.test(await p.locator('#novedades').textContent()));
   await p.goto(`${BASE}/vacancia/comprador-a-senior-asuncion-d1/?demo`); await p.waitForTimeout(800);
   ok('Vaga mostra parecidas, sem repetir a própria', (await p.locator('#parecidas .job-row').count()) > 0 && (await p.locator('#parecidas a[href*="-d1/"]').count()) === 0);
+  { const html = require('fs').readFileSync(require('path').join(__dirname, '../dist/404.html'), 'utf8');
+    await p.route('**/vacancia/encerrada-*/**', (r) => r.fulfill({ status: 404, contentType: 'text/html', body: html }));
+    await p.goto(`${BASE}/vacancia/encerrada-x1/?demo`); await p.waitForSelector('#parecidas');
+    ok('Vaga encerrada diz o nome, explica e mostra parecidas', /Cajero\/a/.test(await p.locator('.cerrada h1').textContent()) && (await p.locator('#parecidas .job-row').count()) > 0 && (await p.locator('#buscando').count()) === 0);
+    ok('Vaga encerrada oferece o alerta com o cargo e a cidade', /alerta=1&q=Cajero&c=Luque/.test(await p.locator('.cerrada .btn-dark').getAttribute('href')));
+    await p.goto(`${BASE}/vacancia/encerrada-retirada/?demo`); await p.waitForSelector('.cerrada');
+    ok('Vaga retirada a pedido não mostra o nome', !/Cajero/.test(await p.locator('.cerrada').textContent())); }
   await p.goto(`${BASE}/trabajo/asuncion/?demo`); await p.waitForTimeout(1000);
   ok('Página da cidade lista as vagas e o total', (await p.locator('#lista .job-card').count()) > 2 && /\d+ vacancias abiertas/.test(await p.locator('#conteo').textContent()));
   await p.click('.lang button[data-lang=pt]:visible').catch(() => {}); await p.waitForTimeout(400);

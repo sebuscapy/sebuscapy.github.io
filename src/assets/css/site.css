@@ -171,6 +171,7 @@ a.btn-li,.btn-li{background:#0A66C2;color:#fff}.btn-li:hover{background:#004182;
 .sel-chips{display:flex;flex-wrap:wrap;gap:6px}
 .sel-chip{display:inline-flex;align-items:center;gap:6px;background:var(--navy);color:#fff;border:0;border-radius:999px;padding:6px 10px 6px 12px;font-size:13px;font-weight:600;cursor:pointer}
 .empty{background:#fff;border:1px dashed #B8C2D8;border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.cerrada h1{margin:0;font-family:var(--display);font-size:clamp(26px,4vw,36px);line-height:1.1;letter-spacing:-.01em}.cerrada h1 small{display:block;margin-top:6px;font:500 17px/1.3 var(--body,inherit);letter-spacing:0;color:var(--muted)}.cerrada p{margin:0;max-width:560px;font-size:16px;line-height:1.55;color:var(--ink-2)}.cerrada .tag{background:#FDE8D8;color:#8A2F06}
 .empty strong{font-family:var(--display);font-size:22px;line-height:1.2}
 
 /* página de la vacancia */

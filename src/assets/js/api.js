@@ -104,7 +104,7 @@ export async function portada() {
 }
 // Área, ciudad y modalidad de una vacancia que ya no está abierta, para ofrecer parecidas.
 export async function vacanciaCerrada(slug) {
-  if (DEMO) return { area: 'Ventas', city: 'Luque', modality: 'presencial', source: 'company', title: null };
+  if (DEMO) return { area: 'Ventas', city: 'Luque', modality: 'presencial', source: 'daily', title: /retirada/.test(slug) ? null : 'Cajero/a' };
   const c = await sb();
   return must(await c.rpc('public_vacancia_cerrada', { p_slug: slug }));
 }
