@@ -226,6 +226,7 @@ export default {
 "Ingresar como empresa": "Entrar como empresa",
 "Inicio": "Início",
 "Ir al inicio": "Ir para o início",
+"Esa contraseña ya apareció en filtraciones de otros sitios y es fácil de adivinar. Elegí otra.": "Essa senha já apareceu em vazamentos de outros sites e é fácil de adivinhar. Escolha outra.",
 "La contraseña es muy débil. Usá al menos 8 caracteres con letras y números.": "A senha é muito fraca. Use pelo menos 8 caracteres com letras e números.",
 "La denuncia es anónima. No necesitás crear una cuenta.": "A denúncia é anônima. Você não precisa criar conta.",
 "La empresa ayuda con los trámites de residencia": "A empresa ajuda com os trâmites de residência",

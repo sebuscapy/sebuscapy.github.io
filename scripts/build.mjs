@@ -50,7 +50,7 @@ function withCsp(html) {
     ["script-src 'self' https://challenges.cloudflare.com", ...hashes].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    `connect-src 'self'${SB_URL ? ' ' + new URL(SB_URL).origin : ''}`,
+    `connect-src 'self'${SB_URL ? ' ' + new URL(SB_URL).origin : ''}${/type="password"/.test(html) ? ' https://api.pwnedpasswords.com' : ''}`,   // lista pública de contraseñas filtradas (senha.js)
     'frame-src https://challenges.cloudflare.com',
     "object-src 'none'",
     "base-uri 'self'",

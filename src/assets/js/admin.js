@@ -10,6 +10,7 @@ import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
+import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
@@ -263,6 +264,7 @@ if (!(await session())) {
     if (semCaptcha()) return;
     if (convite) {
       if (f.password.value.length < 8) { erro('Use uma senha com 8 caracteres ou mais.'); return; }
+      if (await vazada(f.password.value)) { erro('Essa senha já apareceu em vazamentos de outros sites e é fácil de adivinhar. Escolha outra.'); return; }
       try {
         const r = await staffSignUp(f.email.value.trim(), f.password.value, captcha.token());
         if (r.needsConfirm) { ok('Pronto. Abra o e-mail que enviamos e toque no link de confirmação. Depois entre aqui com o e-mail e a senha.'); captcha.reset(); }

@@ -210,12 +210,25 @@ const titulo = (t) => { secao = t; };
   await p.fill('[name=recruiter_name]', 'Ana Pérez');
   await p.fill('[name=whatsapp]', '+595 981 123456');
   await p.fill('[name=email]', 'rrhh@teste.com.py');
-  await p.fill('[name=password]', 'SenhaForte123');
+  // Lista falsa de senhas vazadas: «SenhaVazada1» está nela; a outra só aparece como linha de enchimento (0).
+  const sha = (x) => require('crypto').createHash('sha1').update(x).digest('hex').toUpperCase(), pedidos = [];
+  await p.route('https://api.pwnedpasswords.com/**', (r) => { pedidos.push(r.request().url()); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: `${sha('SenhaVazada1').slice(5)}:42\r\n${sha('SenhaForte123').slice(5)}:0` }); });
+  await p.fill('[name=password]', 'SenhaVazada1');
   for (const c of await p.locator('#registro input[type=checkbox][required]').all()) await c.check();
+  await p.click('#registro button[type=submit]'); await p.waitForTimeout(700);
+  ok('Senha que já vazou é recusada', /filtraciones|vazamentos/.test(await p.textContent('#msg')) && await p.locator('#registro button[type=submit]').isEnabled());
+  ok('Só 5 caracteres do código da senha saem do aparelho', pedidos.length === 1 && pedidos[0].endsWith('/range/' + sha('SenhaVazada1').slice(0, 5)));
+  await p.fill('[name=password]', 'SenhaForte123');
   await p.click('#registro button[type=submit]'); await p.waitForTimeout(1000);
   ok('Cadastro completo pede para confirmar o e-mail', /Revisá tu correo/.test((await p.locator('#registro').first().textContent({ timeout: 2000 }).catch(() => '') || '')), ((await p.locator('#msg').first().textContent({ timeout: 2000 }).catch(() => '') || '')).slice(0, 120));
   await p.goto(`${BASE}/empresa/ingresar.html?demo`); await p.waitForTimeout(800);
   ok('Tela de login tem «Olvidé mi contraseña»', await p.locator('#olvide').isVisible());
+  await p.goto(`${BASE}/empresa/ingresar.html?demo&nueva=1`); await p.waitForTimeout(700);
+  await p.fill('#nueva [name=password]', 'SenhaVazada1'); await p.click('#nueva button[type=submit]'); await p.waitForTimeout(600);
+  ok('Trocar por uma senha que já vazou é recusado', /filtraciones|vazamentos/.test(await p.textContent('#msg2')));
+  await p.unroute('https://api.pwnedpasswords.com/**'); await p.route('https://api.pwnedpasswords.com/**', (r) => r.abort());
+  await p.fill('#nueva [name=password]', 'SenhaVazada1'); await p.click('#nueva button[type=submit]'); await p.waitForTimeout(900);
+  ok('Se a lista não responde, a troca continua', /panel/.test(p.url()) || !/filtraciones|vazamentos/.test(await p.textContent('#msg2')));
   await p.context().close();
 
   titulo('Empresa: painel e vagas');
