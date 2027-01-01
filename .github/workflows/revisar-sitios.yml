@@ -15,4 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/revisar-sitios.mjs
+      - env:
+          UV_THREADPOOL_SIZE: 64
+        run: node scripts/revisar-sitios.mjs

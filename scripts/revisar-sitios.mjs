@@ -65,4 +65,4 @@ async function sitio(id, home) {
   return out.join('\n');
 }
 const lista = (await readFile(new URL('../data/sitios-por-revisar.txt', import.meta.url), 'utf8')).trim().split('\n').map((l) => l.split(' '));
-await Promise.all(Array.from({ length: 24 }, async () => { while (lista.length) { const [i, u] = lista.shift(); console.log(await sitio(i, u).catch((e) => `=== ${i} ${u}\n  x ${e.message}`)); } }));
+await Promise.all(Array.from({ length: 10 }, async () => { while (lista.length) { const [i, u] = lista.shift(); console.log(await sitio(i, u).catch((e) => `=== ${i} ${u}\n  x ${e.message}`)); } }));
