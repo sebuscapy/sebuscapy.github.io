@@ -18,6 +18,7 @@
 {"empresa":"Comfar","rubro":"salud","formulario":"https://comfar.com.py/trabaja-con-nosotros/"},
 {"empresa":"Farmacenter","rubro":"salud","formulario":"https://www.farmacenter.com.py/trabaja-con-nosotros"},
 {"empresa":"Quimfa","rubro":"salud","formulario":"https://www.quimfa.com.py/trabaja-con-nosotros/","nota_es":"La página lleva a un formulario de Google de la empresa.","nota_pt":"A página leva a um formulário do Google da empresa."},
+{"empresa":"Sanatorio Migone","rubro":"salud","formulario":"https://sanatoriomigone.com.py/bolsa-trabajo"},
 {"empresa":"Fortis Mayorista","rubro":"comercio","formulario":"https://linktr.ee/trabajaenfortispy","boton":"Ver los correos","nota_es":"Elegí tu ciudad: cada sucursal tiene su propio correo.","nota_pt":"Escolha sua cidade: cada filial tem seu próprio e-mail."},
 {"empresa":"Supermercado Arete","rubro":"comercio","formulario":"https://www.arete.com.py/trabaje-con-nosotros"},
 {"empresa":"Supermercados Gran Vía","rubro":"comercio","formulario":"https://www.granvia.com.py/trabajo","correo":"rrhh@granvia.com.py","nota_es":"Solo para quienes viven en Alto Paraná.","nota_pt":"Só para quem mora em Alto Paraná."},
