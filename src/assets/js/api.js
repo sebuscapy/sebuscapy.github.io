@@ -477,9 +477,69 @@ export async function adminRestoreJob(job, { lift }) {
   await adminArchiveReports(job.id);
 }
 export async function adminAllJobs() {
-  if (DEMO) return demoState().jobs.map((j) => ({ ...j, companies: { name: demoState().company.name } }));
+  if (DEMO) return demoVagas();
   const c = await sb();
-  return must(await c.from('jobs').select('id, slug, title, city, status, source, source_company, modality, salary, wants_portuguese, confidential, companies(name)').order('created_at', { ascending: false }));
+  // A API devolve no máximo 1.000 linhas por pedido.
+  const rows = [];
+  for (let de = 0; ; de += 1000) {
+    const parte = must(await c.from('jobs').select('id, slug, title, area, city, status, source, source_name, source_company, modality, salary, wants_portuguese, confidential, expires_at, admin_note, companies(name)').order('created_at', { ascending: false }).order('id').range(de, de + 999));
+    rows.push(...parte);
+    if (parte.length < 1000) return rows;
+  }
+}
+let _demoVagas = null;
+const demoVagas = () => (_demoVagas ||= [...demoState().jobs.map((j) => ({ ...j, source: 'company', expires_at: j.expires_at || new Date(Date.now() + 20 * 86400000).toISOString(), companies: { name: demoState().company.name } })),
+  ...DEMO_JOBS.slice(0, 8).map((j, i) => ({ ...j, status: 'published', source: 'daily', source_name: i % 2 ? 'LinkedIn' : 'Fuente de ejemplo', source_company: '[Empresa de ejemplo]', expires_at: new Date(Date.now() + (i < 2 ? 2 : 12) * 86400000).toISOString() }))]);
+export async function adminJob(id) {
+  if (DEMO) return { documents: 'no_especifica', modality: 'presencial', description: 'Texto de ejemplo para la vacancia.', ...demoVagas().find((j) => j.id === id) };
+  const c = await sb();
+  return must(await c.from('jobs').select('*').eq('id', id).single());
+}
+export async function adminSaveJob(id, patch) {
+  if (DEMO) { Object.assign(demoVagas().find((j) => j.id === id), patch); return; }
+  const c = await sb();
+  must(await c.from('jobs').update(patch).eq('id', id).select('id').single());
+}
+// Renovar ou retirar várias vagas. Devolve { mudaram, iguais }.
+export async function adminVagasLote(ids, acao, dias) {
+  if (DEMO) { const l = demoVagas().filter((j) => ids.includes(j.id)); l.forEach((j) => Object.assign(j, acao === 'retirar' ? { status: 'removed' } : { status: 'published', expires_at: new Date(Date.now() + dias * 86400000).toISOString() })); return { mudaram: l.length, iguais: ids.length - l.length }; }
+  const c = await sb();
+  return must(await c.rpc('admin_vagas_lote', { p_ids: ids, p_acao: acao, p_dias: dias }));
+}
+// Início do painel: alertas, metas e conferência dos links.
+const DEMO_METAS = { cliques: 40, empresas: 15 };
+export async function adminPainel() {
+  if (DEMO) return { alertas: ['O robô de vagas não roda há 26 horas.'], metas: { ...DEMO_METAS }, atual: { cliques: 21, visitas: 106, empresas: 1, boletim: 3 },
+    links: { ultima: new Date().toISOString().slice(0, 16), abertas: 5, nao_lidas: 2, quebrados: [{ id: 'd3', title: 'Encargado/a de suministros', slug: 'x', fonte: 'Fuente de ejemplo', url: 'https://ejemplo.com.py/aviso', motivo: 'HTTP 503' }], fechadas: [{ id: 'z', title: 'Cajero/a', fonte: 'Fuente de ejemplo', url: 'https://ejemplo.com.py/aviso2', motivo: 'la página ya no existe', quando: new Date().toISOString() }] } };
+  const c = await sb();
+  return must(await c.rpc('admin_painel'));
+}
+export async function adminMetaSalvar(chave, valor) {
+  if (DEMO) { if (valor) DEMO_METAS[chave] = valor; else delete DEMO_METAS[chave]; return; }
+  const c = await sb();
+  must(await c.rpc('admin_meta_salvar', { p_chave: chave, p_valor: valor }));
+}
+export async function adminBuscas(dias) {
+  if (DEMO) return { desde: '2027-01-01', total: 9, vazias: 4, sem_resultado: [{ termo: 'chofer camión', cidade: 'Encarnación', n: 3 }, { termo: '', cidade: 'Pilar', n: 1 }], mais: [{ termo: 'ventas', cidade: '', n: 5, vazias: 0 }, { termo: 'chofer camión', cidade: 'Encarnación', n: 3, vazias: 3 }] };
+  const c = await sb();
+  return must(await c.rpc('admin_buscas', { p_dias: dias }));
+}
+export async function adminLinkedin() {
+  if (DEMO) return { visitas: 30, vagas: Object.fromEntries(DEMO_JOBS.slice(0, 3).map((j, i) => [j.slug, { titulo: j.title, visitas: 9 - i * 3, cliques: 3 - i }])) };
+  const c = await sb();
+  return must(await c.rpc('admin_linkedin'));
+}
+// O registro dos posts sai do repositório e vai junto com o site (scripts/build.mjs).
+export async function linkedinPosts() {
+  if (DEMO) return [{ em: new Date().toISOString(), slugs: [DEMO_JOBS[0].slug] }, { em: new Date(Date.now() - 86400000).toISOString(), resumo: 'x', slugs: [DEMO_JOBS[1].slug, DEMO_JOBS[2].slug] }];
+  const r = await fetch(new URL('admin/linkedin.json', document.baseURI.replace(/admin\/.*$/, '')));
+  if (!r.ok) throw new Error(`linkedin.json: ${r.status}`);
+  return r.json();
+}
+// Qué se busca en la lista de vacancias: solo el texto, la ciudad y si hubo resultados. Nada de la persona.
+export async function registrarBusca(termo, cidade, total) {
+  if (DEMO || navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
+  try { const c = await sb(); await c.rpc('registrar_busca', { p_termo: termo, p_cidade: cidade, p_total: total }); } catch { /* nunca rompe la página */ }
 }
 export async function siteCountries() {
   if (DEMO) return demoStats().countries.map(({ country, views }) => ({ country, views }));

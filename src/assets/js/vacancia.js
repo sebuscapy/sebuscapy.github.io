@@ -61,7 +61,8 @@ function countOnce(kind, jobId) {
   const key = `sbpy-${kind}-${jobId}`, today = new Date().toISOString().slice(0, 10);
   if (storage(key) === today) return;
   storage(key, today);
-  track(kind, { jobId });
+  let source = null; try { source = sessionStorage.getItem('sbpy-origen'); } catch { /* sin almacenamiento */ }
+  track(kind, { jobId, source });
 }
 
 boot({ page: 'vacancias' });

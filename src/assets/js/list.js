@@ -1,6 +1,6 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
-import { boot } from './app.js';
-import { listJobs, counts } from './api.js';
+import { boot, loggedIn } from './app.js';
+import { listJobs, counts, registrarBusca } from './api.js';
 import { jobCard, AREAS, SIN_CIUDAD, cityLabel } from './job-view.js';
 import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
 import { t, applyI18n } from './i18n.js';
@@ -97,6 +97,17 @@ form.addEventListener('submit', (e) => {
 });
 $('#ver-filtros').addEventListener('click', (e) => { const f = $('#filtros'); const o = f.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); });
 
+// Para saber qué vacancias faltan: cada búsqueda se anota una vez por visita, sin nada de la persona.
+// Espera un momento, así no cuentan los filtros de paso.
+const anotadas = new Set();
+let espera = 0;
+function anotarBusca(total) {
+  clearTimeout(espera);
+  const ciudad = state.cities.length === 1 ? state.cities[0] : '', clave = `${state.q.toLowerCase()}|${ciudad}`;
+  // Con otros filtros puestos, «sin resultados» no dice que falten vacancias de esa búsqueda.
+  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.pt || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
+  espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total); }, 1500);
+}
 let last = [];
 async function run(append = false) {
   if (!append) state.offset = 0;
@@ -109,6 +120,7 @@ async function run(append = false) {
   try {
     const { rows, total } = await listJobs({ ...state, limit: 20 });
     last = append ? [...last, ...rows] : rows;
+    if (!append) anotarBusca(total);
     const where = state.cities.length ? (state.cities.length <= 3 ? state.cities.map((c) => (c === 'Remoto' ? t('Remoto') : cityLabel(c, t))).join(', ') : `${state.cities.length} ${t('ciudades')}`) : t('todo el país');
     $('#titulo').textContent = `${total} ${t(total === 1 ? 'vacancia en' : 'vacancias en')} ${where}`;
     if (!last.length) {

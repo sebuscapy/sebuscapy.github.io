@@ -41,6 +41,7 @@ export function boot({ page } = {}) {
     document.body.prepend(b);
   }
   const src = trafficSource();
+  if (src) try { sessionStorage.setItem('sbpy-origen', src); } catch { /* sin almacenamiento */ }   // solo de dónde vino la visita; se borra al cerrar la pestaña
   if (src) track('view', { page: location.pathname, source: src });
   // Asistente automático (chat): se carga después de la página, sin frenar nada.
   const chat = () => import('./chat.js').then((m) => m.iniciarChat()).catch(() => {});

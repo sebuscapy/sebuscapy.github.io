@@ -875,6 +875,64 @@ titulo('Relatório do painel');
   await sys('delete from events'); await sys('alter table events enable trigger user');
 }
 
+// ---------------------------------------------------------------- melhorias do painel
+titulo('Painel: buscas, alertas, metas, lote e resumo');
+{
+  const J = async (p, sql, a = []) => { const r = await como(p, `select ${sql} r`, a); return r.erro ? { erro: r.erro } : r.rows[0].r; };
+  const busca = (t, c, n) => como(anon, 'select registrar_busca($1, $2, $3)', [t, c, n]);
+  await busca('  Chofer   CAMIÓN ', 'Encarnación', 0); await busca('chofer camión', 'Encarnación', 0); await busca('ventas', '', 12);
+  await busca('ana@correo.com', '', 0); await busca('0981 123 456', '', 0); await busca('', '', 0);
+  const b = await J(SUPER, 'admin_buscas(7)');
+  ok('Buscas sem resultado somam por texto e cidade', b.sem_resultado?.length === 1 && b.sem_resultado[0].n === 2 && b.sem_resultado[0].termo === 'chofer camión', JSON.stringify(b));
+  ok('Não guarda busca com e-mail, telefone ou vazia', b.total === 3);
+  ok('Visitante não lê as buscas', !!(await como(anon, 'select * from buscas')).erro && !!(await J(anon, 'admin_buscas(7)')).erro);
+  for (const f of ['admin_painel()', 'admin_linkedin()', 'admin_buscas(7)', "admin_vagas_lote('{}', 'retirar', 1)", "admin_meta_salvar('cliques', 5)"]) ok(`Empresa não usa ${f.split('(')[0]}`, !!(await J(a, f)).erro);
+
+  await como(SUPER, "select admin_meta_salvar('cliques', 100)");
+  ok('Meta salva aparece no painel', (await J(SUPER, 'admin_painel()')).metas?.cliques === 100);
+  await como(SUPER, "select admin_meta_salvar('cliques', 0)");
+  ok('Meta zero apaga', (await J(SUPER, 'admin_painel()')).metas?.cliques === undefined);
+
+  // alertas
+  await sys('delete from robo_execucoes');
+  await sys("insert into robo_execucoes (modo, inicio, fim) values ('real', now() - interval '30 hours', now() - interval '29 hours')");
+  ok('Alerta: robô parado', /não roda há 30 horas/.test(((await J(SUPER, 'admin_painel()')).alertas || []).join()));
+  ok('O alerta entra na fila de e-mail', (await sys("select 1 from agendador.avisos_pendencias() where tipo = 'robo'")).count === 1);
+  await sys("insert into robo_execucoes (modo, inicio, fim) values ('real', now(), now())");
+  const nova = async (extra = '') => (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, documents, status, expires_at, apply_url, ingest ${extra ? ', admin_note' : ''})
+    values ('daily', 'Fuente X', 'https://x.test/1', 'Vendedor de prueba', 'Ventas', 'Luque', 'presencial', 'Descripción suficientemente larga para la prueba del panel.', 'no_especifica', 'published', now() + interval '2 days', 'https://x.test/1', 'robo' ${extra ? ", '" + extra + "'" : ''}) returning id, slug`)).rows[0];
+  const v1 = await nova(), v2 = await nova(), v3 = await nova('conferencia: la página ya no existe');
+  ok('Sem alerta quando o robô roda e carrega', !((await J(SUPER, 'admin_painel()')).alertas || []).some((x) => /robô/.test(x)));
+  await sys('alter table events disable trigger user'); await sys('delete from events');
+  await sys("insert into events (kind, page, source, created_at) select 'view', '/', 'directo', now() - make_interval(days => 4 + g % 14) from generate_series(1, 280) g");
+  ok('Alerta: queda de visitas', (await sys("select 1 from agendador.alertas() where tipo = 'visitas'")).count === 1);
+  await sys("insert into events (kind, page, source, created_at) select 'view', '/', 'directo', now() - make_interval(days => 1 + g % 3) from generate_series(1, 60) g");
+  ok('Visitas normais não geram alerta', (await sys("select 1 from agendador.alertas() where tipo = 'visitas'")).count === 0);
+
+  // LinkedIn
+  await sys('delete from events');
+  await sys("insert into events (kind, page, source, job_id) values ('view', $1, 'linkedin', null), ('view', $1, 'google', null), ('view', '/', 'linkedin', null), ('apply', null, 'linkedin', $2), ('apply', null, 'google', $2)", [`/vacancia/${v1.slug}/`, v1.id]);
+  const li = await J(SUPER, 'admin_linkedin()');
+  ok('LinkedIn: visitas e cliques por vaga, só dessa origem', li.visitas === 2 && li.vagas?.[v1.slug]?.visitas === 1 && li.vagas[v1.slug].cliques === 1, JSON.stringify(li));
+  await sys('delete from events'); await sys('alter table events enable trigger user');
+
+  // lote
+  await sys("update jobs set status = 'expired' where id = $1", [v3.id]);
+  const r = await J(SUPER, 'admin_vagas_lote($1, $2, $3)', [[v1.id, v2.id, v3.id], 'renovar', 30]);
+  ok('Renovar várias: muda duas e deixa a que a fonte fechou', r.mudaram === 2 && r.iguais === 1, JSON.stringify(r));
+  ok('Prazo renovado conta a partir de hoje', (await sys("select 1 from jobs where id = $1 and expires_at between now() + interval '29 days' and now() + interval '31 days'", [v1.id])).count === 1);
+  ok('Retirar várias', (await J(SUPER, 'admin_vagas_lote($1, $2)', [[v1.id, v2.id], 'retirar'])).mudaram === 2 && (await sys("select 1 from jobs where id = any($1) and status = 'removed'", [[v1.id, v2.id]])).count === 2);
+  ok('Renovar não devolve vaga retirada', (await J(SUPER, 'admin_vagas_lote($1, $2, 10)', [[v1.id], 'renovar'])).mudaram === 0);
+
+  // resumo da semana
+  const s = (await sys('select agendador.resumo_semana() r')).rows?.[0].r;
+  ok('Resumo da semana tem os números e quem recebe', s?.numeros.length === 5 && s.destinatarios.length >= 1, JSON.stringify(s));
+  const reg = async (x) => (await sys(`select agendador.resumo_semana_registrar(${x}) r`)).rows[0].r;
+  ok('O resumo só sai uma vez por semana', (await reg(true)) === true && (await reg(true)) === false && (await reg(false)) === true && (await reg(true)) === true);
+  ok('O agendador aceita o resumo da semana', !(await sys("select agendador.disparar('resumo-semana.yml')")).erro);
+  await sys('delete from jobs where id = any($1)', [[v1.id, v2.id, v3.id]]); await sys('delete from buscas');
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
