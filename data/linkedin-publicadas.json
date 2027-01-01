@@ -1039,6 +1039,66 @@
       "em": "2027-01-01T12:05:12.003Z",
       "urn": "make-2027-01-01T12:05:12.003Z",
       "slug": "patient-coordinator-asuncion-ff9839"
+    },
+    "aa4db3fa-a403-40ab-b8d1-b4213bfe7577": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "representante-administrativo-a-asuncion-aa4db3",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "bf6ac8b1-b78a-44e5-965f-fe99497c8ae8": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "project-manager-asuncion-bf6ac8",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "968ef1e9-ab14-4eb3-ae26-5c37a0d4607c": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "brand-manager-asuncion-968ef1",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "00d319d4-0f60-4603-b727-ede5637104d0": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "cajera-turno-dia-asuncion-00d319",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "edacd88c-3b8d-4979-8b62-a67ad4a37e73": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "ayudante-de-cocina-asuncion-edacd8",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "12807566-1902-4ae9-830d-255a145bd81b": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "recepcionista-de-hotel-asuncion-128075",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "a4d9ae97-e743-4c49-8551-b9919ee7f3f9": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "operador-de-robot-asuncion-a4d9ae",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "46fa6348-4f3f-4bbd-8f84-ddf31add6373": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "productor-btl-asuncion-46fa63",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "4033f929-c4e6-422a-8195-ded33b951e9d": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "auxiliar-de-trade-marketing-asuncion-4033f9",
+      "resumo": "2026-12-31-resumo-noite"
+    },
+    "2dcc872d-e2a2-4438-b6c3-b78b79d1f574": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
+      "slug": "brand-manager-asuncion-2dcc87",
+      "resumo": "2026-12-31-resumo-noite"
     }
   },
   "resumos": {
@@ -1120,6 +1180,11 @@
     "2026-12-31-resumo-manha": {
       "em": "2026-12-31T19:30:11.143Z",
       "urn": "make-2026-12-31T19:30:11.143Z",
+      "vagas": 10
+    },
+    "2026-12-31-resumo-noite": {
+      "em": "2027-01-01T13:00:10.652Z",
+      "urn": "make-2027-01-01T13:00:10.651Z",
       "vagas": 10
     }
   }
