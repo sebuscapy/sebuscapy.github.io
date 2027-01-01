@@ -731,6 +731,7 @@ const nc = (await um(null, 'select count(*)::int n from robo_correcoes'))?.n;
 const vc = (await sys(`insert into jobs (slug, title, area, city, description, source, status, source_name, source_company, apply_url) values ('rb-2', 'Vendedor', 'Ventas', 'Luque', 'Vaga da busca do Claude, que não é do robô.', 'daily', 'published', 'Teste', 'Empresa X', 'https://exemplo.test/2') returning id`)).rows[0].id;
 await sys(`update jobs set area = 'Otros' where id = $1`, [vc]);
 ok('Vagas que não são do robô não geram correções', (await um(null, 'select count(*)::int n from robo_correcoes'))?.n === nc);
+ok('Visitante não lê a lista de sites das empresas', !!(await como(anon, 'select * from empresas_sitios')).erro);
 ok('Visitante não lê a memória do robô', !!(await como(anon, 'select * from robo_regras')).erro);
 r = await como(ADMIN, 'select admin_robo() x');
 ok('Equipe vê as corridas e as regras do robô', !r.erro && Array.isArray(r.rows?.[0]?.x?.regras), r.erro);

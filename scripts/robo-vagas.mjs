@@ -11,6 +11,8 @@ const UA = 'SeBuscaPYBot/1.0 (+https://sebuscapy.github.io/legal.html)';
 const ENSAIO = process.env.ROBO_ENSAIO === 'true';
 const DIAS = Number(process.env.ROBO_DIAS ?? 20);          // antigüedad máxima de la vacancia
 const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 80);      // vacancias nuevas por corrida
+const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 60);  // ídem, para los sitios propios de las empresas (cuenta aparte)
+const DIAS_EMPRESA = 90;                                    // en el sitio de la empresa, lo que sigue en la lista sigue abierto
 const PAUSA_MS = Number(process.env.ROBO_PAUSA_MS ?? 2500); // entre pedidos al mismo sitio
 const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
 
@@ -40,8 +42,15 @@ const cidades = (await q(`select name from cities`)).map((r) => r.name);
 const CIDADE_POR_NORM = new Map(cidades.map((c) => [norm(c), c]));
 
 // Lo que ya está en la base (45 días): mismo enlace o mismo cargo+empresa+ciudad no entra de nuevo.
-const ja = await q(`select source_url, lower(title)||'|'||lower(coalesce(source_company,''))||'|'||lower(city) k from jobs where created_at > now() - interval '45 days'`);
+const ja = await q(`select source_url, title, source_company, city, lower(title)||'|'||lower(coalesce(source_company,''))||'|'||lower(city) k from jobs where created_at > now() - interval '45 days' or status = 'published'`);
 const URLS = new Set(ja.map((r) => r.source_url).filter(Boolean)), CHAVES = new Set(ja.map((r) => r.k));
+// La misma vacancia puede venir de LinkedIn con otro nombre de empresa («Grupo Chacomer» / «Chacomer»): mismo cargo y ciudad + una palabra propia en común.
+const GENERICAS = new Set('banco grupo cooperativa empresa compania paraguay paraguaya paraguayo del de la el los las sa saeca srl seguros shopping supermercado supermercados casa laboratorio laboratorios universidad sanatorio frigorifico'.split(' '));
+const palavras = (e) => norm(e).split(' ').filter((w) => w.length > 2 && !GENERICAS.has(w));
+const MESMAS = new Map();
+const cargoBase = (t) => norm(limpaSucursal(String(t).replace(/\/(?:a|o|as|os|ra)\b|\((?:a|o|as|os)\)/gi, '')));   // «Vendedor/a de Motos - CDE» = «Vendedor de Motos»
+const anota = (titulo, empresa, cidade) => { const k = `${cargoBase(titulo)}|${norm(cidade)}`; MESMAS.set(k, [...(MESMAS.get(k) || []), ...palavras(empresa)]); };
+const repetida = (titulo, empresa, cidade) => { const ya = MESMAS.get(`${cargoBase(titulo)}|${norm(cidade)}`) || []; return palavras(empresa).some((w) => ya.includes(w)); };
 
 // ---------------------------------------------------------------- robots.txt y pedidos
 const robotsCache = new Map(), ultimo = new Map();
@@ -169,13 +178,59 @@ async function* jsonld(fonte) {
   }
 }
 
+// Sitio propio de una empresa: lista de vacancias + página de cada una. Entiende schema.org en JSON-LD (Selenios, Bizneo…),
+// en microdatos (SuccessFactors) y las páginas de Hiring Room. La lista también dice qué vacancias siguen abiertas.
+const fechaSF = (s) => { const d = s ? Date.parse(s) : NaN; return Number.isNaN(d) ? null : new Date(d).toISOString(); };
+function microdatos(h) {
+  const m = (p) => txt((h.match(new RegExp(`itemprop="${p}"[^>]*content="([^"]*)"`)) || [])[1]);
+  const titulo = txt((h.match(/itemprop="title"[^>]*>([\s\S]*?)<\/span>/) || [])[1]) || m('title');
+  if (!titulo || !m('datePosted')) return null;
+  return { title: titulo, datePosted: fechaSF(m('datePosted')), validThrough: fechaSF(m('validThrough')), jobLocation: { address: { addressLocality: m('addressLocality'), addressRegion: m('addressRegion'), addressCountry: m('addressCountry') } } };
+}
+function hiringRoom(h) {
+  const titulo = txt((h.match(/<meta property='og:title' content='Oportunidad de Empleo: ([^']*)'/) || [])[1]);
+  if (!titulo) return null;
+  const t = txt(h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' '));
+  const lugar = [...h.matchAll(/hr-Location-pin[^>]*>\s*<\/i>([\s\S]*?)<\//g)].map((x) => txt(x[1])).find(Boolean) || (t.match(/Actualizar mi perfil.*?Compartir (?:--> )?(.{0,200}?), Paraguay/) || [])[1]?.replace(titulo, '') || '';
+  return { title: titulo, dias: diasDesde((t.match(/Hace \d+ (?:horas?|d[ií]as?|semanas?|mes(?:es)?)|Hoy|Ayer/i) || [])[0] || ''), mod: (t.match(/\b(Presencial|Remoto|H[ií]brido)\b/) || [])[0] || '', jobLocation: { address: { addressLocality: lugar, addressCountry: /Paraguay/.test(t) ? 'PY' : '' } } };
+}
+async function* sitioEmpresa(fonte) {
+  const padrao = new RegExp(fonte.enlace), abiertas = new Set();
+  for (const lista of fonte.listas) {
+    const h = (await baixar(lista)).replace(/\\\//g, '/').replace(/&amp;/g, '&');
+    for (const m of h.matchAll(/["'](https?:\/\/[^"'\s<>\\]+|\/[^"'\s<>\\]+)\\?["']/g)) {
+      try { const u = new URL(m[1], lista); u.hash = ''; u.search = ''; if (u.host === new URL(lista).host && padrao.test(u.pathname)) abiertas.add(u.href); } catch { /* no es un enlace */ }
+    }
+  }
+  fonte.abiertas = abiertas;
+  conta(fonte.id, 'en_la_lista', abiertas.size);
+  for (const url of [...abiertas].slice(0, fonte.max || 120)) {
+    if (URLS.has(url)) { conta(fonte.id, 'ya_estaban'); continue; }
+    let jp;
+    try { const h = await baixar(url); jp = jobPosting(h) || microdatos(h) || hiringRoom(h); } catch (err) { if (!err.robots) erros.push(`${fonte.id}: ${err.message}`); continue; }
+    if (!jp) { conta(fonte.id, 'sin_datos'); continue; }
+    const loc = [jp.jobLocation].flat()[0]?.address || {};
+    const pais = norm(loc.addressCountry?.name || loc.addressCountry);
+    if (!fonte.solo_paraguay && !/^(py|pry)$|paraguay/.test(pais)) { conta(fonte.id, pais ? 'fuera_de_paraguay' : 'sin_pais'); continue; }
+    const dias = jp.dias ?? (jp.datePosted ? Math.floor((Date.now() - Date.parse(jp.datePosted)) / 864e5) : null);
+    if (jp.validThrough && Date.parse(jp.validThrough) < Date.now()) { conta(fonte.id, 'vencida'); continue; }
+    if (dias != null && dias > DIAS_EMPRESA) { conta(fonte.id, 'vieja'); continue; }
+    yield {
+      url, titulo: txt(jp.title), empresa: fonte.empresa, cidade: [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', ') || fonte.ciudad || '',
+      modalidade: jp.jobLocationType === 'TELECOMMUTE' ? 'remoto' : (jp.mod || ''), dias, validThrough: jp.validThrough, apply: url, propia: true,
+    };
+  }
+}
+const GENERICO = /banco de (talento|dato|cv|curr)|base de datos general|(postulaci[oó]n|candidatura) espont[aá]nea|talent (pool|community)|cv a base|no encontraste/i;   // no es una vacancia
+
 const FONTES = [
   { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
   { id: 'emple', nome: 'emple.app', tipo: 'jsonld', sitemap: 'https://emple.app/sitemap.xml', enlace: '^/vacante/[^/?#]+-\\d+$', max: 80, max_novas: 25 },
   { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
-  try { const f = JSON.parse(r.valor); if (f.tipo === 'jsonld' && (Array.isArray(f.listas) || f.sitemap) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
+  // sitio de una empresa: {"tipo":"empresa","empresa":"Nombre","listas":["URL de la lista"],"enlace":"regex del camino","max_novas":12,"solo_paraguay":true si la empresa publica solo de Paraguay,"ciudad":"si el sitio no la dice","sede":"ciudad de la casa central"}
+  try { const f = JSON.parse(r.valor); if (f.tipo === 'empresa' && Array.isArray(f.listas) && f.enlace && f.empresa) { FONTES.push({ ...f, id: r.padrao, nome: `Sitio de ${f.empresa}` }); usa(r); } else if (f.tipo === 'jsonld' && (Array.isArray(f.listas) || f.sitemap) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
   catch { erros.push(`fuente ${r.padrao}: JSON inválido`); }
 }
 
@@ -204,6 +259,7 @@ function cidade(bruta, remoto) {
   const r = CIDADE.get(n);
   if (r) { usa(r); return r.valor === 'ignorar' ? { ignorar: true } : { cidade: r.valor }; }
   if (CIDADE_POR_NORM.has(n)) return { cidade: CIDADE_POR_NORM.get(n) };
+  for (const p of String(bruta).split(',').map(norm)) { const x = p !== 'paraguay' && CIDADE.get(p); if (x && x.valor !== 'ignorar') { usa(x); return { cidade: x.valor }; } }   // «Distrito Capital, Región Oriental»
   const partes = n.split(' ');   // «Asunción Centro», «Luque Central» → primera ciudad conocida dentro del texto
   for (let i = partes.length; i > 0; i--) for (let j = 0; j + i <= partes.length; j++) { const c = CIDADE_POR_NORM.get(partes.slice(j, j + i).join(' ')); if (c) return { cidade: c }; }
   if (remoto) return { cidade: 'Asunción' };
@@ -217,44 +273,71 @@ function limpaTitulo(t) {
   if (m && CIDADE_POR_NORM.has(norm(m[2]))) s = m[1];
   return s || t;
 }
+// «Mecánico de Taller - Madame Lynch», «Vendedor/a de Motos - CDE»: la sucursal o la sigla de la ciudad no es parte del cargo.
+const SUCURSAL = /^(casa )?central$|^(cde|mra|sz|encar|pjc|pedro j caballero|fdo de la mora|(\d+|cuatro) mojones|madame lynch|cd \w+)( \d+)?$|^(zona|sucursal|sede|suc|km|agencia|base) |\bkm \d/;
+function limpaSucursal(t) {
+  const m = t.match(/^(.*\S)\s+[-–—|]\s*([^–—|]+)$/); if (!m) return t;
+  const n = norm(m[2]), sinNum = n.replace(/ \d+$/, '');
+  return SUCURSAL.test(n) || CIDADE_POR_NORM.has(sinNum) || CIDADE.has(sinNum) ? m[1] : t;
+}
+// «Vendedor de Motos - Caazapá»: en el sitio de la empresa, la ciudad del cargo vale más que la dirección cargada en el portal.
+function cidadeDoTitulo(t, sede) {
+  const m = t.match(/\s[-–—|]\s*([^–—|]+)$/); if (!m) return null;
+  if (sede && norm(m[1]) === 'casa central') return sede;
+  const n = norm(m[1]).replace(/^(zona|sucursal|sede|suc|agencia) /, '').replace(/ \d+$/, ''), r = CIDADE.get(n);
+  return CIDADE_POR_NORM.get(n) || SIGLAS[n] || (r && r.valor !== 'ignorar' && n !== 'paraguay' && n !== 'remoto' ? r.valor : null);
+}
+const semEmpresa = (t, e) => { const i = norm(t).lastIndexOf(' ' + norm(e)); return i > 0 && /^( (sae|sa|saeca|srl))?$/.test(norm(t).slice(i + 1 + norm(e).length)) ? t.replace(new RegExp(`\\s*[-–—|(]?\\s*${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s.A-Z)]*$`, 'i'), '') || t : t; };   // «… - Central CHACOMER SAE»
+const SIGLAS = { cde: 'Ciudad del Este', mra: 'Mariano Roque Alonso', encar: 'Encarnación', pjc: 'Pedro Juan Caballero', 'pedro j caballero': 'Pedro Juan Caballero', 'fdo de la mora': 'Fernando de la Mora' };
 const modalidade = (m, titulo) => /remot|teletrab|home office|desde casa/i.test(m + ' ' + titulo) ? 'remoto' : /h[ií]brid/i.test(m + ' ' + titulo) ? 'hibrido' : 'presencial';
 const MOD_TXT = { presencial: '', hibrido: ', con modalidad híbrida', remoto: ', con trabajo remoto' };
 
 // ---------------------------------------------------------------- correr
-let novas = 0;
+for (const r of ja) anota(r.title, r.source_company, r.city);
+let novas = 0, novasEmpresas = 0;
+const fechadas = [];
 const inserir = [];
 for (const fonte of FONTES) {
   if (FONTES_OFF.has(fonte.id)) { conta(fonte.id, 'fuente_desactivada'); continue; }
-  const gen = fonte.tipo === 'buscotrabajo' ? buscoTrabajo(fonte) : jsonld(fonte);
+  const gen = fonte.tipo === 'buscotrabajo' ? buscoTrabajo(fonte) : fonte.tipo === 'empresa' ? sitioEmpresa(fonte) : jsonld(fonte);
   let daFonte = 0;
   try {
     for await (const v of gen) {
       conta(fonte.id, 'leidas');
-      if (novas >= MAX_TOTAL || daFonte >= (fonte.max_novas || MAX_TOTAL)) { conta(fonte.id, 'tope_por_corrida'); break; }
+      if (v.propia && GENERICO.test(v.titulo)) { conta(fonte.id, 'no_es_vacancia'); continue; }
+      if ((v.propia ? novasEmpresas >= MAX_EMPRESAS : novas >= MAX_TOTAL) || daFonte >= (fonte.max_novas || MAX_TOTAL)) { conta(fonte.id, 'tope_por_corrida'); break; }
       if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); continue; }
       if (!v.titulo || v.titulo.length < 3) { conta(fonte.id, 'sin_cargo'); continue; }
       const rt = TITULO.get(v.titulo); if (rt) usa(rt);
-      const titulo = (rt?.valor || limpaTitulo(v.titulo)).slice(0, 120);
+      const titulo = (rt?.valor || (v.propia ? limpaSucursal(limpaTitulo(semEmpresa(v.titulo, v.empresa))) : limpaTitulo(v.titulo))).slice(0, 120);
       const empresa = v.empresa?.slice(0, 120);
       if (!empresa) { conta(fonte.id, 'sin_empresa'); continue; }
       const ie = IGN_EMPRESA.get(norm(empresa).replace(/\b(s ?a ?e ?c ?a|s ?a|s ?r ?l|ltda)\b/g, '').trim()) || IGN_EMPRESA.get(norm(empresa));
       if (ie) { usa(ie); conta(fonte.id, 'empresa_ignorada'); continue; }
       const it = IGN_TITULO.find((x) => x.re.test(titulo)); if (it) { usa(it.r); conta(fonte.id, 'cargo_ignorado'); continue; }
       const mod = modalidade(v.modalidade, v.titulo);
-      const c = cidade(v.cidade, mod === 'remoto');
+      const dt = v.propia && cidadeDoTitulo(v.titulo, fonte.sede), c = dt ? { cidade: dt } : cidade(v.cidade, mod === 'remoto');
       if (c.ignorar) { conta(fonte.id, 'ciudad_ignorada'); continue; }
       if (!c.cidade) { conta(fonte.id, 'ciudad_desconocida'); pendentes.push({ tipo: 'cidade', texto: v.cidade, titulo, url: v.url }); continue; }
       const chave = `${titulo.toLowerCase()}|${empresa.toLowerCase()}|${c.cidade.toLowerCase()}`;
-      if (CHAVES.has(chave)) { conta(fonte.id, 'ya_estaban'); continue; }
+      if (CHAVES.has(chave) || (v.propia && repetida(titulo, empresa, c.cidade))) { conta(fonte.id, 'ya_estaban'); continue; }
       const a = area(titulo);
       if (a.duvida) pendentes.push({ tipo: 'area', titulo, empresa, url: v.url });
-      const descricao = `${empresa} busca personal para el puesto de «${titulo}»${mod === 'remoto' ? '' : ` en ${c.cidade}`}${MOD_TXT[mod]}. Vacancia publicada en ${fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
-      const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + Math.max(3, 21 - (v.dias ?? 0)) * 864e5);
-      URLS.add(v.url); CHAVES.add(chave); novas++; daFonte++;
+      const descricao = `${empresa} busca personal para el puesto de «${titulo}»${mod === 'remoto' ? '' : ` en ${c.cidade}`}${MOD_TXT[mod]}. Vacancia publicada en ${v.propia ? 'el sitio de empleo de la propia empresa' : fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
+      const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + (v.propia ? 21 : Math.max(3, 21 - (v.dias ?? 0))) * 864e5);
+      URLS.add(v.url); CHAVES.add(chave); anota(titulo, empresa, c.cidade); if (v.propia) novasEmpresas++; else novas++; daFonte++;
       inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
     }
   } catch (err) {
     erros.push(`${fonte.id}: ${err.message}`);
+  }
+  // Sitio de empresa leído entero: lo que salió de la lista se cerró; lo que sigue y está por vencer se renueva (hasta 90 días, si el aviso no trae plazo).
+  if (fonte.abiertas?.size && !ENSAIO) {
+    const lista = [...fonte.abiertas];
+    const f = await q(`update jobs set status = 'expired', admin_note = 'robô: salió del sitio de la empresa' where status = 'published' and ingest = 'robo' and ingest_meta->>'fonte' = $1 and not (source_url = any($2)) returning id`, [fonte.id, lista]);
+    const n = await q(`update jobs set expires_at = now() + interval '14 days' where status = 'published' and ingest = 'robo' and ingest_meta->>'fonte' = $1 and source_url = any($2) and expires_at < now() + interval '4 days' and created_at > now() - interval '90 days' and ingest_meta->>'plazo' is null returning id`, [fonte.id, lista]);
+    if (f.length) { conta(fonte.id, 'cerradas', f.length); fechadas.push(...f); }
+    if (n.length) conta(fonte.id, 'renovadas', n.length);
   }
 }
 
@@ -267,7 +350,7 @@ for (const x of inserir) {
     const r = await q(`insert into jobs (source, status, source_name, source_url, source_company, title, area, city, modality, description, apply_url, expires_at, ingest, ingest_meta)
       values ('daily', 'published', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'robo', $11) returning id, flags`,
       [x.fonte.nome, x.v.url, x.empresa, x.titulo, x.area, x.cidade, x.mod, x.descricao, x.v.apply, x.validade.toISOString(),
-       JSON.stringify({ fonte: x.fonte.id, titulo: x.v.titulo, empresa: x.v.empresa, cidade: x.v.cidade, dias: x.v.dias })]);
+       JSON.stringify({ fonte: x.fonte.id, titulo: x.v.titulo, empresa: x.v.empresa, cidade: x.v.cidade, dias: x.v.dias, plazo: x.v.validThrough || undefined })]);
     if (!r.length) { bloqueadas++; conta(x.fonte.id, 'lista_no_publicar'); continue; }
     if (r[0].flags?.length) { await q(`update jobs set status = 'review', admin_note = 'robô: palabras de alerta' where id = $1`, [r[0].id]); revision++; conta(x.fonte.id, 'a_revision'); }
     cargadas++; conta(x.fonte.id, 'cargadas');
@@ -276,6 +359,6 @@ for (const x of inserir) {
 
 if (usadas.size) await q(`update robo_regras set usos = usos + 1, ultimo_uso = now() where id = any($1)`, [[...usadas]]);
 await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
-console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, por_fuente: resumo, errores: erros }, null, 2));
+console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, cerradas: fechadas.length, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, por_fuente: resumo, errores: erros }, null, 2));
 await db.end();
 process.exit(erros.length && !cargadas && !ENSAIO ? 1 : 0);
