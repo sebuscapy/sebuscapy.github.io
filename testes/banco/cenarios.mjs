@@ -1000,6 +1000,34 @@ titulo('Jornada, perguntas e avisos no celular');
   await sys('delete from jobs where id = any($1)', [[r1.id, r2.id, r3.id]]); await sys('delete from auth.users where id = $1', [em.id]);
 }
 
+// ---------------------------------------------------------------- ações do painel que ainda não tinham teste
+titulo('Painel: países, lista «no publicar», regras do robô, chat e contatos');
+{
+  const erroSem = async (sql, p) => !!(await como(anon, sql, p)).erro && !!(await como({ id: '00000000-0000-4000-8000-00000000abcd', email: 'x@x.test' }, sql, p)).erro;
+  ok('Países: a equipe vê, os outros não', !(await como(SUPER, 'select * from site_countries()')).erro && !!(await como(anon, 'select * from site_countries()')).erro);
+  const bl = await como(SUPER, `select admin_block_add('company', 'Empresa Bloqueada de Prueba', 'prueba')`), b = await um(null, `select id from publish_blocks where note = 'prueba' or value ilike '%bloqueada de prueba%' limit 1`);
+  ok('Tirar da lista «no publicar»: só a equipe', !bl.erro && !!b && await erroSem('select admin_block_delete($1)', [b?.id]) && !(await como(SUPER, 'select admin_block_delete($1)', [b?.id])).erro && !(await um(null, 'select 1 from publish_blocks where id = $1', [b?.id])), bl.erro);
+  const rg = (await sys(`insert into robo_regras (tipo, padrao, valor, origem, nota) values ('licao', 'prueba del panel', 'x', 'equipe', 'x') returning id`)).rows?.[0];
+  ok('Desligar regra do robô: só a equipe', !!rg && await erroSem('select admin_robo_regra($1, false)', [rg?.id]) && !(await como(SUPER, 'select admin_robo_regra($1, false)', [rg?.id])).erro && (await um(null, 'select ativo from robo_regras where id = $1', [rg?.id]))?.ativo === false);
+  await sys('delete from robo_regras where id = $1', [rg?.id]);
+  await como(anon, `select contact_send('Ana', 'ana@panel.test', 'Mensaje de prueba del panel', '/', 'es')`);
+  const ct = await um(null, `select id, status from contact_messages where email = 'ana@panel.test'`);
+  ok('Contato do chat chega novo e a equipe marca como respondido', ct?.status === 'novo' && await erroSem(`select admin_contato_status($1, 'respondido')`, [ct?.id]) && !(await como(SUPER, `select admin_contato_status($1, 'respondido')`, [ct?.id])).erro && (await um(null, 'select status from contact_messages where id = $1', [ct?.id]))?.status === 'respondido');
+  ok('Situação inventada do contato é recusada', !!(await como(SUPER, `select admin_contato_status($1, 'otra')`, [ct?.id])).erro || (await um(null, 'select status from contact_messages where id = $1', [ct?.id]))?.status === 'respondido');
+  await como(anon, `select chat_registrar_duvida('¿Pregunta sin respuesta del panel?', 'es', '/')`);
+  const dv = await um(null, `select id from chat_duvidas where pergunta ilike '%sin respuesta del panel%'`);
+  ok('Dúvida do chat: a equipe marca como resolvida', !!dv && await erroSem('select admin_duvida_resolvida($1)', [dv?.id]) && !(await como(SUPER, 'select admin_duvida_resolvida($1)', [dv?.id])).erro && (await um(null, 'select resolvida from chat_duvidas where id = $1', [dv?.id]))?.resolvida === true);
+  const fq = await um(null, 'select chave, usos from chat_faq limit 1');
+  ok('Resposta usada no chat soma um', !fq || (!(await como(anon, 'select chat_usou($1)', [fq.chave])).erro && (await um(null, 'select usos from chat_faq where chave = $1', [fq.chave])).usos === fq.usos + 1));
+  // Os números do painel têm de sair iguais aos da base.
+  const r = (await um(SUPER, 'select admin_relatorio(90) x'))?.x, p = (await um(SUPER, 'select admin_painel() x'))?.x;
+  const n = await um(null, `select (select count(*)::int from public_jobs) no_ar, (select count(*)::int from events where kind = 'view' and created_at > now() - interval '90 days') visitas, (select count(*)::int from companies where status = 'approved') empresas`);
+  ok('Vagas no ar: painel e site com o mesmo número', r?.agora?.no_ar === n.no_ar, JSON.stringify([r?.agora, n]));
+  ok('Empresas aprovadas: painel igual à base', p?.atual?.empresas === n.empresas, JSON.stringify([p?.atual, n]));
+  ok('Soma por dia igual ao total', ['visitas', 'leituras', 'cliques'].every((k) => r.serie.reduce((s, d) => s + d[k], 0) === r.total[k]), JSON.stringify(r?.total));
+  await sys(`delete from contact_messages where email = 'ana@panel.test'`); await sys('delete from chat_duvidas where id = $1', [dv?.id]);
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';

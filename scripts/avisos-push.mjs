@@ -4,7 +4,7 @@
 import pg from 'pg';
 import * as webpush from 'web-push';
 import { soloRemota } from '../src/assets/js/job-view.js';
-import { norm } from '../src/assets/js/lib.js';
+import { conPalabra } from '../src/assets/js/busca.js';
 import PT from '../src/assets/js/pt.js';
 
 const SITE = 'https://sebuscapy.github.io';
@@ -14,10 +14,9 @@ const TEMA = 'vacantes';
 const SECO = process.env.PUSH_SECO === 'true';   // pruebas: arma los avisos y no los manda
 
 export function filtrar(vagas, s) {
-  return vagas.filter((j) => j.published_at > s.visto_ate
+  return conPalabra(vagas.filter((j) => j.published_at > s.visto_ate
     && (!s.cidades.length || (s.cidades.includes(j.city) && !soloRemota(j)) || (s.cidades.includes('Remoto') && j.modality === 'remoto'))
-    && (!s.areas.length || s.areas.includes(j.area))
-    && (!s.palavra || [j.title, j.area, j.description, j.company_name].some((x) => norm(x).includes(norm(s.palavra)))));
+    && (!s.areas.length || s.areas.includes(j.area))), s.palavra);
 }
 export function aviso(vagas, s) {
   const pt = s.lang === 'pt', n = vagas.length, uno = vagas[0];

@@ -10,7 +10,7 @@ import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, norm, debounce } from './lib.js';
 
-const STATUS = { published: 'No ar', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
+const STATUS = { published: 'No ar', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada', fora: 'Fora do ar: empresa não aprovada ou bloqueada' };
 const PAGINA = 40;
 let todas = [], totais = {}, filtradas = [], mostrar = PAGINA;
 const marcadas = new Set();
@@ -19,7 +19,8 @@ const empresa = (j) => j.companies?.name || j.source_company || '';
 const fonte = (j) => (j.source === 'company' ? 'Empresas cadastradas' : j.source_name || 'Sem fonte');
 const lugar = (j) => (soloRemota(j) ? 'Remoto' : j.city);
 // A tarefa que vence as vagas roda uma vez por hora: entre uma e outra, o prazo já passou mas o estado ainda diz «no ar».
-const estado = (j) => (j.status === 'published' && new Date(j.expires_at) <= Date.now() ? 'expired' : j.status);
+// O mesmo critério do site (public_jobs): vaga de empresa recusada ou bloqueada não aparece, mesmo publicada.
+const estado = (j) => (j.status !== 'published' ? j.status : new Date(j.expires_at) <= Date.now() ? 'expired' : j.companies && (j.companies.status !== 'approved' || j.companies.suspended_until === 'infinity') ? 'fora' : 'published');
 const diasAte = (d) => Math.ceil((new Date(d) - Date.now()) / 86400000);
 const fechadaNaFonte = (j) => j.status === 'expired' && /^conferencia:/.test(j.admin_note || '');
 export const tituloPorSlug = (slug) => todas.find((j) => j.slug === slug)?.title;

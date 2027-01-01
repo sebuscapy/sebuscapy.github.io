@@ -501,6 +501,7 @@ export default {
 "Esta vacancia tiene una apelación abierta. Esperá la respuesta antes de eliminarla.": "Esta vaga tem um recurso aberto. Aguarde a resposta antes de excluí-la.",
 "Esta vacancia fue retirada por la moderación y queda guardada.": "Esta vaga foi retirada pela moderação e fica guardada.",
 "No se pudo eliminar. Probá de nuevo.": "Não foi possível excluir. Tente de novo.",
+"No se pudo descargar. Probá de nuevo.": "Não foi possível baixar. Tente de novo.",
 "Buscar por cargo": "Buscar por cargo",
 "Filtrar vacancias": "Filtrar vagas",
 "Todas": "Todas",

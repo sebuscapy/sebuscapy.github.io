@@ -5,7 +5,7 @@ import { mapHTML } from './stats.js';
 import { $, $$, esc, toast } from './lib.js';
 
 const ORIGEM = { linkedin: 'LinkedIn', google: 'Google', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', directo: 'Direto ou não identificado', otros: 'Outros sites' };
-const MOTIVO = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
+const MOTIVO = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
 const SITUACAO = { published: 'No ar', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
 const CONTA = { pending: 'Aguardando', approved: 'Aprovada', rejected: 'Recusada', blocked: 'Bloqueada' };
 const COR = { cliques: '#C2410C', visitas: '#0C8599', leituras: '#0C8599', vagas: '#10204A', envios: '#C2410C' };

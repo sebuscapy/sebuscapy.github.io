@@ -4,7 +4,7 @@
 // Con NEWSLETTER_AMOSTRA=true manda solo una muestra al equipo y no registra nada.
 // El registro del GitHub es público: aquí solo se escriben cantidades, nunca correos.
 import { soloRemota } from '../src/assets/js/job-view.js';
-import { norm } from '../src/assets/js/lib.js';
+import { conPalabra } from '../src/assets/js/busca.js';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, rmSync, mkdtempSync } from 'node:fs';
@@ -198,11 +198,10 @@ async function enviar(para, msg) {
 
 const VAGAS_SQL = `select slug, title, area, city, modality, source, description, company_name, confidential, verified, wants_portuguese, published_at
   from public_jobs where published_at > $1 and published_at <= $2 order by verified desc, published_at desc`;
-// La palabra se busca igual que en el sitio: cargo, área, descripción y empresa, con o sin tilde.
-const filtra = (vagas, cidades, areas, palavra = '') => vagas.filter((j) =>
+// La palabra se busca igual que en el sitio (busca.js).
+const filtra = (vagas, cidades, areas, palavra = '') => conPalabra(vagas.filter((j) =>
   (!cidades.length || (cidades.includes(j.city) && !soloRemota(j)) || (cidades.includes('Remoto') && j.modality === 'remoto'))
-  && (!areas.length || areas.includes(j.area))
-  && (!palavra || [j.title, j.area, j.description, j.company_name].some((x) => norm(x).includes(norm(palavra)))));
+  && (!areas.length || areas.includes(j.area))), palavra);
 
 async function amostra() {
   const ate = new Date();

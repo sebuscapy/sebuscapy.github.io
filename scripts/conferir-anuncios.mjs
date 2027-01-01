@@ -4,6 +4,7 @@
 // pasó o el propio aviso dice que se cerró. Ante una duda o un error del sitio, la vacancia queda como está.
 //
 // Uso: SUPABASE_DB_URL=... node scripts/conferir-anuncios.mjs     (CONFERIR_ENSAIO=true: no cambia nada)
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { permitido, UA } from './robots.mjs';
 
@@ -73,7 +74,20 @@ async function muestra(q) {
   } }));
 }
 
+// CONFERIR_CURRICULUM=true: abre los formularios de la página «Enviar currículum» y dice cuáles no responden. No cambia nada.
+async function curriculum() {
+  const lista = JSON.parse(await readFile(new URL('../data/empresas-curriculum.json', import.meta.url), 'utf8')), ultimo = new Map(), cuenta = {};
+  await Promise.all(lista.filter((e) => e.formulario).map(async (e) => {
+    let r; try { r = await abrir(e.formulario, ultimo); } catch (err) { r = { error: err.cause?.code || err.message }; }
+    const s = r.robots ? 'robots' : r.error || r.status, otra = r.final && camino(r.final) !== camino(e.formulario) ? ` → ${r.final}` : '';
+    cuenta[s] = (cuenta[s] || 0) + 1;
+    if (s !== 200 || otra) console.log(`revisar: ${e.empresa} | ${s} | ${e.formulario}${otra}`);
+  }));
+  console.log(JSON.stringify(cuenta));
+}
+
 async function correr() {
+  if (process.env.CONFERIR_CURRICULUM === 'true') { await curriculum(); return; }
   const ENSAIO = process.env.CONFERIR_ENSAIO === 'true';
   const { default: pg } = await import('pg');
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: process.env.SUPABASE_DB_URL?.includes('localhost') ? false : { rejectUnauthorized: false } });
@@ -83,8 +97,8 @@ async function correr() {
   const fin = Date.now() + MINUTOS * 60000, ultimo = new Map(), sitios = new Map(), errores = [];
   const filas = await q(`select id, title, source_url url from jobs
     where status = 'published' and source = 'daily' and expires_at > now() and source_url ~ '^https?://' and source_url !~* '(^|[/.])(linkedin\\.com|lnkd\\.in)(/|$)'
-      and published_at < now() - interval '20 hours'
-    order by ingest_meta->>'conferida' nulls first, published_at`);
+      and ($1 or published_at < now() - interval '20 hours')
+    order by ingest_meta->>'conferida' nulls first, published_at`, [process.env.CONFERIR_TODAS === 'true']);
   for (const f of filas) { const h = new URL(f.url).host; if (!sitios.has(h)) sitios.set(h, []); sitios.get(h).push(f); }
 
   // Un sitio a la vez por hilo: los pedidos a sitios distintos no se esperan entre sí.

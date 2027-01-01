@@ -188,6 +188,7 @@ a.btn-li,.btn-li{background:#0A66C2;color:#fff}.btn-li:hover{background:#004182;
 .safe-box{background:#FFF7ED;border:1px solid #FED7AA;border-radius:18px;padding:22px;font-size:14px;line-height:1.55;color:#7C2D12;display:flex;flex-direction:column;gap:12px}
 .docs-box{display:flex;gap:14px;align-items:flex-start;background:var(--teal-soft);border-radius:14px;padding:16px 18px}
 .apply-bar{display:flex;flex-wrap:wrap;gap:12px}
+.apply-bar .btn{max-width:100%;white-space:normal;text-align:center}
 @media (max-width:640px){.apply-bar{position:sticky;bottom:0;background:#fff;padding:12px 0;z-index:5}}
 .report-form{background:#fff;border:1px solid #FDBA74;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
 .report-form label{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}

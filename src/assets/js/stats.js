@@ -42,7 +42,7 @@ export async function mapHTML(rows, L, { label = T[L].colViews, applies = false 
       <span class="muted world-readout" aria-live="polite">${esc(T[L].hint)}</span>
       <span class="muted" style="display:flex;align-items:center;gap:3px">${esc(T[L].less)} ${RAMP.map((c) => `<i style="width:16px;height:10px;border-radius:2px;background:${c}"></i>`).join('')} ${esc(T[L].more)}</span>
     </div>
-    <div style="max-height:220px;overflow:auto;margin-top:12px"><table class="t" style="width:100%;min-width:0"><thead><tr><th>${esc(T[L].country)}</th><th style="text-align:right">${esc(label)}</th>${applies ? `<th style="text-align:right">${esc(T[L].colApplies)}</th>` : ''}</tr></thead>
+    <div style="max-height:220px;overflow:auto;margin-top:12px" tabindex="0" role="region" aria-label="${esc(T[L].country)}"><table class="t" style="width:100%;min-width:0"><thead><tr><th>${esc(T[L].country)}</th><th style="text-align:right">${esc(label)}</th>${applies ? `<th style="text-align:right">${esc(T[L].colApplies)}</th>` : ''}</tr></thead>
       <tbody>${rows.map((r) => `<tr><td>${esc(countryName(r.country, L))}</td><td style="text-align:right">${Number(r.views)}</td>${applies ? `<td style="text-align:right">${Number(r.applies)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
   </div>`;
 }

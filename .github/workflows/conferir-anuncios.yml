@@ -12,6 +12,14 @@ on:
         description: 'Muestra: mira avisos ya vencidos para ver cómo los enseña cada sitio, sin cambiar nada'
         type: boolean
         default: false
+      todas:
+        description: 'Todas: también las publicadas hace menos de 20 horas'
+        type: boolean
+        default: false
+      curriculum:
+        description: 'Mira solo los formularios de «Enviar currículum», sin cambiar nada'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -33,6 +41,8 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           CONFERIR_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
           CONFERIR_MUESTRA: ${{ inputs.muestra && 'true' || 'false' }}
+          CONFERIR_TODAS: ${{ inputs.todas && 'true' || 'false' }}
+          CONFERIR_CURRICULUM: ${{ inputs.curriculum && 'true' || 'false' }}
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
           node scripts/conferir-anuncios.mjs

@@ -275,7 +275,8 @@ form.addEventListener('submit', async (e) => {
 });
 
 $('#descargar').addEventListener('click', async () => {
-  const data = await exportData();
+  let data;
+  try { data = await exportData(); } catch { toast(t('No se pudo descargar. Probá de nuevo.')); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = 'mis-datos-sebuscapy.json'; a.click();
@@ -283,7 +284,9 @@ $('#descargar').addEventListener('click', async () => {
 $('#eliminar').addEventListener('click', async (e) => {
   const b = e.currentTarget;
   if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('Tocá de nuevo para eliminar la cuenta y todas tus vacancias'); return; }
-  await deleteAccount(); location.href = '../';
+  b.disabled = true;
+  try { await deleteAccount(); location.href = '../'; }
+  catch { b.disabled = false; toast(t('No se pudo eliminar. Probá de nuevo.')); }
 });
 try { await load(); }
 catch { $('#estado').innerHTML = `<div class="alert alert-err">${esc(t('No pudimos cargar tus vacancias. Recargá la página.'))}</div>`; }

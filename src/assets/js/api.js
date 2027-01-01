@@ -2,6 +2,7 @@
 import { CONFIG, DEMO } from './config.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
+import { conPalabra, palabras } from './busca.js';
 import { soloRemota } from './job-view.js';
 import { browserCountry } from './timezones.js';
 import { salaryText } from './salary.js';
@@ -19,8 +20,7 @@ const must = ({ data, error }) => { if (error) throw error; return data; };
 export async function listJobs(f = {}) {
   const limit = f.limit ?? 20, offset = f.offset ?? 0;
   if (DEMO) {
-    let rows = DEMO_JOBS.filter((j) => {
-      if (f.q) { const t = norm(f.q); if (!norm(`${j.title} ${j.area} ${j.description} ${j.company_name || ''}`).includes(t)) return false; }
+    const rows = conPalabra(DEMO_JOBS.filter((j) => {
       if (f.cities?.length && !(f.cities.includes(j.city) && !soloRemota(j)) && !(f.cities.includes('Remoto') && j.modality === 'remoto')) return false;
       if (f.areas?.length && !f.areas.includes(j.area)) return false;
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
@@ -30,14 +30,24 @@ export async function listJobs(f = {}) {
       if (f.dias && Date.now() - new Date(j.published_at) > f.dias * 864e5) return false;
       if (f.empresa && j.company_name !== f.empresa) return false;
       return true;
-    });
+    }), f.q);
     return { rows: rows.slice(offset, offset + limit), total: rows.length };
   }
   const c = await sb();
+  // La misma regla que conPalabra() (busca.js): primero la frase; si no está en ninguna vacancia, todas las palabras.
+  const frase = (f.q || '').replace(/[%*,()_\\"]/g, ' ').trim().replace(/\s+/g, ' '), ws = f.q ? palabras(f.q) : [];
+  if (f.q && !ws.length) return { rows: [], total: 0 };
+  if (/ /.test(frase)) { const r = await pedir(c, f, [frase], offset, limit); if (r.total) return r; }
+  return pedir(c, f, ws, offset, limit);
+}
+async function pedir(c, f, terminos, offset, limit) {
   // Desempate pelo id: vagas publicadas no mesmo instante (lotes da busca diária) não podem repetir nem sumir ao tocar «Ver más».
   let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + limit - 1);
   // Con o sin tilde da lo mismo («tecnico» encuentra «técnico»): en palabras largas cada vocal, y la n o ñ entre vocales, vale por cualquier letra.
-  if (f.q) { const t = f.q.replace(/[%,()_\\]/g, ' ').trim().split(/\s+/).map((w) => (w.length < 5 ? w : w.replace(/(?<=[aeiouáéíóú])[nñ](?=[aeiouáéíóú])|[aeiouáéíóúü]/gi, '_'))).join(' '); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
+  for (const x of terminos) {
+    const t = x.split(' ').map((w) => (w.length < 5 ? w : w.replace(/(?<=[aeiouáéíóú])[nñ](?=[aeiouáéíóú])|[aeiouáéíóúü]/gi, '_'))).join(' ');
+    q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%,and(city.ilike.%${t}%,modality.neq.remoto)`);
+  }
   if (f.cities?.length) {
     const cs = f.cities.filter((x) => x !== 'Remoto');
     const parts = [];
@@ -475,7 +485,8 @@ export async function adminTakenDown() {
   const c = await sb();
   const jobs = must(await c.from('jobs').select('id, company_id, title, city, description, status, admin_note, updated_at, source_company, companies(name, status, suspended_until, suspended_job_id, suspension_reason)').in('status', ['rejected', 'removed']).order('updated_at', { ascending: false }));
   if (!jobs.length) return [];
-  const reports = must(await c.from('reports').select('job_id, reason').in('job_id', jobs.map((j) => j.id)));
+  const ids = jobs.map((j) => j.id), reports = [];   // de a 100, para que la dirección del pedido no sea demasiado larga
+  for (let i = 0; i < ids.length; i += 100) reports.push(...must(await c.from('reports').select('job_id, reason').in('job_id', ids.slice(i, i + 100))));
   return jobs.map((j) => ({ ...j, reports: reports.filter((r) => r.job_id === j.id).map((r) => r.reason) }));
 }
 // Devuelve la vacancia. Si hay una apelación abierta, se responde como aceptada para que no quede pendiente.
@@ -503,7 +514,7 @@ export async function adminAllJobs() {
   // A API devolve no máximo 1.000 linhas por pedido.
   const rows = [];
   for (let de = 0; ; de += 1000) {
-    const parte = must(await c.from('jobs').select('id, slug, title, area, city, status, source, source_name, source_company, modality, salary, wants_portuguese, confidential, expires_at, admin_note, review_reason, flags, companies(name, status)').order('created_at', { ascending: false }).order('id').range(de, de + 999));
+    const parte = must(await c.from('jobs').select('id, slug, title, area, city, status, source, source_name, source_company, modality, salary, wants_portuguese, confidential, expires_at, admin_note, review_reason, flags, companies(name, status, suspended_until)').order('created_at', { ascending: false }).order('id').range(de, de + 999));
     rows.push(...parte);
     if (parte.length < 1000) return rows;
   }

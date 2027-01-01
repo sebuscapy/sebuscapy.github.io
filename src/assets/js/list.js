@@ -152,7 +152,9 @@ function enlaceAviso() {
   state.areas.forEach((a) => p.append('area', a));
   $('#avisarme').href = `boletin.html?${p}`;
 }
+let pedido = 0;   // si la persona cambia los filtros antes de la respuesta, solo el último pedido pinta la lista
 async function run(append = false) {
+  const mio = ++pedido;
   if (!append) state.offset = 0;
   syncUrl(); renderCities(); enlaceAviso(); contarMias();
   $('#ocultas').hidden = true;
@@ -163,6 +165,7 @@ async function run(append = false) {
   if (!append) res.innerHTML = `<p class="muted">${esc(t('Buscando…'))}</p>`;
   try {
     const { rows, total } = await listJobs({ ...state, limit: 20 });
+    if (mio !== pedido) return;
     last = append ? [...last, ...rows] : rows;
     if (!append) anotarBusca(total);
     const where = state.cities.length ? (state.cities.length <= 3 ? state.cities.map((c) => (c === 'Remoto' ? t('Remoto') : cityLabel(c, t))).join(', ') : `${state.cities.length} ${t('ciudades')}`) : t('todo el país');
@@ -176,6 +179,7 @@ async function run(append = false) {
     }
     $('#mas').hidden = last.length >= total;
   } catch (e) {
+    if (mio !== pedido) return;
     res.innerHTML = `<div class="empty"><strong>${esc(t('No pudimos cargar las vacancias'))}</strong><span>${esc(t('Revisá tu conexión y probá de nuevo.'))}</span></div>`;
   }
   res.style.minHeight = ''; // el alto reservado evita que el pie salte mientras carga
