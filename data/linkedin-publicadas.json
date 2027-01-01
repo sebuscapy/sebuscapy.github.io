@@ -1184,6 +1184,36 @@
       "em": "2027-01-01T22:35:30.844Z",
       "urn": "make-2027-01-01T22:35:30.844Z",
       "slug": "student-onboarding-specialist-asuncion-456b4c"
+    },
+    "c89ede5d-1830-493f-bf96-784fa9e11134": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "slug": "coordinador-a-de-operaciones-terrestres-asuncion-c89ede",
+      "resumo": "lote-2027-01-01-nuevas"
+    },
+    "acde449f-fb90-44eb-8380-c267a73561ba": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "slug": "jefe-a-de-tesoreria-rubro-textil-luque-acde44",
+      "resumo": "lote-2027-01-01-nuevas"
+    },
+    "6997d247-6388-42f3-9533-50ef2f5d0084": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "slug": "botones-asuncion-6997d2",
+      "resumo": "lote-2027-01-01-nuevas"
+    },
+    "aced827d-15d0-4fbc-b0b9-66adecec1a6e": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "slug": "customer-success-brasil-chile-ciudad-del-este-aced82",
+      "resumo": "lote-2027-01-01-nuevas"
+    },
+    "e65f6e7e-f283-4c96-b54e-1a235c6b47bc": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "slug": "vendedor-a-de-motos-santa-rita-e65f6e",
+      "resumo": "lote-2027-01-01-nuevas"
     }
   },
   "resumos": {
@@ -1281,6 +1311,11 @@
       "em": "2027-01-01T19:30:08.573Z",
       "urn": "make-2027-01-01T19:30:08.573Z",
       "vagas": 10
+    },
+    "lote-2027-01-01-nuevas": {
+      "em": "2027-01-01T22:45:53.727Z",
+      "urn": "make-2027-01-01T22:45:53.727Z",
+      "vagas": 5
     }
   }
 }
