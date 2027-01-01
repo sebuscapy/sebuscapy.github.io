@@ -449,6 +449,21 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 .cv-fila .ancho{grid-column:1/-1}.cv-fila .btn{justify-self:start}.cv-fila .input{min-width:0;width:100%}
 .cv-vista{min-width:0;position:sticky;top:86px}
 @media (max-width:900px){.cv-vista{position:static}}
+.cv-subir{grid-column:1/-1;min-width:0}
+.cv-subir{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:center;padding:clamp(18px,3vw,28px);border:2px dashed #FDBA74;background:#FFF9F4}
+.cv-subir.encima{border-color:var(--orange);background:#FFF1E6}
+.cv-subir h2{font-size:22px;font-weight:800}.cv-subir p{margin:6px 0 0;line-height:1.55}
+.cv-elegir{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.cv-elegir .btn{position:relative;cursor:pointer}
+.cv-elegir .btn:focus-within{outline:3px solid #1E3A8A;outline-offset:2px}
+.cv-subir.leyendo .cv-elegir{opacity:.5;pointer-events:none}
+#cv-estado{grid-column:1/-1;border-top:1px solid #FED7AA;padding-top:12px}#cv-estado .row{margin-top:12px}
+#cv-estado progress{width:100%;height:10px;margin-top:10px;accent-color:#C2410C}
+.cv-error{color:#9A3412;font-weight:600}
+.cv-para-vos{scroll-margin-top:90px}.cv-para-vos>p{margin:8px 0 16px}#cv-lista{margin-top:18px}
+.cv-vac{margin-top:12px}.cv-vac .job-card{margin:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.cv-motivo{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0;padding:10px 18px;font-size:14px;color:#3D4760;background:#F8FAFD;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px}
+.cv-aviso{color:#9A3412;font-weight:600}
+@media (max-width:640px){.cv-subir{grid-template-columns:1fr}}
 #cv-hoja{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 30px rgba(16,32,74,.10);padding:clamp(22px,4vw,44px);font-size:14px;line-height:1.5;color:#1F2937;overflow-wrap:anywhere}
 #cv-hoja header{border-bottom:2px solid #10204A;padding-bottom:12px;margin-bottom:16px}
 #cv-hoja h1{font-size:28px;font-weight:800;line-height:1.1;color:#10204A}

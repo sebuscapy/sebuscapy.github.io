@@ -135,6 +135,20 @@ await build({
   plugins: [{ name: 'vendor-externo', setup(b) { b.onResolve({ filter: /vendor\/supabase-js\.js$/ }, () => ({ path: './vendor/supabase-js.js', external: true })); } }],
 });
 
+// Lectura del currículum (crear-curriculum.html): los programas que leen PDF y fotos se sirven desde el propio sitio y corren en el
+// dispositivo de la persona. Solo se bajan cuando alguien elige un archivo; los de reconocer fotos, solo si el archivo es una imagen.
+{
+  const V = join(OUT, 'assets/vendor/cv'), M = (p) => join(ROOT, 'node_modules', p);
+  await mkdir(join(V, 'pdf-wasm'), { recursive: true });
+  const { version } = JSON.parse(await readFile(M('pdfjs-dist/package.json'), 'utf8'));
+  await cp(M('pdfjs-dist/legacy/build/pdf.worker.min.mjs'), join(V, `pdf.worker-${version}.js`));
+  for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm', 'jbig2_nowasm_fallback.js', 'openjpeg_nowasm_fallback.js']) await cp(M(`pdfjs-dist/wasm/${f}`), join(V, 'pdf-wasm', f));
+  await cp(M('tesseract.js/dist/worker.min.js'), join(V, 'ocr-worker.js'));
+  for (const t of ['', '-simd', '-relaxedsimd']) await cp(M(`tesseract.js-core/tesseract-core${t}-lstm.wasm.js`), join(V, `tesseract-core${t}-lstm.wasm.js`));
+  for (const l of ['spa', 'por']) await cp(M(`@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`), join(V, `${l}.traineddata.gz`));
+  await writeFile(join(V, 'LICENCIAS.txt'), 'pdf.js (Mozilla) y tesseract.js, tesseract.js-core: licencia Apache 2.0, https://www.apache.org/licenses/LICENSE-2.0\nDatos de idioma de Tesseract: Apache 2.0, https://github.com/tesseract-ocr/tessdata_best\nfflate: licencia MIT, https://github.com/101arrowz/fflate\n');
+}
+
 // Íconos (pestaña, iPhone, Android) a partir del favicon.svg
 {
   const { Resvg } = await import('@resvg/resvg-js');

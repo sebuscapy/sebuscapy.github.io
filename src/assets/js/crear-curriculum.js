@@ -1,7 +1,13 @@
-// Creador de currículum: todo pasa en el navegador. Nada se manda a ningún lado; solo queda guardado si la persona lo pide.
+// Creador de currículum: todo pasa en el navegador, también la lectura del archivo que sube la persona y la comparación con las
+// vacancias. Nada se manda a ningún lado; solo queda guardado si la persona lo pide.
 import { boot } from './app.js';
 import { t, lang, applyI18n } from './i18n.js';
 import { $, $$, esc, storage, toast } from './lib.js';
+import { listJobs } from './api.js';
+import { loadCities } from './cities.js';
+import { jobCard } from './job-view.js';
+import { entender } from './cv-entender.js';
+import { recomendar } from './cv-vacancias.js';
 
 boot({ page: 'guia' });
 const CLAVE = 'sebuscapy-cv';
@@ -49,11 +55,15 @@ function pintar() {
 }
 function olvidar() { try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ } }
 
+const TEXTOS = ['idioma', 'nombre', 'cargo', 'telefono', 'correo', 'ciudad', 'enlace', 'perfil', 'habilidades', 'idiomas', 'referencias'];
+function poner(d) {
+  for (const k of TEXTOS) if (typeof d?.[k] === 'string') form.elements[k].value = d[k];
+  for (const tipo of ['exp', 'est']) { $(`#cv-${tipo}`).innerHTML = ''; const l = Array.isArray(d?.[tipo]) ? d[tipo] : []; (l.length ? l : [{}]).forEach((x) => fila(tipo, x || {})); }
+}
 let d0 = null;
 try { d0 = JSON.parse(storage(CLAVE) || 'null'); } catch { /* dato roto: se empieza de cero */ }
-if (d0) { for (const k of ['idioma', 'nombre', 'cargo', 'telefono', 'correo', 'ciudad', 'enlace', 'perfil', 'habilidades', 'idiomas', 'referencias']) if (typeof d0[k] === 'string') form.elements[k].value = d0[k]; form.recordar.checked = true; }
-else form.idioma.value = lang() === 'pt' ? 'pt' : 'es';
-for (const tipo of ['exp', 'est']) { const l = Array.isArray(d0?.[tipo]) ? d0[tipo] : []; (l.length ? l : [{}]).forEach((x) => fila(tipo, x || {})); }
+poner(d0);
+if (d0) form.recordar.checked = true; else form.idioma.value = lang() === 'pt' ? 'pt' : 'es';
 pintar();
 
 form.addEventListener('input', pintar);
@@ -78,5 +88,102 @@ $('#cv-borrar').addEventListener('click', (e) => {
   if (!b.dataset.seguro) { b.dataset.seguro = '1'; b.textContent = t('Tocá otra vez para borrar todo'); setTimeout(() => { delete b.dataset.seguro; b.textContent = t('Borrar todo'); }, 4000); return; }
   olvidar(); const idioma = form.idioma.value; form.reset(); form.idioma.value = idioma;
   for (const tipo of ['exp', 'est']) { $(`#cv-${tipo}`).innerHTML = ''; fila(tipo); }
-  pintar();
+  pintar(); limpiarLectura();
 });
+
+// ---------- subir un currículum ----------
+const estado = $('#cv-estado'), archivo = $('#cv-archivo'), zona = $('#cv-subir');
+const MOTIVO = {
+  vacio: 'Ese archivo está vacío. Elegí otro.',
+  grande: 'El archivo pesa más de 15 MB. Guardalo más liviano o sacale una foto.',
+  doc: 'Ese formato de Word es antiguo. Abrilo y guardalo como PDF o .docx, y subilo de nuevo.',
+  tipo: 'No podemos leer ese tipo de archivo. Subí un PDF, un Word (.docx) o una foto.',
+  clave: 'El PDF tiene contraseña. Guardá una copia sin contraseña y subila.',
+  roto: 'No pudimos abrir el archivo: puede estar dañado. Probá guardarlo de nuevo como PDF.',
+  heic: 'Tu navegador no abre fotos HEIC. Mandá la foto como JPG o hacé una captura de pantalla.',
+  borrosa: 'No pudimos leer la foto. Sacala de frente, con buena luz y sin sombras, una hoja por vez.',
+  ocr: 'No pudimos leer la foto en este aparato. Probá con el currículum en PDF o Word.',
+  nada: 'Leímos el archivo, pero no reconocimos los datos de un currículum. Podés completar los campos a mano.',
+  red: 'No se pudo bajar el lector. Revisá tu conexión y probá de nuevo.',
+};
+let antes = null, turno = 0, ver = null;   // ver(): vuelve a escribir el estado si cambia el idioma
+const mostrar = (fn) => { ver = fn; estado.hidden = !fn; estado.innerHTML = fn ? fn() : ''; };
+const contar = (n, uno, varios) => `${n} ${t(n === 1 ? uno : varios)}`;
+function limpiarLectura() { turno += 1; antes = null; zona.classList.remove('leyendo'); mostrar(null); hallazgos = null; pintarVacancias(); }
+
+async function subir(file) {
+  if (!file) return;
+  const mio = ++turno, vale = () => mio === turno;
+  const avance = (fase, p) => {
+    if (!vale()) return;
+    const txt = () => `<p>${esc(t(fase === 'foto' ? 'Leyendo la foto. Puede tardar un minuto o dos: no cierres la página.' : 'Leyendo tu currículum…'))}</p><progress max="1" value="${p || 0.03}"></progress>`;
+    const barra = estado.querySelector('progress');
+    if (barra && zona.dataset.fase === fase) barra.value = p; else { zona.dataset.fase = fase; mostrar(txt); }
+  };
+  zona.classList.add('leyendo'); delete zona.dataset.fase; avance('leer', 0);
+  let motivo = null;
+  try {
+    let lector; try { lector = await import('./cv-leer.js'); } catch { throw Object.assign(new Error(), { motivo: 'red' }); }
+    const r = await lector.leerArchivo(file, { idioma: lang(), avisar: avance });
+    if (!vale()) return;
+    const { datos, sobran } = entender(r.texto, { grandes: r.grandes, ciudades: (await loadCities()).ALL.map((c) => c.name) });
+    if (!vale()) return;
+    if (![datos.nombre, datos.correo, datos.telefono, datos.perfil, datos.habilidades].some(Boolean) && !datos.exp.length && !datos.est.length) throw Object.assign(new Error(), { motivo: 'nada' });
+    antes = leer(); poner(datos); pintar();
+    mostrar(() => {
+      const si = [datos.nombre && t('nombre'), (datos.telefono || datos.correo) && t('contacto'), datos.cargo && t('cargo'), datos.exp.length && contar(datos.exp.length, 'trabajo', 'trabajos'), datos.est.length && contar(datos.est.length, 'estudio o curso', 'estudios y cursos'), datos.habilidades && t('conocimientos'), datos.idiomas && t('idiomas')].filter(Boolean);
+      const no = [!datos.nombre && t('tu nombre'), !datos.telefono && t('tu teléfono'), !datos.correo && t('tu correo'), !datos.cargo && t('el cargo que buscás'), !datos.exp.length && t('tu experiencia'), !datos.ciudad && t('tu ciudad')].filter(Boolean);
+      return `<p><strong>${esc(t('Listo, completamos los campos.'))}</strong> ${esc(t('Encontramos'))}: ${esc(si.join(', '))}.</p>${no.length ? `<p>${esc(t('No encontramos'))}: ${esc(no.join(', '))}.</p>` : ''}${sobran.exp + sobran.est ? `<p>${esc(t('Dejamos los ocho primeros de cada lista: un currículum corto se lee mejor.'))}</p>` : ''}<p>${esc(t('Revisá cada campo: la lectura es automática y puede equivocarse.'))}</p><div class="row" style="gap:8px"><a class="btn btn-dark btn-sm" href="#cv-vacancias">${esc(t('Ver vacancias para vos'))}</a><button class="btn btn-line btn-sm" type="button" data-deshacer>${esc(t('Deshacer'))}</button></div>`;
+    });
+    buscarVacancias();
+  } catch (e) { motivo = MOTIVO[e?.motivo] ? e.motivo : /import|fetch|load/i.test(e?.message || '') ? 'red' : 'roto'; }
+  if (!vale()) return;
+  if (motivo) mostrar(() => `<p class="cv-error">${esc(t(MOTIVO[motivo]))}</p>`);
+  zona.classList.remove('leyendo');
+}
+archivo.addEventListener('change', () => { const f = archivo.files[0]; subir(f); archivo.value = ''; });
+zona.addEventListener('click', (e) => { if (e.target.closest('[data-deshacer]') && antes) { poner(antes); pintar(); limpiarLectura(); toast(t('Volvimos a lo que tenías.')); } });
+for (const ev of ['dragenter', 'dragover']) zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('encima'); });
+for (const ev of ['dragleave', 'drop']) zona.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' || !zona.contains(e.relatedTarget)) zona.classList.remove('encima'); });
+zona.addEventListener('drop', (e) => subir(e.dataTransfer?.files?.[0]));
+
+// ---------- vacancias para el perfil ----------
+// Se piden todas las abiertas, iguales para cualquiera, y se comparan acá: el sitio no se entera de qué dice el currículum.
+let todas = null, hallazgos = null;   // hallazgos: { lista, ciudad } | 'cargando' | 'error' | 'falta'
+function traerVacancias() {
+  return (todas ??= (async () => {
+    const out = [];
+    for (;;) { const { rows, total } = await listJobs({ limit: 1000, offset: out.length }); out.push(...rows); if (!rows.length || out.length >= total) return out; }
+  })().catch((e) => { todas = null; throw e; }));
+}
+const cerca = $('#cv-cerca'), listaVac = $('#cv-lista');
+async function buscarVacancias() {
+  const mio = turno; hallazgos = 'cargando'; pintarVacancias();
+  try {
+    const [jobs, py] = await Promise.all([traerVacancias(), loadCities()]);
+    if (mio !== turno) return;
+    const depto = new Map(py.ALL.map((c) => [c.key, c.dept === py.CAPITAL ? 'Central' : c.dept])),   // Asunción y Central son una sola zona para ir a trabajar
+       clave = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), d = leer();
+    const ciudad = py.ALL.find((c) => c.key === clave(d.ciudad))?.name || '';
+    const lista = recomendar(d, jobs, { deptoDe: (c) => depto.get(clave(c)) || null, cerca: !!ciudad && cerca.querySelector('input').checked });
+    const falta = !d.cargo.trim() && !d.exp.length && !d.est.length && !d.habilidades.trim() && !d.perfil.trim();
+    hallazgos = falta ? 'falta' : { lista, ciudad };
+  } catch { hallazgos = 'error'; }
+  pintarVacancias();
+}
+function pintarVacancias() {
+  const h = hallazgos, hay = h && typeof h === 'object';
+  cerca.hidden = !(hay && h.ciudad);
+  if (hay && h.ciudad) cerca.querySelector('span').textContent = `${t('Solo cerca de')} ${h.ciudad} ${t('o remotas')}`;
+  if (!h) { listaVac.innerHTML = ''; return; }
+  if (!hay) { listaVac.innerHTML = `<p class="muted">${esc(t({ cargando: 'Buscando vacancias…', error: 'No pudimos traer las vacancias. Revisá tu conexión y probá de nuevo.', falta: 'Completá al menos el cargo que buscás o subí tu currículum.' }[h]))}</p>`; return; }
+  const pie = `<p class="row" style="gap:10px;margin:16px 0 0"><a class="btn btn-line" href="vacancias.html" target="_blank">${esc(t('Ver todas las vacancias'))}</a><a class="btn btn-line" href="boletin.html" target="_blank">${esc(t('Avisarme cuando haya nuevas'))}</a></p>`;
+  if (!h.lista.length) { listaVac.innerHTML = `<p>${esc(t('Hoy no encontramos vacancias que se parezcan a tu perfil. Probá con otro cargo o pedí que te avisemos cuando aparezcan.'))}</p>${pie}`; return; }
+  const aviso = (a) => { const m = /^pide (\d+)$/.exec(a); return m ? `${t('Pide')} ${contar(+m[1], 'año de experiencia', 'años de experiencia')}` : t(a); };
+  listaVac.innerHTML = `<p class="muted">${esc(contar(h.lista.length, 'vacancia parecida a tu perfil', 'vacancias parecidas a tu perfil'))}. ${esc(t('Es una sugerencia automática: leé cada anuncio antes de postularte.'))}</p>${h.lista.map(({ j, mucho, motivos, avisos, lugar }) => `<div class="cv-vac">${jobCard(j, '', t)}<p class="cv-motivo"><span class="tag ${mucho ? 'tag-ok' : ''}">${esc(t(mucho ? 'Coincide mucho' : 'Coincide en parte'))}</span>${motivos.length ? `<span>${esc(t('Por tu perfil en'))} ${esc(motivos.map((m) => t(m)).join(', '))}</span>` : ''}${lugar ? `<span>${esc(t(lugar === 'ciudad' ? 'En tu ciudad' : 'Cerca de tu ciudad'))}</span>` : ''}${avisos.map((a) => `<span class="cv-aviso">${esc(aviso(a))}</span>`).join('')}</p></div>`).join('')}${pie}`;
+  // En otra pestaña: al volver, el currículum sigue como estaba.
+  listaVac.querySelectorAll('a.job-card').forEach((a) => { a.target = '_blank'; });
+}
+$('#cv-buscar-vac').addEventListener('click', buscarVacancias);
+cerca.querySelector('input').addEventListener('change', buscarVacancias);
+document.addEventListener('langchange', () => { if (ver) mostrar(ver); pintarVacancias(); });
