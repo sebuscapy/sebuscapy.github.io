@@ -1,4 +1,5 @@
 // Painel da equipe (em português)
+import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import './noframe.js';
 import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
@@ -86,15 +87,6 @@ function tagDnit(d) {
   return `<span class="tag ${ativo && d.parecido ? 'tag-ok' : ativo ? 'tag-warn' : 'tag-orange'}">DNIT: ${esc(d.nombre)}, ${esc(ESTADO_RUC[d.estado] || d.estado)}${d.parecido ? '' : '. Nome diferente do cadastro'}</span>`;
 }
 
-// Por que a vaga está esperando.
-const motivos = (j) => [
-  j.companies && j.companies.status !== 'approved' ? 'Empresa ainda não aprovada' : '',
-  j.review_reason === 'edit' ? 'Alterada depois de publicada: confira o texto e o link' : '',
-  j.review_reason === 'link' ? 'Primeiras vagas desta empresa com link externo: abra com cuidado e confira' : '',
-  j.review_reason === 'first' ? 'Primeira vaga de uma empresa aprovada sozinha pelo e-mail corporativo: confira a empresa (RUC e site) e o texto. Depois de publicar esta, as próximas saem direto' : '',
-  j.flags?.length ? 'Palavras de risco: ' + j.flags.join(', ') : '',
-].filter(Boolean);
-
 const when = (d) => (d === 'infinity' ? 'em definitivo' : `até ${new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
 const punish = () => `<span data-so="gestor" style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
   <label class="f" style="font-size:13px;flex:0 1 220px">Suspender a empresa<select class="input" data-days><option value="0">Não suspender</option><option value="3">Por 3 dias</option><option value="7">Por 7 dias</option><option value="15">Por 15 dias</option><option value="30">Por 30 dias</option><option value="def">Em definitivo</option></select></label>
@@ -109,7 +101,7 @@ async function takeDown(button, card, jobId, status) {
     button.textContent = `Toque de novo para suspender ${days === 'def' ? 'em definitivo' : `por ${days} dias`}`;
     return false;
   }
-  await adminSetJob(jobId, { status, admin_note: why });
+  await adminSetJob(jobId, !why && card.dataset.nota ? { status } : { status, admin_note: why });
   const done = status === 'removed' ? 'Vaga retirada' : 'Vaga recusada';
   if (days === '0') toast(done);
   else toast((await adminSuspendCompanyOfJob(jobId, days === 'def' ? null : Number(days), why)) ? `${done} e empresa suspensa` : `${done} (não há empresa para suspender)`);
@@ -128,7 +120,7 @@ async function loadTaken() {
       <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:6px">
         <strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(c.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
         <span class="tags"><span class="tag ${j.status === 'removed' ? '' : 'tag-warn'}"${j.status === 'removed' ? ' style="background:#FEE2E2;color:#9A3412"' : ''}>${j.status === 'removed' ? 'Retirada' : 'Recusada'} em ${new Date(j.updated_at).toLocaleDateString('pt-BR')}</span>${susp ? `<span class="tag tag-violet">Empresa suspensa ${when(c.suspended_until)}</span>` : ''}</span>
-        ${j.admin_note ? `<span style="font-size:14px">Motivo informado: ${esc(j.admin_note)}</span>` : ''}
+        ${j.admin_note ? `<span style="font-size:14px">Motivo: ${esc(motivoRobo(j.admin_note) || j.admin_note)}</span>` : ''}
         ${j.reports.length ? `<span class="muted" style="font-size:13px">Denúncias: ${j.reports.length}. Motivo mais citado: ${esc(top || '')}</span>` : ''}
         <details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(j.description)}</p></details>
         ${j.company_id && c.status !== 'approved' ? '<span class="muted" style="font-size:13px">A conta desta empresa não está aprovada: a vaga volta para “Aprovações”, e não direto para o site.</span>' : ''}
@@ -478,12 +470,13 @@ async function loadAll() {
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-so="gestor" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-so="gestor" data-reject>Recusar</button></span></div>`;
   }).join('') : '<p class="muted">Nenhuma conta esperando aprovação.</p>';
-  $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" data-company="${j.company_id || ''}">
+  $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" ${motivoRobo(j.admin_note) ? 'data-nota="1" ' : ''}data-company="${j.company_id || ''}">
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
+      <span data-motivo style="font-size:14px;line-height:1.5;background:#FFF4E6;color:#9A3412;border-radius:8px;padding:8px 12px"><strong>Por que foi retida:</strong> ${esc(motivosRetida(j).join('. '))}.</span>
       <span style="font-size:14px;line-height:1.55;white-space:pre-line">${highlight(j.description, j.flags)}</span>
       ${j.requirements ? `<span style="font-size:14px;line-height:1.55;white-space:pre-line"><strong>Requisitos:</strong> ${highlight(j.requirements, j.flags)}</span>` : ''}
       <span style="font-size:13px;word-break:break-all">Candidatura: ${[j.apply_url ? `<a href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener noreferrer">${esc(j.apply_url)}</a>` : '', esc(j.apply_email || ''), j.apply_whatsapp ? `WhatsApp +${esc(j.apply_whatsapp)}` : ''].filter(Boolean).join(' · ')}</span>
-      <span style="font-size:13px;font-weight:600;color:#9A3412">${esc(motivos(j).join('. '))}</span></span>
+      ${j.source === 'daily' && /^https?:/i.test(j.source_url || '') ? `<span style="font-size:13px"><a href="${esc(safeHref(j.source_url))}" target="_blank" rel="noopener noreferrer">Abrir o anúncio original</a></span>` : ''}</span>
       ${punish()}<span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
   $('#denuncias').innerHTML = den.length ? den.map((r) => `<div class="card row" data-r="${r.job_id}">
       <span style="flex:0 0 auto;background:${r.total > 1 ? '#9A3412' : '#FFEDD5'};color:${r.total > 1 ? '#fff' : '#9A3412'};font-family:var(--display);font-weight:800;font-size:20px;border-radius:12px;width:52px;height:52px;display:flex;align-items:center;justify-content:center">${r.total}</span>

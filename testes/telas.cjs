@@ -239,6 +239,8 @@ const titulo = (t) => { secao = t; };
   await p.locator('#autos [data-auto-ok]').first().click(); await p.waitForTimeout(800);
   ok('«Está tudo certo» tira a empresa da lista e some a seção', !(await p.locator('#sec-autos').isVisible()));
   const retidas = await p.locator('#retidas [data-j]').count();
+  const porque = await p.locator('#retidas [data-motivo]').allTextContents();
+  ok('Toda vaga retida diz por que foi retida', porque.length === retidas && porque.every((x) => x.length > 45) && /pode não ser pago/.test(porque[0]) && /O anúncio pede a compra de um kit para começar\.$/.test(porque[1]) && /dinheiro.*«con costo»/.test(porque[2]), porque.join(' | '));
   const card = p.locator('#retidas [data-j]').first();
   await card.locator('[data-days]').selectOption('7');
   await card.locator('[data-refuse]').click(); await p.waitForTimeout(200);
