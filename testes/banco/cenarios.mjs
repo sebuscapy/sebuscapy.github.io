@@ -933,6 +933,22 @@ titulo('Painel: buscas, alertas, metas, lote e resumo');
   await sys('delete from jobs where id = any($1)', [[v1.id, v2.id, v3.id]]); await sys('delete from buscas');
 }
 
+// ---------------------------------------------------------------- motivo das vagas retidas
+titulo('Motivo das vagas retidas');
+{
+  const poe = (status, nota, desc = 'Atención al público y manejo de caja.') => sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, status, expires_at, apply_url, admin_note)
+    values ('daily', 'Fonte', 'https://f.py/' || gen_random_uuid(), 'Cajero', 'Ventas', 'Luque', 'presencial', $3, $1, now() + interval '9 days', 'https://f.py/x', $2) returning id, status, flags`, [status, nota, desc]);
+  ok('Reter sem motivo é recusado', /sem motivo/.test((await poe('review', null)).erro || '') && /sem motivo/.test((await poe('review', 'claude: ')).erro || ''));
+  const a = await poe('review', 'claude: o anúncio pede a compra de um kit');
+  ok('Reter com motivo funciona', a.rows?.[0]?.status === 'review', a.erro);
+  const b = await poe('review', null, 'Curso con costo de inscripción que se paga antes.');
+  ok('Palavra de risco já explica a retenção', b.rows?.[0]?.status === 'review' && b.rows[0].flags.length > 0, b.erro);
+  const d = (await poe('published', null)).rows?.[0]?.id;
+  ok('Tirar do ar para revisão também pede motivo', /sem motivo/.test((await sys(`update jobs set status = 'review' where id = $1`, [d])).erro || '') && !(await sys(`update jobs set status = 'review', admin_note = 'robô: el trabajo puede no pagarse' where id = $1`, [d])).erro);
+  ok('A equipe publica a vaga retida normalmente', !(await como(SUPER, `update jobs set status = 'published' where id = $1`, [d])).erro);
+  await sys('delete from jobs where id = any($1)', [[a.rows?.[0]?.id, b.rows?.[0]?.id, d].filter(Boolean)]);
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';
