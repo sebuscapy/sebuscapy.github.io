@@ -26,6 +26,7 @@ export const placeName = (city) => (city === SIN_CIUDAD ? 'Paraguay' : city);
 export const esPublica = (j) => (j.source ? j.source === 'daily' : !j.verified);
 export const soloRemota = (j) => j.modality === 'remoto' && esPublica(j);
 export const jobPlace = (j, t = id) => (soloRemota(j) ? t('Remoto') : cityLabel(j.city, t));
+export const jobText = (j) => (soloRemota(j) ? j.description.replace(` en ${j.city}, con trabajo remoto`, ', con trabajo remoto') : j.description);
 // «Vendedor en Luque», «Diseñador (remoto)»
 export const titleWithPlace = (j) => (soloRemota(j) ? (/remot[oea]/i.test(j.title) ? j.title : `${j.title} (remoto)`) : `${j.title} en ${placeName(j.city)}`);
 // Si el aviso original no dice el salario no se puede afirmar que sea «a convenir».
@@ -219,7 +220,7 @@ export function jobPageBody(j, root, rosette = '') {
   <article class="panel">
     <div class="tags"><span class="tag">${I(j.area)}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${I('Pide portugués')}</span>` : ''}${j.verified ? `<span class="tag tag-ok">✓ ${I('Publicada por la empresa')}</span>` : `<span class="tag tag-orange">${I('Vacancia pública reunida por Se Busca PY')}</span>`}</div>
     <h2>${I('Sobre el puesto')}</h2>
-    <div class="prose">${esc(soloRemota(j) ? j.description.replace(` en ${j.city}, con trabajo remoto`, ', con trabajo remoto') : j.description)}</div>
+    <div class="prose">${esc(jobText(j))}</div>
     ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
     ${doc ? `<h2>${I('Documentos')}</h2><div class="docs-box">${ICO(P_DOC, '#0C6B7A')}<span style="display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.55"><strong>${I(doc.long)}</strong><a href="${root}guia.html?situacion=ext" style="font-weight:600">${I('Qué documentos necesitás')}</a></span></div>` : ''}
     <h2>${I('Cómo postularse')}</h2>

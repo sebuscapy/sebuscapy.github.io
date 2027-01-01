@@ -7,7 +7,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
 import { renderOgImages } from './og.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,7 +151,7 @@ for (const j of jobs) {
   const url = `${SITE}/vacancia/${j.slug}/`;
   const company = j.confidential ? 'Empresa confidencial' : (j.company_name || '');
   const conLugar = titleWithPlace(j);
-  const descr = `${conLugar}${company ? ` (${company})` : ''}. ${j.description.replace(/\s+/g, ' ').slice(0, 140)}`;
+  const descr = `${conLugar}${company ? ` (${company})` : ''}. ${jobText(j).replace(/\s+/g, ' ').slice(0, 140)}`;
   // Todo se reemplaza en una sola pasada y con una función: así el texto que escribe la empresa nunca se vuelve a
   // interpretar como marcador ({{...}}) ni como patrón de reemplazo ($`, $&).
   const values = {
