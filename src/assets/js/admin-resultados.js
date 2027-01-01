@@ -97,12 +97,14 @@ function destaques(r) {
   if (o && t.visitas >= 20) out.push(`${ORIGEM[o.origem] || o.origem} é a origem identificada que mais traz gente: ${num(o.n)} visitas, ${pct(o.n, t.visitas)} do total.`);
   const g = r.origens.find((x) => x.origem === 'google')?.n || 0;
   if (t.visitas >= 50 && g / t.visitas < 0.05) out.push(`O Google ainda traz pouca gente: ${plural(g, 'visita', 'visitas')}.`);
-  const falta = r.cidades.filter((c) => c.nome !== 'Remoto' && c.cliques >= 3 && c.no_ar < 5).sort((a, b) => b.cliques - a.cliques)[0];
+  const falta = r.cidades.filter((c) => !['Remoto', 'Ciudad no informada'].includes(c.nome) && c.cliques >= 3 && c.no_ar < 5).sort((a, b) => b.cliques - a.cliques)[0];
   if (falta) out.push(`${falta.nome} tem procura e pouca oferta: ${num(falta.cliques)} cliques e ${plural(falta.no_ar, 'vaga no ar', 'vagas no ar')}. Vale buscar mais vagas lá.`);
   const f = r.fontes.filter((x) => x.leituras >= 20 && x.cliques <= x.leituras).sort((a, b) => b.cliques / b.leituras - a.cliques / a.leituras)[0];
   if (f?.cliques) out.push(`Fonte com melhor resposta: ${f.nome}, com ${taxa(f)} cliques a cada 100 leituras.`);
   const sc = semClique(r).length;
   if (sc) out.push(`${plural(sc, 'vaga no ar foi lida', 'vagas no ar foram lidas')} 3 vezes ou mais sem nenhum clique: confira o texto e o link.`);
+  const lidas = r.vagas.filter((v) => v.no_ar && v.leituras).length;
+  if (r.agora.no_ar >= 20 && lidas < r.agora.no_ar) out.push(`${num(r.agora.no_ar - lidas)} das ${num(r.agora.no_ar)} vagas no ar não tiveram nenhuma leitura no período.`);
   if (r.agora.vencem_3d) out.push(`${plural(r.agora.vencem_3d, 'vaga vence', 'vagas vencem')} nos próximos 3 dias.`);
   return out;
 }
