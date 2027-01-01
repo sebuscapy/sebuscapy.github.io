@@ -407,3 +407,56 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 .calc-fila dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}
 .calc-fila.fuerte{border-top:0;padding-top:0}.calc-fila.fuerte dt{font-weight:700}.calc-fila.fuerte dd{font-family:var(--display);font-size:26px;font-weight:800}
 .calc-notas{grid-column:1/-1;max-width:760px;line-height:1.6}.calc-notas li{margin-bottom:8px}.calc-notas .btn{margin:0 8px 8px 0}
+
+/* Preguntas de la empresa en la vacancia */
+.preguntas{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:16px;line-height:1.5}
+
+/* Retrato del mercado */
+.mercado{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:18px;align-items:start}
+.mercado-caja{padding:22px}.mercado-caja h2{font-size:21px;font-weight:800;margin:0 0 14px}.mercado-caja>p{margin:12px 0 0;font-size:13px}
+.barras{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:15px}
+.barras li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:baseline}
+.b-nom{overflow-wrap:anywhere}.b-nom a{font-weight:600}
+.b-pista{grid-column:1/-1;grid-row:2;height:8px;border-radius:99px;background:var(--ground);overflow:hidden}
+.b-pista i{display:block;height:100%;border-radius:99px;background:#0C8599}
+
+/* Creador de currículum */
+.cv-crear{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:24px;align-items:start}
+.cv-crear .form{padding:clamp(18px,3vw,28px)}
+.cv-crear fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.cv-crear fieldset>.btn{align-self:flex-start}.cv-crear fieldset>p{margin:0;font-size:14px}
+.cv-crear legend{font-family:var(--display);font-weight:800;font-size:20px;padding:0;margin-bottom:8px}
+.cv-fila{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+.cv-fila .ancho{grid-column:1/-1}.cv-fila .btn{justify-self:start}.cv-fila .input{min-width:0;width:100%}
+.cv-vista{min-width:0;position:sticky;top:86px}
+@media (max-width:900px){.cv-vista{position:static}}
+#cv-hoja{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 30px rgba(16,32,74,.10);padding:clamp(22px,4vw,44px);font-size:14px;line-height:1.5;color:#1F2937;overflow-wrap:anywhere}
+#cv-hoja header{border-bottom:2px solid #10204A;padding-bottom:12px;margin-bottom:16px}
+#cv-hoja h1{font-size:28px;font-weight:800;line-height:1.1;color:#10204A}
+#cv-hoja h2{font-size:14px;font-weight:800;color:#10204A;margin:0 0 6px;padding-bottom:3px;border-bottom:1px solid #D5DBEA}
+#cv-hoja section{margin-top:16px}#cv-hoja p{margin:0 0 4px}
+#cv-hoja ul{margin:4px 0 0;padding-left:18px}#cv-hoja .cv-dos{columns:2;column-gap:28px}
+.cv-cargo{font-size:16px;font-weight:600;color:#3D4760}.cv-contacto{font-size:13px;color:#3D4760}
+.cv-item{margin-bottom:10px;break-inside:avoid}.cv-cab{display:flex;justify-content:space-between;gap:14px}.cv-cab span{white-space:nowrap;color:#5B6478;font-size:13px}.cv-lugar{color:#3D4760}
+.cv-vacio{color:#5B6478}
+@media print{
+  @page{size:A4;margin:16mm}
+  .pag-cv>*:not(main),.pag-cv .no-print,.pag-cv [class^="chat-"],.pag-cv .toast{display:none!important}
+  .pag-cv,.pag-cv main{background:#fff;padding:0;margin:0}
+  .pag-cv .cv-crear{display:block;padding:0!important;max-width:none}
+  .pag-cv .cv-vista{position:static}
+  #cv-hoja{border:0;box-shadow:none;padding:0;border-radius:0}
+  #cv-hoja h2{break-after:avoid}
+}
+
+/* Modelos de carta y entrevista */
+.carta{white-space:pre-wrap;background:var(--ground);border-radius:12px;padding:16px;margin:12px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.acordeon details{border-top:1px solid var(--line);padding:12px 0}.acordeon summary{cursor:pointer;font-weight:700;font-size:17px;min-height:32px}
+.acordeon ul,.acordeon ol{margin:10px 0 0;padding-left:20px;line-height:1.65}.acordeon li{margin-bottom:6px}
+.texto-guia h2{font-size:26px;font-weight:800;margin:0 0 10px}.texto-guia h3{font-size:19px;font-weight:700;margin:18px 0 6px}
+.texto-guia section{padding:clamp(20px,3.5vw,32px)}.texto-guia section>p,.texto-guia section>ul{line-height:1.65;font-size:16px}
+.texto-guia section>ul li{margin-bottom:8px}
+
+/* Avisos: por correo o en el celular */
+.via{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.via h3{font-size:19px;font-weight:800}.via p{margin:0;font-size:14px;line-height:1.55}

@@ -14,6 +14,8 @@
   // Si es una vacancia recién publicada (todavía sin página propia), la armamos aquí.
   if (/\/vacancia\/[^/]+\/?$/.test(location.pathname)) {
     import('{{root}}assets/js/vacancia.js');
+  } else if (/\/empresas\/[^/]+\/?$/.test(location.pathname)) {   // la empresa ya no tiene página: se busca por su nombre
+    location.replace('{{root}}vacancias.html?q=' + encodeURIComponent(decodeURIComponent(location.pathname.match(/\/empresas\/([^/]+)/)[1]).replace(/-/g, ' ')));
   } else if (/\/trabajo\/./.test(location.pathname)) {
     import('{{root}}assets/js/trabajo.js');
   } else {

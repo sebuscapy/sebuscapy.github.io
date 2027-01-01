@@ -5,7 +5,7 @@ import { jobCard, AREAS, SIN_CIUDAD, cityLabel, companyLabel, jobPlace } from '.
 import { mias, mia, marcar, quitar, ocultas, ocultar, mostrar } from './mis.js';
 import { cityCombobox, loadCities, matchCities, citiesFromChoice } from './cities.js';
 import { t, applyI18n } from './i18n.js';
-import { $, $$, esc, debounce, toast } from './lib.js';
+import { $, $$, esc, debounce, toast, storage } from './lib.js';
 
 boot({ page: 'vacancias' });
 const P = new URLSearchParams(location.search);
@@ -16,6 +16,7 @@ const state = {
   areas: P.getAll('area'),
   modality: P.getAll('mod'),
   docs: P.getAll('doc'),
+  jornada: P.getAll('jor'),
   pt: P.has('pt'),
   dias: ['1', '3', '7'].includes(P.get('dias')) ? +P.get('dias') : 0,
   empresa: P.get('empresa') || '',   // llega desde «Empresas con más vacancias»
@@ -33,6 +34,7 @@ const combo = await cityCombobox(cityInput, { root: '', onPick: (it) => { state.
 $('#f-areas').innerHTML = AREAS.map((a) => `<label class="check"><input type="checkbox" name="area" value="${esc(a)}" ${state.areas.includes(a) ? 'checked' : ''}><span data-i18n>${esc(a)}</span></label>`).join('');
 $$('input[name=mod]').forEach((i) => { i.checked = state.modality.includes(i.value); });
 $$('input[name=doc]').forEach((i) => { i.checked = state.docs.includes(i.value); });
+$$('input[name=jor]').forEach((i) => { i.checked = state.jornada.includes(i.value); });
 $('input[name=pt]').checked = state.pt;
 const marcarDias = () => $$('input[name=dias]').forEach((i) => { i.checked = i.value === String(state.dias || ''); });
 marcarDias();
@@ -45,6 +47,15 @@ counts().then((c) => {
   $$('#filtros fieldset').forEach((f) => { const l = [...f.querySelectorAll('input[name=pt], input[name=doc]')]; if (l.length && l.every((i) => i.closest('label').hidden)) f.hidden = true; });
 }).catch(() => {});
 
+// La última búsqueda con palabra, ciudad o área queda en este navegador y se ofrece al volver sin filtros.
+const ULTIMA = 'sebuscapy-ultima', entro = [...P.keys()].some((k) => k !== 'demo' && k !== 'lang' && !k.startsWith('utm_'));
+const anterior = storage(ULTIMA) || '';
+function etiqueta(qs) { const p = new URLSearchParams(qs), c = p.getAll('c'), a = p.getAll('area'); return [p.get('q'), c.length > 2 ? `${c.length} ${t('ciudades')}` : c.map((x) => (x === 'Remoto' ? t('Remoto') : cityLabel(x, t))).join(', '), a.length > 2 ? `${a.length} ${t('áreas')}` : a.map((x) => t(x)).join(', ')].filter(Boolean).join(' · '); }
+function recordar(p) {
+  if (p.has('q') || p.has('c') || p.has('area')) storage(ULTIMA, String(p));
+  const a = $('#ultima'), ver = !entro && !String(p) && etiqueta(anterior);
+  a.hidden = !ver; if (ver) { a.href = `vacancias.html?${anterior}`; a.textContent = `${t('Tu última búsqueda')}: ${ver}`; }
+}
 function syncUrl() {
   const p = new URLSearchParams();
   if (state.q) p.set('q', state.q);
@@ -52,10 +63,12 @@ function syncUrl() {
   state.areas.forEach((a) => p.append('area', a));
   state.modality.forEach((m) => p.append('mod', m));
   state.docs.forEach((d) => p.append('doc', d));
+  state.jornada.forEach((d) => p.append('jor', d));
   if (state.pt) p.set('pt', '1');
   if (state.dias) p.set('dias', state.dias);
   if (state.empresa) p.set('empresa', state.empresa);
   history.replaceState(null, '', 'vacancias.html' + (p.toString() ? '?' + p : ''));
+  recordar(p);
 }
 
 // Filtro de ciudades: seleccionadas, búsqueda y lista por departamento
@@ -91,11 +104,12 @@ $('#filtros').addEventListener('change', (e) => {
   state.areas = $$('input[name=area]:checked').map((i) => i.value);
   state.modality = $$('input[name=mod]:checked').map((i) => i.value);
   state.docs = $$('input[name=doc]:checked').map((i) => i.value);
+  state.jornada = $$('input[name=jor]:checked').map((i) => i.value);
   state.pt = $('input[name=pt]').checked;
   state.dias = +$('input[name=dias]:checked').value;
   run();
 });
-$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], pt: false, dias: 0, empresa: '' }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); marcarDias(); run(); });
+$('#limpiar').addEventListener('click', () => { Object.assign(state, { q: '', cities: [], areas: [], modality: [], docs: [], jornada: [], pt: false, dias: 0, empresa: '' }); form.q.value = ''; cityInput.value = ''; $$('#filtros input[type=checkbox]').forEach((i) => { i.checked = false; }); marcarDias(); run(); });
 form.addEventListener('submit', (e) => {
   e.preventDefault(); state.q = form.q.value.trim();
   const v = combo.value(); if (cityInput.value.trim()) state.cities = citiesFromChoice(py, v.kind, v.value);
@@ -111,7 +125,7 @@ function anotarBusca(total) {
   clearTimeout(espera);
   const ciudad = state.cities.length === 1 ? state.cities[0] : '', clave = `${state.q.toLowerCase()}|${ciudad}`;
   // Con otros filtros puestos, «sin resultados» no dice que falten vacancias de esa búsqueda.
-  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
+  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.jornada.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
   espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total); }, 1500);
 }
 let last = [];

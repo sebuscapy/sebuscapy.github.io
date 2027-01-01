@@ -962,6 +962,34 @@ titulo('Motivo das vagas retidas');
   await sys('delete from jobs where id = any($1)', [[a.rows?.[0]?.id, b.rows?.[0]?.id, d].filter(Boolean)]);
 }
 
+// ---------------------------------------------------------------- jornada, perguntas, denúncias e avisos no celular
+titulo('Jornada, perguntas e avisos no celular');
+{
+  const em = await cadastrar('rh@jornada.test', 'Jornada S.A.', '80044444-4'), comp = await um(em, 'select * from companies where owner = auth.uid()');
+  await como(SUPER, `update companies set status = 'approved', auto_hold = false where id = $1`, [comp.id]);
+  const v = (await publicar(em, comp.id, { jornada: 'medio', preguntas: ['¿Tenés movilidad propia?'] })).rows?.[0];
+  const pub = await um(anon, 'select jornada, preguntas from public_jobs where id = $1', [v?.id]);
+  ok('Jornada e perguntas aparecem no site', v?.status === 'published' && pub?.jornada === 'medio' && pub.preguntas?.length === 1, JSON.stringify(pub));
+  ok('Jornada inventada, 4 perguntas ou pergunta longa são recusadas', !!(await publicar(em, comp.id, { jornada: 'x' })).erro && !!(await publicar(em, comp.id, { preguntas: ['¿Uno uno?', '¿Dos dos?', '¿Tres?', '¿Cuatro?'] })).erro && !!(await publicar(em, comp.id, { preguntas: ['a'.repeat(151)] })).erro);
+  ok('Pergunta que fala em pagamento retém a vaga', (await publicar(em, comp.id, { preguntas: ['¿Podés pagar el curso de capacitación?'] })).rows?.[0]?.status === 'review');
+  await como(em, `update jobs set preguntas = array['¿Otra pregunta nueva?'] where id = $1`, [v.id]);
+  ok('Mudar perguntas de vaga publicada passa por revisão', (await um(em, 'select status, review_reason r from jobs where id = $1', [v.id]))?.r === 'edit');
+  const robo = async (t, desc) => (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, status, expires_at, apply_url) values ('daily', 'Fonte', 'https://f.py/' || gen_random_uuid(), $1, 'Ventas', 'Luque', 'presencial', $2, 'published', now() + interval '9 days', 'https://f.py/x') returning id, jornada`, [t, desc])).rows?.[0];
+  const r1 = await robo('Cajero', 'El puesto es de medio tiempo en el local.'), r2 = await robo('Cajero 2', 'Jornada a tiempo parcial o completo según acuerdo.'), r3 = await robo('Cajero 3', 'Trabajo de tiempo completo en el local.');
+  ok('A jornada sai do texto do anúncio; na dúvida fica vazia', r1?.jornada === 'medio' && r2?.jornada === null && r3?.jornada === 'completo', JSON.stringify([r1, r2, r3]));
+  ok('Denúncia «já fechou» e «dados errados» entram; motivo 7 não', !(await como(anon, 'insert into reports (job_id, reason) values ($1, 5)', [r1.id])).erro && !(await como(anon, 'insert into reports (job_id, reason) values ($1, 6)', [r1.id])).erro && !!(await como(anon, 'insert into reports (job_id, reason) values ($1, 7)', [r1.id])).erro);
+  const ep = 'https://fcm.googleapis.com/fcm/send/abc', p256 = 'B'.repeat(87), au = 'a'.repeat(22);
+  const ins = (e, pal = '') => como(anon, `select push_inscrever($1, $2, $3, array['Luque', 'Inventada'], array['Ventas'], $4, 'pt') x`, [e, p256, au, pal]);
+  ok('Ativar avisos e repetir não duplica', (await ins(ep)).rows?.[0]?.x === 'ok' && (await ins(ep, 'cajero')).rows?.[0]?.x === 'ok' && (await um(null, 'select count(*)::int n, min(palavra) p, min(cidades::text) c from push_inscritos'))?.n === 1);
+  ok('Endereço fora dos serviços dos navegadores é recusado', !!(await ins('https://malo.example/x')).erro && !!(await ins('https://fcm.googleapis.com.malo.py/x')).erro && !!(await ins('http://localhost/x')).erro);
+  ok('Visitante não lê inscrições nem a chave privada', !!(await como(anon, 'select * from push_inscritos')).erro && !!(await como(anon, 'select * from agendador.push_chaves')).erro && !(await como(anon, 'select push_chave()')).erro);
+  ok('Sem vaga nova não chama o envio', (await um(null, 'select agendador.push_verificar() x'))?.x === null);
+  await sys(`update push_inscritos set visto_ate = now() - interval '1 day'`);
+  ok('Com vaga nova chama o envio', (await um(null, 'select agendador.push_verificar() x'))?.x === 'push');
+  ok('Desativar apaga a inscrição', (await como(anon, 'select push_sair($1) x', [ep])).rows?.[0]?.x === 'ok' && (await um(null, 'select count(*)::int n from push_inscritos'))?.n === 0);
+  await sys('delete from jobs where id = any($1)', [[r1.id, r2.id, r3.id]]); await sys('delete from auth.users where id = $1', [em.id]);
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';

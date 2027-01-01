@@ -24,6 +24,13 @@ function sessionLinks() {
   });
 }
 
+// Instalar como aplicación: el botón aparece solo cuando el navegador lo permite.
+let instalador = null;
+const verInstalar = () => document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = !instalador; });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalador = e; verInstalar(); });
+addEventListener('appinstalled', () => { instalador = null; verInstalar(); });
+document.addEventListener('click', (e) => { if (!e.target.closest?.('[data-instalar]') || !instalador) return; const i = instalador; instalador = null; i.prompt(); verInstalar(); });
+
 export function boot({ page } = {}) {
   sessionLinks();
   initLang();

@@ -7,6 +7,7 @@ import { t, lang } from './i18n.js';
 import { toast } from './lib.js';
 import { AREAS } from './job-view.js';
 import { loadCities } from './cities.js';
+import { iniciarAvisos } from './avisos.js';
 import { newsletterInscrever, newsletterConfirmar, newsletterSair, newsletterPreferencias, newsletterAtualizar } from './api.js';
 
 boot({ page: 'boletin' });
@@ -94,7 +95,7 @@ async function mudar() {
   if (!p) { msg(esc(t('Este enlace ya no es válido. Podés suscribirte de nuevo.')), 'warn'); await montarOpcoes(); form.addEventListener('submit', inscrever); return; }
   await montarOpcoes(p.cidades || [], p.areas || []);
   $('#boletin-titulo').textContent = t('Tus filtros del boletín'); form.palavra.value = p.palavra || '';
-  $('#boletin-campo-email').hidden = true; form.email.required = false;
+  $('#boletin-campo-email').hidden = true; $('#via-push').hidden = true; form.email.required = false;
   form.querySelector(`input[name=lang][value="${p.lang === 'pt' ? 'pt' : 'es'}"]`).checked = true;
   $('#boletin-enviar').textContent = t('Guardar cambios');
   $('#boletin-letra').hidden = true;
@@ -109,6 +110,7 @@ async function mudar() {
   });
 }
 
+if (!TOKEN) iniciarAvisos($('#avisos'), () => ({ palavra: form.palavra.value.trim(), cidades: marcados('cidade'), areas: marcados('area') }));
 if (TOKEN && q.has('confirmar')) confirmar();
 else if (TOKEN && q.has('salir')) sair();
 else if (TOKEN && q.has('cambiar')) mudar();

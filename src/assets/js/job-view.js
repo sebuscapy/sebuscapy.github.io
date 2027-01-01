@@ -6,6 +6,7 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const id = (s) => s;
 
 export const MODALITY = { presencial: 'Presencial', hibrido: 'Híbrido', remoto: 'Remoto' };
+export const JORNADA = { completo: 'Tiempo completo', medio: 'Medio tiempo', temporal: 'Temporal o por temporada', pasantia: 'Pasantía' };
 export const DOCS = {
   acepta_extranjeros: { label: 'Acepta extranjeros', long: 'Acepta extranjeros con radicación en trámite', cls: 'tag-teal' },
   ayuda_tramites: { label: 'Ayuda con trámites', long: 'La empresa ayuda con los trámites de residencia', cls: 'tag-violet' },
@@ -89,6 +90,8 @@ export function companySlug(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'empresa';
 }
 export const hasCompanyPage = (j) => !!(j.verified && !j.confidential && j.company_name);
+// Empresas de otras fuentes con tres vacancias o más: también tienen página, con el aviso de que no es la oficial.
+export const tienePagina = (j) => hasCompanyPage(j) || !!j.pagina_empresa;
 export function companyUrl(name, root = '') { return `${root}empresas/${companySlug(name)}/`; }
 
 export function jobRow(j, root = '', t = id) {
@@ -103,7 +106,7 @@ export function jobCard(j, root = '', t = id) {
   const doc = DOCS[j.documents];
   return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
     <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
-      <span class="meta"><span>${esc(jobPlace(j, t))}</span>${soloRemota(j) ? '' : `<span>${esc(t(MODALITY[j.modality]))}</span>`}<span>${esc(j.salary ? salaryLabel(j.salary, t) : t(noSalary(j)))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="meta"><span>${esc(jobPlace(j, t))}</span>${soloRemota(j) ? '' : `<span>${esc(t(MODALITY[j.modality]))}</span>`}${JORNADA[j.jornada] ? `<span>${esc(t(JORNADA[j.jornada]))}</span>` : ''}<span>${esc(j.salary ? salaryLabel(j.salary, t) : t(noSalary(j)))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
       <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
@@ -131,7 +134,10 @@ export const ciudadUrl = (city, root = '') => `${root}trabajo/${companySlug(city
 export const areaUrl = (area, root = '') => `${root}trabajo/area/${companySlug(area)}/`;
 
 const subjectOf = (j) => `Postulación: ${j.title} (vía Se Busca PY)`;
-const mailHref = (j) => `mailto:${encodeURIComponent(j.apply_email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subjectOf(j))}`;
+// Si la empresa dejó preguntas, el mensaje sale armado con ellas para que la persona solo complete las respuestas.
+const preguntas = (j) => (Array.isArray(j.preguntas) ? j.preguntas.filter(Boolean).slice(0, 3) : []);
+export const mensajePostulacion = (j) => (preguntas(j).length ? `Hola, me postulo al puesto de «${j.title}», que vi en Se Busca PY.\n\n${preguntas(j).map((p, i) => `${i + 1}. ${p}\nR: `).join('\n\n')}\n\nMi nombre: ` : '');
+const mailHref = (j) => `mailto:${encodeURIComponent(j.apply_email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subjectOf(j))}${preguntas(j).length ? `&body=${encodeURIComponent(mensajePostulacion(j).replace(/\n/g, '\r\n'))}` : ''}`;
 export function isLinkedIn(url) {
   try { return /(^|\.)linkedin\.com$/i.test(new URL(url).hostname); } catch { return false; }
 }
@@ -148,7 +154,7 @@ export function waNumber(phone) {
   return /^[1-9]\d{10,14}$/.test(d) ? d : null;
 }
 export const waLink = (phone) => { const n = waNumber(phone); return n ? `https://wa.me/${n}` : null; };
-const waHref = (j) => (j.apply_whatsapp ? `https://wa.me/${j.apply_whatsapp}` : null);
+const waHref = (j) => (j.apply_whatsapp ? `https://wa.me/${j.apply_whatsapp}${preguntas(j).length ? `?text=${encodeURIComponent(mensajePostulacion(j))}` : ''}` : null);
 // Solo WhatsApp (o un enlace wa.me): la página explica cómo escribir.
 const soloWhatsApp = (j) => !j.apply_email && (!j.apply_url ? !!j.apply_whatsapp : isWhatsApp(j.apply_url));
 const applyLabel = (j) => (isWhatsApp(j.apply_url) ? 'Postularme por WhatsApp' : isLinkedIn(j.apply_url) ? 'Postularme en LinkedIn' : esPublica(j) ? 'Ver el anuncio y postularme' : 'Postularme en el sitio de la empresa');
@@ -158,11 +164,11 @@ export function applyHref(j) { return j.apply_email ? mailHref(j) : j.apply_url 
 // Ventana «Postularme»: muestra el correo de la empresa y, si lo hay, el enlace de LinkedIn o de su sitio.
 function applyDialog(j, company) {
   if (!j.apply_email) return '';
-  const to = encodeURIComponent(j.apply_email), su = encodeURIComponent(subjectOf(j));
+  const to = encodeURIComponent(j.apply_email), su = encodeURIComponent(subjectOf(j)), cu = preguntas(j).length ? `&body=${encodeURIComponent(mensajePostulacion(j))}` : '';
   const webmail = [
-    ['mail-gmail', 'Abrir en Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${su}`],
-    ['', 'Abrir en Outlook.com', `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${su}`],
-    ['', 'Abrir en Yahoo Mail', `https://compose.mail.yahoo.com/?to=${to}&subject=${su}`],
+    ['mail-gmail', 'Abrir en Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${su}${cu}`],
+    ['', 'Abrir en Outlook.com', `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${su}${cu}`],
+    ['', 'Abrir en Yahoo Mail', `https://compose.mail.yahoo.com/?to=${to}&subject=${su}${cu}`],
   ];
   return `<dialog id="d-postular" aria-labelledby="t-postular" style="width:min(520px,92vw);border:0;border-radius:18px;padding:24px;color:#10204A">
   <div style="display:flex;flex-direction:column;gap:14px">
@@ -198,13 +204,14 @@ export function jobJsonLd(j, siteUrl) {
     directApply: false,
     url: `${siteUrl}/vacancia/${j.slug}/`,
   };
+  if (JORNADA[j.jornada]) data.employmentType = { completo: 'FULL_TIME', medio: 'PART_TIME', temporal: 'TEMPORARY', pasantia: 'INTERN' }[j.jornada];
   if (soloRemota(j)) delete data.jobLocation; // remota sin ciudad real: alcanza con el país de quien se postula
   if (j.modality === 'remoto') { data.jobLocationType = 'TELECOMMUTE'; data.applicantLocationRequirements = { '@type': 'Country', name: 'Paraguay' }; }
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
 const I = (txt) => `<span data-i18n>${esc(txt)}</span>`;
-const ICO = (d, c = '#C5CDE2') => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICO = (d, c = '#C5CDE2') => `<svg style="flex:0 0 auto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const P_PIN = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z M12 7.5a2.5 2.5 0 1 0 0.01 0';
 const P_BAG = 'M4 8h16v12H4z M9 8V5h6v3';
 const P_MONEY = 'M12 3v18 M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7';
@@ -233,6 +240,7 @@ export function jobPageBody(j, root, rosette = '') {
     <div class="facts-row">
       ${soloRemota(j) ? '' : `<span class="fact">${ICO(P_PIN)}${j.city === SIN_CIUDAD ? `${I(SIN_CIUDAD)}: ${I('consultá la ubicación en el anuncio original')}` : `${esc(j.city)}${j.department ? `, ${esc(j.department)}` : ''}`}</span>`}
       <span class="fact">${ICO(P_BAG)}${I(MODALITY[j.modality])}</span>
+      ${JORNADA[j.jornada] ? `<span class="fact">${ICO(P_CLOCK)}${I(JORNADA[j.jornada])}</span>` : ''}
       <span class="fact">${ICO(P_MONEY)}${j.salary ? `<span data-salary="${esc(j.salary)}">${esc(j.salary)}</span>` : I(noSalary(j))}</span>
       ${doc ? `<span class="fact">${ICO(P_DOC)}${I(doc.label)}</span>` : ''}
       <span class="fact" data-expires="${esc(j.expires_at)}">${ICO(P_CLOCK)}<span class="exp-label">${esc(expiresLabel(j.expires_at))}</span></span>
@@ -246,6 +254,7 @@ export function jobPageBody(j, root, rosette = '') {
     <div class="prose">${esc(jobText(j))}</div>
     ${reqs.length ? `<h2>${I('Requisitos')}</h2><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px">${reqs.map((r) => `<li style="display:flex;gap:10px">${ICO(P_CHECK, '#16A34A')}<span>${esc(r)}</span></li>`).join('')}</ul>` : ''}
     ${doc ? `<h2>${I('Documentos')}</h2><div class="docs-box">${ICO(P_DOC, '#0C6B7A')}<span style="display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.55"><strong>${I(doc.long)}</strong><a href="${root}guia.html?situacion=ext" style="font-weight:600">${I('Qué documentos necesitás')}</a></span></div>` : ''}
+    ${preguntas(j).length ? `<h2>${I('La empresa pregunta')}</h2><ol class="preguntas">${preguntas(j).map((p) => `<li>${esc(p)}</li>`).join('')}</ol><p class="muted" style="margin:8px 0 0;font-size:14px">${I(j.apply_email || j.apply_whatsapp ? 'Al postularte, el mensaje ya sale con estas preguntas para que las respondas.' : 'Respondé estas preguntas al postularte.')}</p>` : ''}
     <h2>${I('Cómo postularse')}</h2>
     <p style="margin:0 0 16px;font-size:15px;color:#3D4760">${soloWhatsApp(j) ? `${I('Se abre una conversación de WhatsApp con el número del anuncio. Presentate, contá para qué puesto escribís y preguntá cómo enviar tu currículum.')} <strong style="color:#9A3412">${I('Nunca pagues nada para postularte.')}</strong>` : j.verified ? I('Enviás tu currículum directo a la empresa. Se Busca PY no recibe ni guarda currículums.') : I('Esta vacancia fue publicada en otro sitio. Te postulás en la fuente original.')}</p>
     <div class="apply-bar">
@@ -267,7 +276,7 @@ export function jobPageBody(j, root, rosette = '') {
       <div style="display:flex;gap:12px;align-items:center">${avatar(j)}<span><strong>${esc(company)}</strong><br>${j.verified ? `<small style="color:#166534;font-weight:600">✓ ${I(j.confidential ? 'Verificada por Se Busca PY' : 'Empresa verificada')}</small>` : `<small class="muted">${I('Información de la fuente original')}</small>`}</span></div>
       ${j.company_industry ? `<span class="muted" style="font-size:14px">${esc(j.company_industry)}</span>` : ''}
       ${j.company_website ? `<a href="${esc(safeHref(j.company_website))}" target="_blank" rel="noopener nofollow" style="font-weight:600;font-size:14px">${I('Sitio web de la empresa')}</a>` : ''}
-      ${hasCompanyPage(j) ? `<a href="${companyUrl(j.company_name, root)}" style="font-weight:600;font-size:14px">${I('Ver todas las vacancias de esta empresa')}</a>` : ''}
+      ${tienePagina(j) ? `<a href="${companyUrl(j.company_name, root)}" style="font-weight:600;font-size:14px">${I('Ver todas las vacancias de esta empresa')}</a>` : ''}
     </div>
     <div class="safe-box">
       <div style="display:flex;gap:12px">${ICO('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M12 8v5 M12 16h.01', '#C2410C')}<span><strong style="display:block;margin-bottom:4px;font-size:15px" data-i18n>Postularse es gratis</strong><span data-i18n>Ninguna empresa debe cobrarte para postularte, para una entrevista ni por un curso.</span> <a href="${root}seguridad.html" style="font-weight:700;color:#9A3412" data-i18n>Cómo evitar estafas</a></span></div>
@@ -289,7 +298,7 @@ ${applyDialog(j, company)}`;
 }
 
 // Página pública de la empresa: encabezado y lista de vacancias (el navegador actualiza la lista al abrir).
-export function companyPageBody(name, jobs, root, url) {
+export function companyPageBody(name, jobs, root, url, publica = false) {
   const first = jobs[0] || {};
   const n = jobs.length;
   const wa = `https://wa.me/?text=${encodeURIComponent(`Vacancias de ${name} en Se Busca PY: ${url}`)}`;
@@ -303,7 +312,7 @@ export function companyPageBody(name, jobs, root, url) {
       <div style="flex:1;min-width:240px">
         <h1 style="font-weight:800;font-size:clamp(30px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em">${esc(name)}</h1>
         <p style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:15px">
-          <span class="tag tag-ok">✓ ${I('Empresa verificada por Se Busca PY')}</span>
+          ${publica ? `<span class="tag tag-orange">${I('Vacancias reunidas de anuncios públicos')}</span>` : `<span class="tag tag-ok">✓ ${I('Empresa verificada por Se Busca PY')}</span>`}
           ${first.company_industry ? `<span class="muted">${esc(first.company_industry)}</span>` : ''}
           ${first.company_website ? `<a href="${esc(safeHref(first.company_website))}" target="_blank" rel="noopener nofollow" style="font-weight:600">${I('Sitio web de la empresa')}</a>` : ''}
         </p>
@@ -317,7 +326,8 @@ export function companyPageBody(name, jobs, root, url) {
   </div>
 </section>
 <div class="wrap" style="padding-top:28px;padding-bottom:72px">
-  <div id="lista" data-empresa="${esc(name)}">${jobs.map((j) => jobCard(j, root)).join('')}</div>
+  ${publica ? `<div class="alert alert-warn" style="margin-bottom:18px"><span>${I('Esta no es la página oficial de la empresa: la armó Se Busca PY con anuncios públicos.')} ${I('¿Es tu empresa?')} <a href="${root}empresa/registro.html" style="font-weight:700">${I('Publicá gratis con tus propios datos')}</a>.</span></div>` : ''}
+  <div id="lista" data-empresa="${esc(name)}"${publica ? ' data-publica="1"' : ''}>${jobs.map((j) => jobCard(j, root)).join('')}</div>
   <div id="vacio" class="empty" ${n ? 'hidden' : ''}><strong data-i18n>Esta empresa no tiene vacancias abiertas en este momento</strong><a class="btn btn-dark" href="${root}vacancias.html" data-i18n>Ver todas las vacancias</a></div>
 </div>`;
 }

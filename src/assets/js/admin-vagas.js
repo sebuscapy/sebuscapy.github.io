@@ -160,7 +160,7 @@ async function abrirEdicao(id) {
     bindSalary(f, (es) => PT[es] ?? es);
   }
   f.reset();
-  for (const k of ['title', 'source_company', 'area', 'city', 'modality', 'documents', 'apply_url', 'apply_email', 'description', 'requirements']) f.elements[k].value = editando[k] ?? '';
+  for (const k of ['title', 'source_company', 'area', 'city', 'modality', 'jornada', 'documents', 'apply_url', 'apply_email', 'description', 'requirements']) f.elements[k].value = editando[k] ?? '';
   f.apply_whatsapp.value = editando.apply_whatsapp ? `+${editando.apply_whatsapp}` : '';
   f.wants_portuguese.checked = !!editando.wants_portuguese;
   f.expira.value = new Date(editando.expires_at).toLocaleDateString('en-CA');
@@ -189,7 +189,7 @@ fe().addEventListener('submit', async (e) => {
   if (!d.apply_url.trim() && !d.apply_email.trim() && !wa) return erro('Preencha pelo menos um jeito de se candidatar: link, e-mail ou WhatsApp.');
   if (d.apply_url.trim() && !/^https?:\/\//i.test(d.apply_url.trim())) return erro('O link precisa começar com https://');
   const novo = {
-    title: d.title.trim(), area: d.area, city: cidade, modality: d.modality, documents: d.documents,
+    title: d.title.trim(), area: d.area, city: cidade, modality: d.modality, jornada: d.jornada || null, documents: d.documents,
     ...(c ? { department: c.dept === py.CAPITAL ? null : c.dept } : {}),
     description: d.description.trim(), requirements: d.requirements.trim() || null, wants_portuguese: !!d.wants_portuguese, ...pay.values,
     apply_url: d.apply_url.trim() || null, apply_email: d.apply_email.trim() || null, apply_whatsapp: wa,

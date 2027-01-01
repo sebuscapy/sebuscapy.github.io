@@ -1,7 +1,7 @@
-// Página pública de una empresa verificada: todas sus vacancias abiertas.
+// Página pública de una empresa (verificada, o armada con anuncios públicos): todas sus vacancias abiertas.
 // La página llega ya armada (sirve para Google); al abrirla, la lista se confirma en la base.
 import { boot } from './app.js';
-import { companyJobs } from './api.js';
+import { companyJobs, listJobs } from './api.js';
 import { jobCard } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { $, esc, toast } from './lib.js';
@@ -26,4 +26,4 @@ $('#copiar')?.addEventListener('click', async () => {
 document.addEventListener('langchange', render);
 
 // Si la base no responde, se deja la lista generada.
-if (box) companyJobs(box.dataset.empresa).then((rows) => { jobs = rows; render(); }).catch(() => {});
+if (box) (box.dataset.publica ? listJobs({ empresa: box.dataset.empresa, limit: 100 }).then((r) => r.rows) : companyJobs(box.dataset.empresa)).then((rows) => { jobs = rows; render(); }).catch(() => {});

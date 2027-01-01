@@ -25,6 +25,7 @@ export async function listJobs(f = {}) {
       if (f.areas?.length && !f.areas.includes(j.area)) return false;
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
       if (f.docs?.length && !f.docs.includes(j.documents)) return false;
+      if (f.jornada?.length && !f.jornada.includes(j.jornada)) return false;
       if (f.pt && !j.wants_portuguese) return false;
       if (f.dias && Date.now() - new Date(j.published_at) > f.dias * 864e5) return false;
       if (f.empresa && j.company_name !== f.empresa) return false;
@@ -49,6 +50,7 @@ export async function listJobs(f = {}) {
   if (f.areas?.length) q = q.in('area', f.areas);
   if (f.modality?.length) q = q.in('modality', f.modality);
   if (f.docs?.length) q = q.in('documents', f.docs);
+  if (f.jornada?.length) q = q.in('jornada', f.jornada);
   if (f.pt) q = q.eq('wants_portuguese', true);
   if (f.dias) q = q.gte('published_at', new Date(Date.now() - f.dias * 864e5).toISOString());
   if (f.empresa) q = q.ilike('company_name', f.empresa.replace(/[%_\\]/g, '\\$&'));
@@ -128,6 +130,15 @@ export async function track(kind, { jobId = null, page = null, source = null } =
     await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source, country: browserCountry() });
   } catch { /* las estadísticas nunca rompen la página */ }
 }
+
+// ---------- avisos en el celular ----------
+export async function pushChave() { if (DEMO) return null; const c = await sb(); return must(await c.rpc('push_chave')); }
+export async function pushInscrever(s, f) {
+  if (DEMO) return 'ok';
+  const c = await sb(), k = s.toJSON();
+  return must(await c.rpc('push_inscrever', { p_endpoint: k.endpoint, p_p256dh: k.keys.p256dh, p_auth: k.keys.auth, p_cidades: f.cidades, p_areas: f.areas, p_palavra: f.palavra, p_lang: f.lang }));
+}
+export async function pushSair(endpoint) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('push_sair', { p_endpoint: endpoint })); }
 
 // ---------- cuentas de empresa ----------
 export async function session() {

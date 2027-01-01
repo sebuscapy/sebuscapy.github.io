@@ -12,7 +12,7 @@ import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
 import { loadVagas } from './admin-vagas.js';
 
-const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
+const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
 document.documentElement.lang = 'pt-BR';
 
 // Papéis da equipe. O analista não mexe em empresas: os botões marcados com data-so="gestor" somem para ele.

@@ -6,7 +6,8 @@ import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
 import { mia, marcar, quitar } from './mis.js';
 
-const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
+const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo', 'La vacancia ya cerró', 'Los datos están equivocados (ciudad, sueldo, contacto)'];
+const ORDEN = [0, 5, 6, 1, 2, 3, 4];   // el número es lo que se guarda: no se cambia, solo el orden en pantalla
 
 const ROOT = () => document.documentElement.dataset.root || '/';
 // Candidatas: la misma área (o las remotas) y la misma ciudad. La elección la hace parecidas(), igual que al generar el sitio.
@@ -148,7 +149,7 @@ if (jobId) {
   const box = document.getElementById('denuncia');
   document.getElementById('abrir-denuncia').addEventListener('click', () => {
     box.innerHTML = `<form class="report-form" id="form-denuncia"><strong style="font-size:15px">${esc(t('¿Qué pasó con esta vacancia?'))}</strong>
-      ${REASONS.map((r, i) => `<label><input type="radio" name="motivo" value="${i}" ${i === 0 ? 'checked' : ''}>${esc(t(r))}</label>`).join('')}
+      ${ORDEN.map((i) => `<label><input type="radio" name="motivo" value="${i}" ${i === 0 ? 'checked' : ''}>${esc(t(REASONS[i]))}</label>`).join('')}
       <textarea name="detalle" rows="3" maxlength="1000" aria-label="${esc(t('Contanos más (opcional)'))}" placeholder="${esc(t('Contanos más (opcional). No escribas datos de tu tarjeta ni contraseñas.'))}"></textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-orange btn-sm" type="submit">${esc(t('Enviar denuncia'))}</button><button class="btn btn-sm" type="button" id="cancelar-denuncia" style="background:transparent">${esc(t('Cancelar'))}</button></div>
       <span style="font-size:12px;color:#5B6478">${esc(t('La denuncia es anónima. No necesitás crear una cuenta.'))}</span></form>`;

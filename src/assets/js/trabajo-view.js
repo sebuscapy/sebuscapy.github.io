@@ -50,11 +50,11 @@ export function trabajoBody(p, todas, root) {
   ${cruz.length ? `<h2 style="font-weight:800;font-size:24px;margin:36px 0 14px">${I(esCiudad ? 'Vacancias por área' : 'Vacancias por ciudad')}</h2>${chips(cruz)}` : ''}
 </div>`;
 }
-export function indiceTrabajoBody(todas, root) {
+export function indiceTrabajoBody(todas, root, empresas = []) {
   const grupo = (tipo, tit) => { const l = todas.filter((p) => p.tipo === tipo); return l.length ? `<h2 style="font-weight:800;font-size:26px;margin:0 0 14px">${I(tit)}</h2><div style="margin-bottom:40px">${chips(l.map((x) => chip(root + x.ruta, x.nombre, x.lista.length, tipo === 'area' || x.nombre === 'Remoto')))}</div>` : ''; };
   return `${cabecera(root, I('Ciudades y áreas'), I('Vacancias por ciudad y por área'), `
     <p style="margin:14px 0 0;max-width:640px;font-size:17px;line-height:1.55;color:var(--ink-2)">${I('Elegí una ciudad o un área y mirá todo lo que está abierto hoy. La lista se actualiza sola.')}</p>`)}
-<div class="wrap" style="padding-top:32px;padding-bottom:56px">${grupo('ciudad', 'Por ciudad')}${grupo('area', 'Por área')}<a class="btn btn-line" href="${root}ciudades.html">${I('Ver las 263 ciudades')}</a></div>`;
+<div class="wrap" style="padding-top:32px;padding-bottom:56px">${grupo('ciudad', 'Por ciudad')}${grupo('area', 'Por área')}${empresas.length ? `<h2 style="font-weight:800;font-size:26px;margin:0 0 14px">${I('Por empresa')}</h2><div style="margin-bottom:40px">${chips(empresas.map((e) => chip(`${root}empresas/${e.slug}/`, e.name, e.jobs.length)))}</div>` : ''}<a class="btn btn-dark" href="${root}mercado/">${I('Ver el retrato del mercado')}</a> <a class="btn btn-line" href="${root}ciudades.html">${I('Ver las 263 ciudades')}</a></div>`;
 }
 export const migasLd = (p, site) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${site}/` }, { '@type': 'ListItem', position: 2, name: 'Ciudades y áreas', item: `${site}/trabajo/` },

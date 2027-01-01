@@ -20,7 +20,7 @@ export function deHimalayas(respuesta, titulo, empresa) {
   const iguales = (JSON.parse(respuesta).jobs || []).filter((x) => llano(x.companyName) === llano(empresa) && llano(x.title) === llano(titulo) && /^https:\/\/himalayas\.app\//.test(x.applicationLink || ''));
   const j = iguales.find((x) => !fuera(x)) || iguales[0];   // el mismo cargo puede estar publicado una vez por país
   if (!j) return null;
-  return { enlace: j.applicationLink, fuera: fuera(j), texto: tapar(`${aTexto(j.description)}\nJornada: ${j.employmentType || ''}`).slice(0, 7000) };
+  return { enlace: j.applicationLink, fuera: fuera(j), jornada: j.employmentType || null, texto: tapar(`${aTexto(j.description)}\nJornada: ${j.employmentType || ''}`).slice(0, 7000) };
 }
 
 export function textoAnuncio(h, jp) {

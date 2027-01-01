@@ -7,6 +7,7 @@ import { openStats } from './stats.js';
 import { t, lang, applyI18n } from './i18n.js';
 import { $, esc, toast, daysUntil, daysSince, isSuspended } from './lib.js';
 import { bindSalary, readSalary, fillSalary } from './salary.js';
+import { MODELOS } from './modelos.js';
 
 boot({ page: 'empresas' });
 // «Salir» funciona aunque el resto de la página no haya terminado de cargar.
@@ -100,7 +101,7 @@ function renderTabla() {
   const rows = jobs.filter((j) => pasa(j) && (!q || sinAcentos(j.title).includes(q)));
   $('#tabla').innerHTML = rows.length ? rows.map((j) => {
     const [lab, cls] = STATUS[j.status] || [j.status, ''];
-    const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : new Date(j.expires_at).toLocaleDateString();
+    const exp = j.status === 'published' ? `${t('en')} ${Math.max(daysUntil(j.expires_at), 0)} ${t('días')}` : fmtDay(j.expires_at);
     return `<tr><td><strong>${esc(j.title)}</strong><div class="muted" style="font-size:13px">${esc(j.city)}${j.confidential ? `, ${esc(t('confidencial'))}` : ''}</div><button type="button" class="btn btn-line btn-sm" style="margin-top:6px" data-stats="${j.id}">${esc(t('Estadísticas'))}</button></td>
       <td><span class="tag ${cls}">${esc(t(lab))}</span>${j.review_reason && j.status === 'review' ? small(esc(t(j.review_reason === 'edit' ? 'Estamos revisando los cambios' : j.review_reason === 'first' ? 'Estamos revisando tu primera vacancia' : 'Estamos revisando el link externo'))) : ''}${j.flags?.length && j.status === 'review' ? `<div class="muted" style="font-size:12px;margin-top:4px">${esc(t('Menciona'))}: ${esc(j.flags.join(', '))}</div>` : ''}${['rejected', 'removed'].includes(j.status) ? punishedJob(j) : ''}</td>
       <td style="white-space:nowrap">${esc(fmtDay(j.published_at || j.created_at))}</td><td>${j.views || 0}</td><td>${j.clicks || 0}</td><td>${esc(exp)}</td>
@@ -176,11 +177,26 @@ form.apply_url.addEventListener('change', () => {
   const v = form.apply_url.value.trim();
   form.apply_url.value = v && !/^https?:\/\//i.test(v) ? `https://${v}` : v;
 });
+const camposPregunta = () => [...form.querySelectorAll('[name=pregunta]')];
 const checkFlags = () => {
-  const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value} ${form.city.value} ${form.apply_url.value}`);
+  const hits = flagWords(`${form.title.value} ${form.description.value} ${form.requirements.value} ${form.city.value} ${form.apply_url.value} ${camposPregunta().map((i) => i.value).join(' ')}`);
   $('#aviso').innerHTML = hits.length ? `<div class="alert alert-warn"><span><strong style="display:block;color:#9A3412">${esc(t('Esta vacancia va a pasar por revisión manual'))}</strong>${esc(t('El texto menciona'))} ${hits.map((w) => `«${esc(w)}»`).join(', ')}. ${esc(t('Si la vacancia cobra algo a los candidatos, no se publica y tu empresa puede quedar suspendida. Si es un error, explicalo en la descripción.'))}</span></div>` : '';
 };
 form.addEventListener('input', checkFlags);
+// Modelos de aviso: completan el formulario sin tocar la ciudad ni los contactos.
+const modelo = $('#modelo');
+modelo.insertAdjacentHTML('beforeend', AREAS.map((a) => { const l = MODELOS.filter((m) => m.area === a); return l.length ? `<optgroup label="${esc(t(a))}">${l.map((m) => `<option value="${MODELOS.indexOf(m)}">${esc(m.title)}</option>`).join('')}</optgroup>` : ''; }).join(''));
+let puesto = null;   // lo último que escribió un modelo: si la empresa lo cambió, se pregunta antes de pisarlo
+const escrito = () => [form.title, form.description, form.requirements, ...camposPregunta()].map((i) => i.value).join('\n');
+modelo.addEventListener('change', () => {
+  const m = MODELOS[modelo.value]; if (!m) return;
+  const ahora = escrito();
+  if (ahora.trim() && ahora !== puesto && !confirm(t('El modelo reemplaza el cargo, la descripción, los requisitos y las preguntas que escribiste. ¿Seguir?'))) { modelo.value = ''; return; }
+  form.title.value = m.title; form.area.value = m.area; form.jornada.value = m.jornada || 'completo';
+  form.description.value = m.description; form.requirements.value = m.requirements.join('\n');
+  camposPregunta().forEach((i, n) => { i.value = m.preguntas[n] || ''; });
+  puesto = escrito(); checkFlags();
+});
 const showSalary = bindSalary(form, t);
 document.addEventListener('langchange', showSalary);
 
@@ -197,12 +213,13 @@ function startEdit(j) {
   if (!j) return;
   form.reset();
   editing = j.id;
-  for (const k of ['title', 'area', 'city', 'modality', 'documents', 'apply_email', 'apply_url', 'description', 'requirements']) {
+  for (const k of ['title', 'area', 'city', 'modality', 'jornada', 'documents', 'apply_email', 'apply_url', 'description', 'requirements']) {
     if (j[k] != null) form.elements[k].value = j[k];
   }
   form.apply_whatsapp.value = j.apply_whatsapp ? `+${j.apply_whatsapp}` : '';
   form.wants_portuguese.checked = !!j.wants_portuguese;
   form.confidential.checked = !!j.confidential;
+  camposPregunta().forEach((i, n) => { i.value = j.preguntas?.[n] || ''; });
   fillSalary(form, j);
   showSalary();
   formMode(true);
@@ -229,6 +246,8 @@ form.addEventListener('submit', async (e) => {
   const wa = d.apply_whatsapp.trim() ? waNumber(d.apply_whatsapp) : null;
   if (d.apply_whatsapp.trim() && !wa) errs.push(t('El número de WhatsApp no es válido. Ejemplo: 0981 123 456.'));
   if (!d.apply_url && !d.apply_email && !d.apply_whatsapp.trim()) errs.push(t('Indicá un correo, un link o un WhatsApp para postularse.'));
+  const preg = camposPregunta().map((i) => i.value.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (preg.some((x) => x.length < 5)) errs.push(t('Cada pregunta necesita al menos 5 letras.'));
   const pay = readSalary(form);
   if (pay.error) errs.push(t(pay.error));
   if (errs.length) { $('#msg').innerHTML = `<div class="alert alert-err">${errs.map(esc).join('<br>')}</div>`; form.querySelector(':invalid')?.focus(); return; }
@@ -236,7 +255,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const row = await saveJob({
       ...(editing ? { id: editing } : {}),
-      title: d.title.trim(), area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality,
+      title: d.title.trim(), area: d.area, city: city.name, department: city.dept === py.CAPITAL ? null : city.dept, modality: d.modality, jornada: d.jornada || null, preguntas: preg.length ? preg : null,
       ...pay.values, documents: d.documents, description: d.description.trim(), requirements: d.requirements.trim() || null,
       apply_url: d.apply_url.trim() || null, apply_email: d.apply_email.trim() || null, apply_whatsapp: wa,
       wants_portuguese: !!d.wants_portuguese, confidential: !!d.confidential,
