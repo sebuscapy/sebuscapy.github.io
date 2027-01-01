@@ -6,6 +6,7 @@ import { cityCombobox } from './cities.js';
 import { mountCaptcha } from './captcha.js';
 import { t } from './i18n.js';
 import { $, esc } from './lib.js';
+import { vazada, AVISO_VAZADA } from './senha.js';
 
 boot({ page: 'empresas' });
 const f = $('#registro');
@@ -36,6 +37,12 @@ f.addEventListener('submit', async (e) => {
   }
   const btn = f.querySelector('button[type=submit]');
   btn.disabled = true; btn.textContent = t('Creando cuenta…');
+  if (await vazada(d.password)) {
+    btn.disabled = false; btn.textContent = t('Crear cuenta');
+    msg('alert-err', esc(t(AVISO_VAZADA)));
+    f.password.setAttribute('aria-invalid', 'true'); f.password.focus();
+    return;
+  }
   try {
     d.website = d.website ? (/^https?:\/\//.test(d.website) ? d.website : 'https://' + d.website) : '';
     await signUp(d, captcha.token());

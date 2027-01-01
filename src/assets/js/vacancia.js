@@ -1,16 +1,48 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
-import { getJob, report, requestTakedown, track } from './api.js';
-import { jobPageBody, expiresLabel, esc, titleWithPlace } from './job-view.js';
+import { getJob, listJobs, vacanciaCerrada, report, requestTakedown, track } from './api.js';
+import { jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
+import { mia, marcar, quitar } from './mis.js';
 
-const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo'];
+const REASONS = ['Me pidieron dinero, un depósito o pagar un curso', 'La empresa no existe o el contacto no responde', 'La información es falsa o engañosa', 'Pide requisitos discriminatorios (edad, sexo, foto, «buena presencia»)', 'Otro motivo', 'La vacancia ya cerró', 'Los datos están equivocados (ciudad, sueldo, contacto)'];
+const ORDEN = [0, 5, 6, 1, 2, 3, 4];   // el número es lo que se guarda: no se cambia, solo el orden en pantalla
 
-// La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse.
-function showUnavailable() {
+const ROOT = () => document.documentElement.dataset.root || '/';
+// Candidatas: la misma área (o las remotas) y la misma ciudad. La elección la hace parecidas(), igual que al generar el sitio.
+async function buscarParecidas(j, max) {
+  const lugar = soloRemota(j) ? ['Remoto'] : [j.city];
+  const r = await Promise.all([listJobs({ areas: [j.area], limit: 60 }), listJobs({ cities: lugar, areas: [j.area], limit: 30 }), listJobs({ cities: lugar, limit: 30 })]);
+  return parecidas(j, [...new Map(r.flatMap((x) => x.rows).map((x) => [x.slug, x])).values()], max);
+}
+function ponerParecidas(box, lista, titulo) {
+  if (!lista.length || document.getElementById('parecidas')) return;
+  box.insertAdjacentHTML('beforeend', parecidasBody(lista, ROOT(), titulo));
+  applyI18n(box);
+}
+
+// La vacancia se retiró, se cerró o venció: no se muestra el correo ni el link para postularse. Abajo van otras parecidas.
+// El nombre del puesto solo llega si venció (public_vacancia_cerrada): de las retiradas a pedido no se dice nada.
+function avisoCerrada(v) {
+  const lugar = v && (soloRemota(v) ? 'Remoto' : v.city), q = new URLSearchParams({ alerta: 1 });
+  if (v?.title) q.set('q', v.title.replace(/\/[ao]s?\b|\([^)]*\)/gi, '').trim().split(/\s+/)[0]);
+  if (lugar) q.set('c', lugar);
+  return `<div class="wrap section" style="padding-bottom:36px"><div class="empty cerrada">
+    <span class="tag" data-i18n>Vacancia cerrada</span>
+    <h1>${v?.title ? `${esc(v.title)}${lugar ? ` <small>${esc(lugar === 'Remoto' ? t('Remoto') : lugar)}</small>` : ''}` : `<span data-i18n>Esta vacancia ya no está disponible</span>`}</h1>
+    <p data-i18n>${v?.title ? 'Estuvo abierta en Se Busca PY, pero la empresa la cerró o venció el plazo. Ya no se puede postular.' : 'Puede haber vencido o la empresa la cerró.'}</p>
+    <div class="row" style="gap:10px">${v ? `<a class="btn btn-dark" href="${ROOT()}boletin.html?${esc(String(q))}" data-i18n>Avisarme si sale otra parecida</a>` : ''}<a class="btn ${v ? 'btn-line' : 'btn-dark'}" href="${ROOT()}vacancias.html" data-i18n>Ver vacancias abiertas</a></div>
+  </div></div>`;
+}
+async function showUnavailable() {
   document.title = `${t('Esta vacancia ya no está disponible')} | Se Busca PY`;
-  document.getElementById('vacancia').innerHTML = `<div class="wrap section"><div class="empty"><strong>${esc(t('Esta vacancia ya no está disponible'))}</strong><span>${esc(t('Puede haber vencido o la empresa la cerró.'))}</span><a class="btn btn-dark" href="${document.documentElement.dataset.root || '/'}vacancias.html">${esc(t('Ver vacancias abiertas'))}</a></div></div>`;
+  const box = document.getElementById('vacancia'), slug = slugFromAddress();
+  const v = slug ? await Promise.race([vacanciaCerrada(slug).catch(() => null), new Promise((r) => setTimeout(r, 4000, null))]) : null;
+  box.innerHTML = avisoCerrada(v) + (v ? '<p class="wrap muted" id="buscando" data-i18n>Buscando otras parecidas…</p>' : '');
+  applyI18n(box);
+  if (v) await buscarParecidas(v, 6).then((l) => ponerParecidas(box, l, 'Estas siguen abiertas y se parecen')).catch(() => {});
+  document.getElementById('buscando')?.remove();
 }
 
 const slugFromAddress = () => {
@@ -34,6 +66,7 @@ async function ensureRendered() {
   document.title = `${titleWithPlace(job)} | Se Busca PY`;
   box.innerHTML = jobPageBody(job, document.documentElement.dataset.root || '/');
   applyI18n(box);
+  buscarParecidas(job, 4).then((l) => ponerParecidas(box, l)).catch(() => {});
   return job.id;
 }
 
@@ -44,7 +77,8 @@ function countOnce(kind, jobId) {
   const key = `sbpy-${kind}-${jobId}`, today = new Date().toISOString().slice(0, 10);
   if (storage(key) === today) return;
   storage(key, today);
-  track(kind, { jobId });
+  let source = null; try { source = sessionStorage.getItem('sbpy-origen'); } catch { /* sin almacenamiento */ }
+  track(kind, { jobId, source });
 }
 
 boot({ page: 'vacancias' });
@@ -53,6 +87,19 @@ if (jobId) {
   const url = location.origin + location.pathname;
   countOnce('job_view', jobId);
   document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
+  // Guardar o marcar como postulada: queda solo en este navegador.
+  const barra = document.getElementById('mia'), slugMia = slugFromAddress();
+  if (barra && slugMia) {
+    const pintar = () => { const e = mia(slugMia)?.estado; barra.querySelectorAll('[data-mia]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mia === 'guardada' ? !!e : !!e && e !== 'guardada'))); const g = barra.querySelector('[data-mia=guardada] span'); g.dataset.es = e ? 'Guardada' : 'Guardar'; g.textContent = t(g.dataset.es); };
+    barra.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-mia]'); if (!b) return;
+      const puesta = b.getAttribute('aria-pressed') === 'true', d = { slug: slugMia, ...barra.dataset };
+      const ok = !puesta ? marcar(d, b.dataset.mia) : b.dataset.mia === 'guardada' ? quitar(slugMia) : marcar(d, 'guardada');
+      toast(t(!ok ? 'Este navegador no deja guardar.' : !mia(slugMia) ? 'Vacancia quitada' : 'Guardada en este navegador'));
+      pintar();
+    });
+    pintar();
+  }
   const dialog = document.getElementById('d-postular');
   document.getElementById('postular').addEventListener('click', (e) => {
     countOnce('apply', jobId);
@@ -116,7 +163,7 @@ if (jobId) {
   const box = document.getElementById('denuncia');
   document.getElementById('abrir-denuncia').addEventListener('click', () => {
     box.innerHTML = `<form class="report-form" id="form-denuncia"><strong style="font-size:15px">${esc(t('¿Qué pasó con esta vacancia?'))}</strong>
-      ${REASONS.map((r, i) => `<label><input type="radio" name="motivo" value="${i}" ${i === 0 ? 'checked' : ''}>${esc(t(r))}</label>`).join('')}
+      ${ORDEN.map((i) => `<label><input type="radio" name="motivo" value="${i}" ${i === 0 ? 'checked' : ''}>${esc(t(REASONS[i]))}</label>`).join('')}
       <textarea name="detalle" rows="3" maxlength="1000" aria-label="${esc(t('Contanos más (opcional)'))}" placeholder="${esc(t('Contanos más (opcional). No escribas datos de tu tarjeta ni contraseñas.'))}"></textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-orange btn-sm" type="submit">${esc(t('Enviar denuncia'))}</button><button class="btn btn-sm" type="button" id="cancelar-denuncia" style="background:transparent">${esc(t('Cancelar'))}</button></div>
       <span style="font-size:12px;color:#5B6478">${esc(t('La denuncia es anónima. No necesitás crear una cuenta.'))}</span></form>`;

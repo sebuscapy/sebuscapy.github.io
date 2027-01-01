@@ -2,6 +2,7 @@
 import { CONFIG, DEMO } from './config.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
+import { conPalabra, palabras } from './busca.js';
 import { soloRemota } from './job-view.js';
 import { browserCountry } from './timezones.js';
 import { salaryText } from './salary.js';
@@ -19,22 +20,34 @@ const must = ({ data, error }) => { if (error) throw error; return data; };
 export async function listJobs(f = {}) {
   const limit = f.limit ?? 20, offset = f.offset ?? 0;
   if (DEMO) {
-    let rows = DEMO_JOBS.filter((j) => {
-      if (f.q) { const t = norm(f.q); if (!norm(`${j.title} ${j.area} ${j.description} ${j.company_name || ''}`).includes(t)) return false; }
+    const rows = conPalabra(DEMO_JOBS.filter((j) => {
       if (f.cities?.length && !(f.cities.includes(j.city) && !soloRemota(j)) && !(f.cities.includes('Remoto') && j.modality === 'remoto')) return false;
       if (f.areas?.length && !f.areas.includes(j.area)) return false;
       if (f.modality?.length && !f.modality.includes(j.modality)) return false;
       if (f.docs?.length && !f.docs.includes(j.documents)) return false;
+      if (f.jornada?.length && !f.jornada.includes(j.jornada)) return false;
       if (f.pt && !j.wants_portuguese) return false;
+      if (f.dias && Date.now() - new Date(j.published_at) > f.dias * 864e5) return false;
+      if (f.empresa && j.company_name !== f.empresa) return false;
       return true;
-    });
+    }), f.q);
     return { rows: rows.slice(offset, offset + limit), total: rows.length };
   }
   const c = await sb();
+  // La misma regla que conPalabra() (busca.js): primero la frase; si no está en ninguna vacancia, todas las palabras.
+  const frase = (f.q || '').replace(/[%*,()_\\"]/g, ' ').trim().replace(/\s+/g, ' '), ws = f.q ? palabras(f.q) : [];
+  if (f.q && !ws.length) return { rows: [], total: 0 };
+  if (/ /.test(frase)) { const r = await pedir(c, f, [frase], offset, limit); if (r.total) return r; }
+  return pedir(c, f, ws, offset, limit);
+}
+async function pedir(c, f, terminos, offset, limit) {
   // Desempate pelo id: vagas publicadas no mesmo instante (lotes da busca diária) não podem repetir nem sumir ao tocar «Ver más».
   let q = c.from('public_jobs').select('*', { count: 'exact' }).order('published_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + limit - 1);
   // Con o sin tilde da lo mismo («tecnico» encuentra «técnico»): en palabras largas cada vocal, y la n o ñ entre vocales, vale por cualquier letra.
-  if (f.q) { const t = f.q.replace(/[%,()_\\]/g, ' ').trim().split(/\s+/).map((w) => (w.length < 5 ? w : w.replace(/(?<=[aeiouáéíóú])[nñ](?=[aeiouáéíóú])|[aeiouáéíóúü]/gi, '_'))).join(' '); q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%`); }
+  for (const x of terminos) {
+    const t = x.split(' ').map((w) => (w.length < 5 ? w : w.replace(/(?<=[aeiouáéíóú])[nñ](?=[aeiouáéíóú])|[aeiouáéíóúü]/gi, '_'))).join(' ');
+    q = q.or(`title.ilike.%${t}%,area.ilike.%${t}%,description.ilike.%${t}%,company_name.ilike.%${t}%,and(city.ilike.%${t}%,modality.neq.remoto)`);
+  }
   if (f.cities?.length) {
     const cs = f.cities.filter((x) => x !== 'Remoto');
     const parts = [];
@@ -47,10 +60,21 @@ export async function listJobs(f = {}) {
   if (f.areas?.length) q = q.in('area', f.areas);
   if (f.modality?.length) q = q.in('modality', f.modality);
   if (f.docs?.length) q = q.in('documents', f.docs);
+  if (f.jornada?.length) q = q.in('jornada', f.jornada);
   if (f.pt) q = q.eq('wants_portuguese', true);
+  if (f.dias) q = q.gte('published_at', new Date(Date.now() - f.dias * 864e5).toISOString());
+  if (f.empresa) q = q.ilike('company_name', f.empresa.replace(/[%_\\]/g, '\\$&'));
   const { data, error, count } = await q;
   if (error) throw error;
   return { rows: data, total: count ?? data.length };
+}
+
+// Las guardadas que siguen publicadas (de a 60, para que la dirección del pedido no sea demasiado larga).
+export async function jobsBySlugs(slugs) {
+  if (DEMO) return DEMO_JOBS.filter((j) => slugs.includes(j.slug));
+  const c = await sb(), partes = [];
+  for (let i = 0; i < slugs.length; i += 60) partes.push(slugs.slice(i, i + 60));
+  return (await Promise.all(partes.map(async (p) => must(await c.from('public_jobs').select('slug,title,city,department,modality,source,verified,confidential,company_name,expires_at').in('slug', p))))).flat();
 }
 
 export async function getJob(slug) {
@@ -77,6 +101,24 @@ export async function counts() {
   return must(await c.rpc('public_counts'));
 }
 
+// Lo que cambia solo en la portada: vitrina, novedades, empresas, más buscadas, áreas y atajos.
+export async function portada() {
+  if (DEMO) {
+    const n = (k) => Object.entries(DEMO_JOBS.reduce((m, j) => { if (j[k]) m[j[k]] = (m[j[k]] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+    const areas = n('area').filter(([a]) => a !== 'Otros');
+    return { vitrina: DEMO_JOBS, nuevas: { dia: DEMO_JOBS.length, semana: DEMO_JOBS.length, empresas: 3, ciudades: 4 }, horas: DEMO_JOBS.reduce((m, j) => { const h = Math.floor(new Date(j.published_at) / 36e5); m[h] = (m[h] || 0) + 1; return m; }, {}), empresas: n('company_name').map(([nombre, c]) => ({ nombre, n: c })), buscadas: DEMO_JOBS.slice(0, 5),
+      areas: areas.slice(0, 6).map(([area, c]) => ({ area, n: c })), atajos: { areas: areas.slice(0, 3).map(([a]) => a), ciudades: n('city').slice(0, 2).map(([c]) => c) }, remotas: 2, portugues: 2 };
+  }
+  const c = await sb();
+  return must(await c.rpc('public_portada'));
+}
+// Área, ciudad y modalidad de una vacancia que ya no está abierta, para ofrecer parecidas.
+export async function vacanciaCerrada(slug) {
+  if (DEMO) return { area: 'Ventas', city: 'Luque', modality: 'presencial', source: 'daily', title: /retirada/.test(slug) ? null : 'Cajero/a' };
+  const c = await sb();
+  return must(await c.rpc('public_vacancia_cerrada', { p_slug: slug }));
+}
+
 export async function report(jobId, reason, details) {
   if (DEMO) return true;
   const c = await sb();
@@ -98,6 +140,15 @@ export async function track(kind, { jobId = null, page = null, source = null } =
     await c.from('events').insert({ kind, job_id: jobId, page: page ? page.slice(0, 200) : null, source, country: browserCountry() });
   } catch { /* las estadísticas nunca rompen la página */ }
 }
+
+// ---------- avisos en el celular ----------
+export async function pushChave() { if (DEMO) return null; const c = await sb(); return must(await c.rpc('push_chave')); }
+export async function pushInscrever(s, f) {
+  if (DEMO) return 'ok';
+  const c = await sb(), k = s.toJSON();
+  return must(await c.rpc('push_inscrever', { p_endpoint: k.endpoint, p_p256dh: k.keys.p256dh, p_auth: k.keys.auth, p_cidades: f.cidades, p_areas: f.areas, p_palavra: f.palavra, p_lang: f.lang }));
+}
+export async function pushSair(endpoint) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('push_sair', { p_endpoint: endpoint })); }
 
 // ---------- cuentas de empresa ----------
 export async function session() {
@@ -434,7 +485,8 @@ export async function adminTakenDown() {
   const c = await sb();
   const jobs = must(await c.from('jobs').select('id, company_id, title, city, description, status, admin_note, updated_at, source_company, companies(name, status, suspended_until, suspended_job_id, suspension_reason)').in('status', ['rejected', 'removed']).order('updated_at', { ascending: false }));
   if (!jobs.length) return [];
-  const reports = must(await c.from('reports').select('job_id, reason').in('job_id', jobs.map((j) => j.id)));
+  const ids = jobs.map((j) => j.id), reports = [];   // de a 100, para que la dirección del pedido no sea demasiado larga
+  for (let i = 0; i < ids.length; i += 100) reports.push(...must(await c.from('reports').select('job_id, reason').in('job_id', ids.slice(i, i + 100))));
   return jobs.map((j) => ({ ...j, reports: reports.filter((r) => r.job_id === j.id).map((r) => r.reason) }));
 }
 // Devuelve la vacancia. Si hay una apelación abierta, se responde como aceptada para que no quede pendiente.
@@ -457,19 +509,96 @@ export async function adminRestoreJob(job, { lift }) {
   await adminArchiveReports(job.id);
 }
 export async function adminAllJobs() {
-  if (DEMO) return demoState().jobs.map((j) => ({ ...j, companies: { name: demoState().company.name } }));
+  if (DEMO) return demoVagas();
   const c = await sb();
-  return must(await c.from('jobs').select('id, slug, title, city, status, source, source_company, modality, salary, wants_portuguese, confidential, companies(name)').order('created_at', { ascending: false }));
+  // A API devolve no máximo 1.000 linhas por pedido.
+  const rows = [];
+  for (let de = 0; ; de += 1000) {
+    const parte = must(await c.from('jobs').select('id, slug, title, area, city, status, source, source_name, source_company, modality, salary, wants_portuguese, confidential, expires_at, admin_note, review_reason, flags, companies(name, status, suspended_until)').order('created_at', { ascending: false }).order('id').range(de, de + 999));
+    rows.push(...parte);
+    if (parte.length < 1000) return rows;
+  }
+}
+let _demoVagas = null;
+const demoVagas = () => (_demoVagas ||= [...demoState().jobs.map((j) => ({ ...j, source: 'company', expires_at: j.expires_at || new Date(Date.now() + 20 * 86400000).toISOString(), companies: { name: demoState().company.name } })),
+  ...DEMO_JOBS.slice(0, 8).map((j, i) => ({ ...j, status: 'published', source: 'daily', source_name: i % 2 ? 'LinkedIn' : 'Fuente de ejemplo', source_company: '[Empresa de ejemplo]', expires_at: new Date(Date.now() + (i < 2 ? 2 : 12) * 86400000).toISOString() }))]);
+export async function adminJob(id) {
+  if (DEMO) return { documents: 'no_especifica', modality: 'presencial', description: 'Texto de ejemplo para la vacancia.', ...demoVagas().find((j) => j.id === id) };
+  const c = await sb();
+  return must(await c.from('jobs').select('*').eq('id', id).single());
+}
+export async function adminSaveJob(id, patch) {
+  if (DEMO) { Object.assign(demoVagas().find((j) => j.id === id), patch); return; }
+  const c = await sb();
+  must(await c.from('jobs').update(patch).eq('id', id).select('id').single());
+}
+// Renovar ou retirar várias vagas. Devolve { mudaram, iguais }.
+export async function adminVagasLote(ids, acao, dias) {
+  if (DEMO) { const l = demoVagas().filter((j) => ids.includes(j.id)); l.forEach((j) => Object.assign(j, acao === 'retirar' ? { status: 'removed' } : { status: 'published', expires_at: new Date(Date.now() + dias * 86400000).toISOString() })); return { mudaram: l.length, iguais: ids.length - l.length }; }
+  const c = await sb();
+  return must(await c.rpc('admin_vagas_lote', { p_ids: ids, p_acao: acao, p_dias: dias }));
+}
+// Início do painel: alertas, metas e conferência dos links.
+const DEMO_METAS = { cliques: 40, empresas: 15 };
+export async function adminPainel() {
+  if (DEMO) return { alertas: ['O robô de vagas não roda há 26 horas.'], metas: { ...DEMO_METAS }, atual: { cliques: 21, visitas: 106, empresas: 1, boletim: 3 },
+    links: { ultima: new Date().toISOString().slice(0, 16), abertas: 5, nao_lidas: 2, quebrados: [{ id: 'd3', title: 'Encargado/a de suministros', slug: 'x', fonte: 'Fuente de ejemplo', url: 'https://ejemplo.com.py/aviso', motivo: 'HTTP 503' }], fechadas: [{ id: 'z', title: 'Cajero/a', fonte: 'Fuente de ejemplo', url: 'https://ejemplo.com.py/aviso2', motivo: 'la página ya no existe', quando: new Date().toISOString() }] } };
+  const c = await sb();
+  return must(await c.rpc('admin_painel'));
+}
+export async function adminMetaSalvar(chave, valor) {
+  if (DEMO) { if (valor) DEMO_METAS[chave] = valor; else delete DEMO_METAS[chave]; return; }
+  const c = await sb();
+  must(await c.rpc('admin_meta_salvar', { p_chave: chave, p_valor: valor }));
+}
+export async function adminBuscas(dias) {
+  if (DEMO) return { desde: '2027-01-01', total: 9, vazias: 4, sem_resultado: [{ termo: 'chofer camión', cidade: 'Encarnación', n: 3 }, { termo: '', cidade: 'Pilar', n: 1 }], mais: [{ termo: 'ventas', cidade: '', n: 5, vazias: 0 }, { termo: 'chofer camión', cidade: 'Encarnación', n: 3, vazias: 3 }] };
+  const c = await sb();
+  return must(await c.rpc('admin_buscas', { p_dias: dias }));
+}
+export async function adminLinkedin() {
+  if (DEMO) return { visitas: 30, vagas: Object.fromEntries(DEMO_JOBS.slice(0, 3).map((j, i) => [j.slug, { titulo: j.title, visitas: 9 - i * 3, cliques: 3 - i }])) };
+  const c = await sb();
+  return must(await c.rpc('admin_linkedin'));
+}
+// O registro dos posts sai do repositório e vai junto com o site (scripts/build.mjs).
+export async function linkedinPosts() {
+  if (DEMO) return [{ em: new Date().toISOString(), slugs: [DEMO_JOBS[0].slug] }, { em: new Date(Date.now() - 86400000).toISOString(), resumo: 'x', slugs: [DEMO_JOBS[1].slug, DEMO_JOBS[2].slug] }];
+  const r = await fetch(new URL('admin/linkedin.json', document.baseURI.replace(/admin\/.*$/, '')));
+  if (!r.ok) throw new Error(`linkedin.json: ${r.status}`);
+  return r.json();
+}
+// Qué se busca en la lista de vacancias: solo el texto, la ciudad y si hubo resultados. Nada de la persona.
+export async function registrarBusca(termo, cidade, total) {
+  if (DEMO || navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
+  try { const c = await sb(); await c.rpc('registrar_busca', { p_termo: termo, p_cidade: cidade, p_total: total }); } catch { /* nunca rompe la página */ }
 }
 export async function siteCountries() {
   if (DEMO) return demoStats().countries.map(({ country, views }) => ({ country, views }));
   const c = await sb();
   return must(await c.rpc('site_countries', { days: 90 }));
 }
-export async function adminStats() {
-  if (DEMO) return { views: 0, applies: 0, shares: 0, jobs_company: 0, jobs_daily: 0, companies: 1, companies_approved: 0, reports: 1, removed: 0, hires: {}, by_city: [], by_source: [] };
+// Números do painel (início, resultados e relatório). dias = 0: desde a primeira visita.
+export async function adminRelatorio(dias) {
+  if (DEMO) return demoRelatorio(dias);
   const c = await sb();
-  return must(await c.rpc('admin_stats', { days: 90 }));
+  return must(await c.rpc('admin_relatorio', { p_dias: dias }));
+}
+function demoRelatorio(dias) {
+  const n = dias || 24;
+  const serie = Array.from({ length: n }, (_, i) => ({ dia: new Date(Date.now() - (n - 1 - i) * 86400000).toISOString().slice(0, 10), visitas: (i * 7) % 23 + 4, leituras: (i * 5) % 19 + 3, cliques: (i * 3) % 7, vagas: (i * 11) % 31 }));
+  const s = (k) => serie.reduce((a, d) => a + d[k], 0);
+  const vagas = DEMO_JOBS.slice(0, 8).map((j, i) => ({ id: j.id, title: j.title, cidade: soloRemota(j) ? 'Remoto' : j.city, area: j.area, fonte: i % 3 ? 'Fuente de ejemplo' : 'LinkedIn', status: i === 5 ? 'expired' : 'published', slug: j.slug || j.id, no_ar: i !== 5, leituras: 30 - i * 3, cliques: i === 2 || i === 6 ? 0 : 9 - i, envios: i === 1 ? 2 : 0 }));
+  const por = (k) => Object.values(vagas.reduce((m, v) => { const g = (m[v[k]] ||= { nome: v[k], novas: 0, no_ar: 0, leituras: 0, cliques: 0, retiradas: 0 }); g.novas++; g.no_ar += +v.no_ar; g.leituras += v.leituras; g.cliques += v.cliques; return m; }, {})).sort((a, b) => b.cliques - a.cliques);
+  const agora = new Date().toISOString(), v = s('visitas');
+  const total = { visitas: v, leituras: s('leituras'), cliques: s('cliques'), envios: 2, vagas: s('vagas'), vagas_empresas: 1, retiradas: 1, denuncias: 1, empresas: 1 };
+  return { dias: n, desde: new Date(Date.now() - (n - 1) * 86400000).toISOString(), ate: agora, primeira_visita: new Date(Date.now() - 23 * 86400000).toISOString(),
+    agora: { no_ar: 7, vencem_3d: 2, boletim: 3 }, total, anterior: dias === 7 ? { visitas: 60, leituras: 70, cliques: 12, envios: 1, vagas: 80, denuncias: 0, empresas: 0 } : null, serie,
+    horas: [{ hora: 9, n: Math.ceil(v / 2) }, { hora: 20, n: Math.floor(v / 2) }], origens: [{ origem: 'linkedin', n: Math.ceil(v * .6) }, { origem: 'directo', n: v - Math.ceil(v * .6) - 1 }, { origem: 'google', n: 1 }],
+    paginas: [{ origem: 'linkedin', pagina: '/', n: Math.ceil(v * .6) }, { origem: 'directo', pagina: '/vacancias.html', n: v - Math.ceil(v * .6) - 1 }, { origem: 'google', pagina: '/guia.html', n: 1 }],
+    cidades: por('cidade'), areas: por('area'), fontes: por('fonte'), vagas, curriculos: [{ empresa: 'empresa-de-ejemplo', n: 2 }],
+    retiradas: [{ title: 'Auxiliar de depósito', cidade: 'Luque', fonte: 'Fuente de ejemplo', quando: agora }], denuncias: [{ motivo: 0, status: 'open', quando: agora, title: 'Vendedor/a técnico' }],
+    empresas: [{ nome: '[Empresa de ejemplo]', cidade: 'Ciudad del Este', status: 'approved', quando: agora, vagas: 2, no_ar: 1 }], contratou: { si: 1 } };
 }
 
 // Mismas reglas que job_flag_words en la base de datos (supabase/migrations): aviso inmediato en el formulario.
@@ -536,7 +665,9 @@ function demoState() {
     appeals: [{ id: 1, company_id: 's1', job_id: null, message: 'Los datos son verdaderos. Podemos enviar los documentos de la empresa.', status: 'open', created_at: new Date().toISOString(), companies: { name: '[Empresa de ejemplo D]', status: 'approved', whatsapp: '+595 981 222222', recruiter_name: 'Diana', suspended_until: new Date(Date.now() + 5 * 86400000).toISOString(), suspension_reason: 'Datos falsos en la vacancia' }, jobs: null }],
     pendingCompanies: [{ id: 'p1', name: '[Empresa de ejemplo B]', ruc: '80000001-0', city: 'Ciudad del Este', contact_email: 'seleccion@ejemplo.com.py', whatsapp: '+595 981 111111', recruiter_name: 'Carlos', website: null, ruc_checked: false, created_at: new Date().toISOString() }],
     autoCompanies: [{ id: 'a1', name: '[Empresa de ejemplo E]', ruc: '80000002-9', city: 'Asunción', contact_email: 'rrhh@empresa-ejemplo.com.py', whatsapp: '+595 981 333333', recruiter_name: 'Elena', website: 'https://www.empresa-ejemplo.com.py', status: 'approved', approved_auto: true, auto_hold: true, approved_at: new Date().toISOString() }],
-    held: [{ id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' },
+    held: [{ id: 'h0', title: 'Marketing digital (remoto)', city: 'Asunción', description: 'La tarea, la experiencia y la forma de postulación están en el anuncio original.', flags: [], admin_note: 'robô: el anuncio dice que el trabajo puede no pagarse', source: 'daily', source_company: '[Empresa de ejemplo F]', source_url: 'https://ejemplo.com.py/aviso' },
+      { id: 'h4', title: 'Asesor comercial', city: 'Luque', description: 'La tarea, la experiencia y la forma de postulación están en el anuncio original.', flags: [], admin_note: 'claude: o anúncio pede a compra de um kit para começar.', source: 'daily', source_company: '[Empresa de ejemplo G]', source_url: 'https://ejemplo.com.py/aviso2' },
+      { id: 'h1', title: 'Promotor/a de ventas', city: 'Luque', description: 'Requisito: curso de capacitación con costo de Gs. 150.000 que se paga antes de la entrevista.', flags: ['con costo', 'se paga antes'], companies: { name: '[Empresa de ejemplo C]' }, source: 'company' },
       { id: 'h2', company_id: 'p1', title: 'Cajero/a', city: 'Luque', description: 'Atención en caja y reposición de productos, turno tarde.', flags: [], companies: { name: '[Empresa de ejemplo B]', status: 'pending' }, source: 'company' },
       { id: 'h3', company_id: 'p1', title: 'Chofer de reparto', city: 'Luque', description: 'Reparto en Gran Asunción, de lunes a sábado.', flags: [], review_reason: 'link', apply_url: 'https://ejemplo.com.py/empleo', companies: { name: '[Empresa de ejemplo B]', status: 'pending' }, source: 'company' }],
     reports: [{ job_id: 'd6', title: 'Vendedor/a técnico', company: '[Empresa de ejemplo]', slug: 'vendedor-a-tecnico-luque-d6', total: 2, top_reason: 0, first_at: new Date().toISOString(), last_at: new Date().toISOString() }],
@@ -601,13 +732,13 @@ export async function adminDuvidaOrientar(id, texto) { if (DEMO) { DEMO_DUVIDAS.
 export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }
 
 // ---------- boletín de vacancias por correo ----------
-export async function newsletterInscrever(email, cidades, areas, idioma) {
+export async function newsletterInscrever(email, cidades, areas, idioma, palavra = '') {
   if (DEMO) return 'ok';
   const c = await sb();
-  return must(await c.rpc('newsletter_inscrever', { p_email: email, p_cidades: cidades, p_areas: areas, p_lang: idioma }));
+  return must(await c.rpc('newsletter_inscrever', { p_email: email, p_cidades: cidades, p_areas: areas, p_lang: idioma, p_palavra: palavra }));
 }
 export async function newsletterConfirmar(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_confirmar', { p_token: token })); }
-export async function newsletterSair(token) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_sair', { p_token: token })); }
-export async function newsletterPreferencias(token) { if (DEMO) return { cidades: ['Asunción'], areas: [], lang: 'es', status: 'ativo' }; const c = await sb(); return must(await c.rpc('newsletter_preferencias', { p_token: token })); }
-export async function newsletterAtualizar(token, cidades, areas, idioma) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_atualizar', { p_token: token, p_cidades: cidades, p_areas: areas, p_lang: idioma })); }
+export async function newsletterSair(token, todas = false) { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_sair', { p_token: token, p_todas: todas })); }
+export async function newsletterPreferencias(token) { if (DEMO) return { cidades: ['Asunción'], areas: [], palavra: '', lang: 'es', status: 'ativo' }; const c = await sb(); return must(await c.rpc('newsletter_preferencias', { p_token: token })); }
+export async function newsletterAtualizar(token, cidades, areas, idioma, palavra = '') { if (DEMO) return 'ok'; const c = await sb(); return must(await c.rpc('newsletter_atualizar', { p_token: token, p_cidades: cidades, p_areas: areas, p_lang: idioma, p_palavra: palavra })); }
 export async function adminNewsletter() { if (DEMO) return { ativos: 0, pendentes: 0, novos_7d: 0, edicoes: [] }; const c = await sb(); return must(await c.rpc('admin_newsletter')); }

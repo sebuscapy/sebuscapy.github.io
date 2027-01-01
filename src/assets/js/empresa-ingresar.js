@@ -4,6 +4,7 @@ import { signIn, resetPassword, updatePassword, session } from './api.js';
 import { mountCaptcha } from './captcha.js';
 import { t } from './i18n.js';
 import { $, esc } from './lib.js';
+import { vazada, AVISO_VAZADA } from './senha.js';
 
 boot({ page: 'empresas' });
 const f = $('#ingresar');
@@ -50,6 +51,9 @@ $('#nueva').addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = e.target.password.value;
   if (p.length < 8 || !/[A-Za-zÀ-ÿ]/.test(p) || !/[0-9]/.test(p)) { say('#msg2', 'alert-err', t('Mínimo 8 caracteres, con letras y números.')); return; }
+  const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+  const mala = await vazada(p); if (btn) btn.disabled = false;
+  if (mala) { say('#msg2', 'alert-err', t(AVISO_VAZADA)); e.target.password.focus(); return; }
   try { await session(); await updatePassword(p); location.href = 'panel.html'; }
   catch { say('#msg2', 'alert-err', t('El enlace venció. Pedí uno nuevo desde «Olvidé mi contraseña».')); }
 });

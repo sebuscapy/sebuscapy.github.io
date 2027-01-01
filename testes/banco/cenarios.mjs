@@ -804,6 +804,16 @@ r = await um(anon, `select newsletter_inscrever('Leitor@Exemplo.com.py', array['
 const nl_1 = await um(null, `select * from newsletter_inscritos where email = 'leitor@exemplo.com.py'`);
 ok('Visitante se inscreve: fica pendente até confirmar', r?.x === 'ok' && nl_1?.status === 'pendente');
 ok('Só cidades e áreas válidas ficam gravadas', JSON.stringify(nl_1?.cidades) === JSON.stringify(['Asunción', 'Remoto']) && JSON.stringify(nl_1?.areas) === JSON.stringify(['Ventas']), JSON.stringify(nl_1));
+const chamadas = async () => (await um(null, `select count(*)::int n from net.chamadas where url like '%newsletter.yml%'`)).n;
+ok('A confirmação sai na hora, sem esperar a verificação', (await chamadas()) === 1, `n=${await chamadas()}`);
+await um(anon, `select newsletter_inscrever('outra@exemplo.com.py', '{}', '{}', 'es') x`);
+ok('Segunda inscrição no mesmo minuto não repete a chamada', (await chamadas()) === 1);
+await sys(`update agendador.newsletter_estado set disparado_em = now() - interval '1 minute'`); await sys('select agendador.newsletter_verificar()');
+ok('Um minuto depois, a verificação recolhe quem ficou esperando', (await chamadas()) === 2);
+await sys(`update newsletter_inscritos set criado_em = now() - interval '11 minutes' where email = 'outra@exemplo.com.py'`);
+await sys(`update agendador.newsletter_estado set disparado_em = now() - interval '2 minutes'`); await sys('select agendador.newsletter_verificar()');
+ok('Se o envio está falhando, não insiste a cada minuto', (await chamadas()) === 2);
+await sys(`delete from newsletter_inscritos where email = 'outra@exemplo.com.py'`);
 ok('Confirmação pendente faz a base chamar o GitHub', (await um(null, 'select agendador.newsletter_motivo() m'))?.m === 'confirmacao');
 ok('Visitante não lê a lista de inscritos', !!(await como(anon, 'select * from newsletter_inscritos')).erro);
 ok('Empresa comum também não', !!(await como({ ...a, aal: 'aal1' }, 'select * from newsletter_inscritos')).erro);
@@ -820,15 +830,214 @@ ok('Turno das 06:00 e 18:00 (hora do Paraguai)', (await um(null, `select to_char
 r = await como(ADMIN, 'select admin_newsletter() x');
 ok('Equipe vê quantos recebem, sem a lista de e-mails', !r.erro && r.rows[0].x.ativos === 1 && !JSON.stringify(r.rows[0].x).includes('@'), r.erro);
 ok('Visitante não vê os números do boletim', !!(await como(anon, 'select admin_newsletter()')).erro);
-r = await um(anon, `select newsletter_sair($1) x`, [nl_1.token]);
-ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && !(await um(null, `select 1 x from newsletter_inscritos where id = $1`, [nl_1.id])));
+// Alertas por busca
+await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', array['Luque'], '{}', 'es', '  Chofer <b>%  ') x`);
+let nl_2 = await um(null, `select * from newsletter_inscritos where email = 'leitor@exemplo.com.py' and status = 'pendente'`);
+ok('Segunda alerta do mesmo e-mail fica pendente, com a palavra limpa', nl_2?.palavra === 'Chofer b', nl_2?.palavra);
+ok('Só uma alerta por confirmar em cada e-mail', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+await um(anon, `select newsletter_confirmar($1) x`, [nl_2.token]);
+ok('Painel conta pessoas, não alertas', (await como(ADMIN, 'select admin_newsletter() x')).rows?.[0].x.ativos === 1);
+await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', array['Luque'], '{}', 'es', 'chofer b') x`);
+ok('Alerta repetida não se duplica', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+for (const w of ['uno', 'dos']) { await um(anon, `select newsletter_inscrever('leitor@exemplo.com.py', '{}', '{}', 'es', $1) x`, [w]); await sys(`update newsletter_inscritos set status = 'ativo' where email = 'leitor@exemplo.com.py'`); }
+ok('No máximo 3 alertas por e-mail', (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 3);
+ok('O site antigo muda os filtros sem apagar a palavra', (await um(anon, `select newsletter_atualizar($1, array['Luque'], '{}', 'es') x`, [nl_2.token]))?.x === 'ok' && (await um(anon, `select newsletter_preferencias($1) x`, [nl_2.token]))?.x.palavra === 'Chofer b');
+ok('Cancelar uma alerta mantém as outras', (await um(anon, `select newsletter_sair($1) x`, [nl_2.token]))?.x === 'quedan' && (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 2);
+r = await um(anon, `select newsletter_sair($1, true) x`, [nl_1.token]);
+ok('Descadastro com um clique apaga o e-mail', r?.x === 'ok' && (await um(null, `select count(*)::int n from newsletter_inscritos where email = 'leitor@exemplo.com.py'`))?.n === 0);
 for (let i = 0; i < 62; i++) await como(anon, `select newsletter_inscrever('massa${i}@spam.com', '{}', '{}', 'es')`);
 ok('Freio: inscrições em massa param depois de 60 por hora', (await um(null, `select count(*)::int n from newsletter_inscritos where email like 'massa%'`))?.n === 60);
 for (const { command } of (await sys(`select command from cron.job where command like '%agendador.disparar(%'`)).rows)
   ok(`Tarefa do pg_cron aceita: ${command}`, !(await sys(command)).erro);
 ok('O agendador pode chamar newsletter.yml', !(await sys(`select agendador.disparar('newsletter.yml')`)).erro);
-ok('A base verifica o boletim a cada 10 minutos', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '*/10 * * * *'`)).count);
+ok('A base verifica o boletim a cada minuto', !!(await sys(`select 1 from cron.job where jobname = 'newsletter' and schedule = '* * * * *'`)).count);
 await sys(`delete from newsletter_inscritos`);
+
+titulo('Página inicial automática e vagas encerradas');
+await sys(`insert into jobs (source, status, source_name, source_company, title, area, city, modality, description, apply_url, expires_at) select 'daily', 'published', 'Teste', case when i <= 3 then 'Loja Portada' when i = 4 then 'Empresa confidencial' else 'Firma ' || i end, 'Vendedor portada ' || i, 'Ventas', 'Luque', 'presencial', 'Texto de prueba suficientemente largo para la vacancia número ' || i, 'https://ejemplo.com.py/p' || i, now() + interval '10 days' from generate_series(1, 9) i`);
+const portada = async () => (await um(anon, 'select public_portada() p'))?.p;
+let po = await portada();
+ok('Visitante recebe a página inicial', !!po && po.vitrina.length > 0, JSON.stringify(po)?.slice(0, 200));
+ok('Vitrine traz uma vaga por empresa', po.vitrina.filter((x) => x.company_name === 'Loja Portada').length === 1);
+ok('Empresas: nunca as confidenciais', po.empresas.some((e) => e.nombre === 'Loja Portada' && e.n === 3) && !po.empresas.some((e) => /confidencial/i.test(e.nombre)));
+ok('Sem interesse suficiente, não há «mais procuradas»', Array.isArray(po.buscadas) && !po.buscadas.some((x) => /portada/.test(x.title)));
+ok('Novidades do dia contam as de agora', po.nuevas.dia >= 9 && Object.values(po.horas).reduce((a, b) => a + b, 0) >= 9);
+await sys(`insert into events (kind, job_id) select 'apply', id from jobs where title ~ '^Vendedor portada [5-9]$'`);
+po = await portada();
+ok('Com cliques, aparecem as mais procuradas', po.buscadas.length >= 4 && po.atajos.areas.includes('Ventas') && po.atajos.ciudades.includes('Luque'));
+ok('Não revela quantos acessos cada vaga teve', !/semana"|puntos|"mes"/.test(JSON.stringify(po.buscadas)));
+await sys(`update jobs set status = 'expired' where title = 'Vendedor portada 5'`); await sys(`update jobs set status = 'removed' where title = 'Vendedor portada 6'`);
+const cerr = async (n) => (await um(anon, `select public_vacancia_cerrada($1) v`, [(await um(null, `select slug from jobs where title = $1`, [n])).slug]))?.v;
+ok('Vaga vencida: área, cidade e cargo', (await cerr('Vendedor portada 5'))?.title === 'Vendedor portada 5');
+ok('Vaga retirada: nunca o cargo', (await cerr('Vendedor portada 6'))?.area === 'Ventas' && (await cerr('Vendedor portada 6')).title === null);
+ok('Vaga aberta: nada', (await cerr('Vendedor portada 7')) == null);
+// ---------------------------------------------------------------- relatório do painel
+titulo('Relatório do painel');
+{
+  const rel = async (p, d) => (await um(p, 'select admin_relatorio($1) r', [d]))?.r;
+  ok('Visitante não abre o relatório', !!(await como(anon, 'select admin_relatorio(7)')).erro);
+  ok('Empresa não abre o relatório', !!(await como(a, 'select admin_relatorio(7)')).erro);
+  ok('Equipe sem o código do celular não abre o relatório', !!(await como(SUPER_SEM_CODIGO, 'select admin_relatorio(7)')).erro);
+  await sys('alter table events disable trigger user');
+  await sys('delete from events');
+  const j = (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, documents, status, expires_at, apply_url, published_at)
+    values ('daily', 'Fuente X', 'https://x.test/1', 'Diseñador remoto de prueba', 'Ventas', 'Asunción', 'remoto', 'Descripción suficientemente larga para la prueba del informe.', 'no_especifica', 'published', now() + interval '9 days', 'https://x.test/1', now()) returning id`));
+  const id = j.rows?.[0]?.id;
+  await sys(`insert into events (kind, job_id, page, source, created_at) values
+    ('view', null, '/', 'linkedin', now()), ('view', null, '/', 'google', now()), ('job_view', $1, null, null, now()), ('job_view', $1, null, null, now()), ('apply', $1, null, null, now()),
+    ('apply', null, '/enviar-curriculum.html#acme', null, now()), ('view', null, '/', 'linkedin', now() - interval '8 days'), ('view', null, '/', 'linkedin', now() - interval '20 days')`, [id]);
+  const r = await rel(SUPER, 7);
+  ok('Conta visitas, leituras e cliques só do período', r?.total.visitas === 2 && r.total.leituras === 2 && r.total.cliques === 2, JSON.stringify(r?.total || j.erro));
+  ok('Compara com o período anterior', r?.anterior?.visitas === 1);
+  ok('Série tem um ponto por dia e soma o total', r?.serie.length === 7 && r.serie.reduce((s, x) => s + x.visitas, 0) === 2);
+  ok('Vaga remota de outro site conta como «Remoto», não como Asunción', r?.cidades.some((x) => x.nome === 'Remoto' && x.cliques === 1) && !r.cidades.some((x) => x.nome === 'Asunción' && x.cliques > 0));
+  ok('Cliques em enviar currículo aparecem por empresa', r?.curriculos[0]?.empresa === 'acme');
+  const t = await rel(SUPER, 0);
+  ok('Desde o início: todas as visitas e sem comparação', t?.total.visitas === 4 && t.dias === 21 && t.anterior === null, `${t?.total.visitas} ${t?.dias}`);
+  await sys('delete from jobs where id = $1', [id]);
+  await sys('delete from events'); await sys('alter table events enable trigger user');
+}
+
+// ---------------------------------------------------------------- melhorias do painel
+titulo('Painel: buscas, alertas, metas, lote e resumo');
+{
+  const J = async (p, sql, a = []) => { const r = await como(p, `select ${sql} r`, a); return r.erro ? { erro: r.erro } : r.rows[0].r; };
+  const busca = (t, c, n) => como(anon, 'select registrar_busca($1, $2, $3)', [t, c, n]);
+  await busca('  Chofer   CAMIÓN ', 'Encarnación', 0); await busca('chofer camión', 'Encarnación', 0); await busca('ventas', '', 12);
+  await busca('ana@correo.com', '', 0); await busca('0981 123 456', '', 0); await busca('', '', 0);
+  const b = await J(SUPER, 'admin_buscas(7)');
+  ok('Buscas sem resultado somam por texto e cidade', b.sem_resultado?.length === 1 && b.sem_resultado[0].n === 2 && b.sem_resultado[0].termo === 'chofer camión', JSON.stringify(b));
+  ok('Não guarda busca com e-mail, telefone ou vazia', b.total === 3);
+  ok('Visitante não lê as buscas', !!(await como(anon, 'select * from buscas')).erro && !!(await J(anon, 'admin_buscas(7)')).erro);
+  for (const f of ['admin_painel()', 'admin_linkedin()', 'admin_buscas(7)', "admin_vagas_lote('{}', 'retirar', 1)", "admin_meta_salvar('cliques', 5)"]) ok(`Empresa não usa ${f.split('(')[0]}`, !!(await J(a, f)).erro);
+
+  await como(SUPER, "select admin_meta_salvar('cliques', 100)");
+  ok('Meta salva aparece no painel', (await J(SUPER, 'admin_painel()')).metas?.cliques === 100);
+  await como(SUPER, "select admin_meta_salvar('cliques', 0)");
+  ok('Meta zero apaga', (await J(SUPER, 'admin_painel()')).metas?.cliques === undefined);
+
+  // alertas
+  await sys('delete from robo_execucoes');
+  await sys("insert into robo_execucoes (modo, inicio, fim) values ('real', now() - interval '30 hours', now() - interval '29 hours')");
+  ok('Alerta: robô parado', /não roda há 30 horas/.test(((await J(SUPER, 'admin_painel()')).alertas || []).join()));
+  ok('O alerta entra na fila de e-mail', (await sys("select 1 from agendador.avisos_pendencias() where tipo = 'robo'")).count === 1);
+  await sys("insert into robo_execucoes (modo, inicio, fim) values ('real', now(), now())");
+  const nova = async (extra = '') => (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, documents, status, expires_at, apply_url, ingest ${extra ? ', admin_note' : ''})
+    values ('daily', 'Fuente X', 'https://x.test/1', 'Vendedor de prueba', 'Ventas', 'Luque', 'presencial', 'Descripción suficientemente larga para la prueba del panel.', 'no_especifica', 'published', now() + interval '2 days', 'https://x.test/1', 'robo' ${extra ? ", '" + extra + "'" : ''}) returning id, slug`)).rows[0];
+  const v1 = await nova(), v2 = await nova(), v3 = await nova('conferencia: la página ya no existe');
+  ok('Sem alerta quando o robô roda e carrega', !((await J(SUPER, 'admin_painel()')).alertas || []).some((x) => /robô/.test(x)));
+  await sys('alter table events disable trigger user'); await sys('delete from events');
+  await sys("insert into events (kind, page, source, created_at) select 'view', '/', 'directo', now() - make_interval(days => 4 + g % 14) from generate_series(1, 280) g");
+  ok('Alerta: queda de visitas', (await sys("select 1 from agendador.alertas() where tipo = 'visitas'")).count === 1);
+  await sys("insert into events (kind, page, source, created_at) select 'view', '/', 'directo', now() - make_interval(days => 1 + g % 3) from generate_series(1, 60) g");
+  ok('Visitas normais não geram alerta', (await sys("select 1 from agendador.alertas() where tipo = 'visitas'")).count === 0);
+
+  // LinkedIn
+  await sys('delete from events');
+  await sys("insert into events (kind, page, source, job_id) values ('view', $1, 'linkedin', null), ('view', $1, 'google', null), ('view', '/', 'linkedin', null), ('apply', null, 'linkedin', $2), ('apply', null, 'google', $2)", [`/vacancia/${v1.slug}/`, v1.id]);
+  const li = await J(SUPER, 'admin_linkedin()');
+  ok('LinkedIn: visitas e cliques por vaga, só dessa origem', li.visitas === 2 && li.vagas?.[v1.slug]?.visitas === 1 && li.vagas[v1.slug].cliques === 1, JSON.stringify(li));
+  await sys('delete from events'); await sys('alter table events enable trigger user');
+
+  // lote
+  await sys("update jobs set status = 'expired' where id = $1", [v3.id]);
+  const r = await J(SUPER, 'admin_vagas_lote($1, $2, $3)', [[v1.id, v2.id, v3.id], 'renovar', 30]);
+  ok('Renovar várias: muda duas e deixa a que a fonte fechou', r.mudaram === 2 && r.iguais === 1, JSON.stringify(r));
+  ok('Prazo renovado conta a partir de hoje', (await sys("select 1 from jobs where id = $1 and expires_at between now() + interval '29 days' and now() + interval '31 days'", [v1.id])).count === 1);
+  ok('Retirar várias', (await J(SUPER, 'admin_vagas_lote($1, $2)', [[v1.id, v2.id], 'retirar'])).mudaram === 2 && (await sys("select 1 from jobs where id = any($1) and status = 'removed'", [[v1.id, v2.id]])).count === 2);
+  ok('Renovar não devolve vaga retirada', (await J(SUPER, 'admin_vagas_lote($1, $2, 10)', [[v1.id], 'renovar'])).mudaram === 0);
+
+  // resumo da semana
+  const s = (await sys('select agendador.resumo_semana() r')).rows?.[0].r;
+  ok('Resumo da semana tem os números e quem recebe', s?.numeros.length === 5 && s.destinatarios.length >= 1, JSON.stringify(s));
+  const reg = async (x) => (await sys(`select agendador.resumo_semana_registrar(${x}) r`)).rows[0].r;
+  ok('O resumo só sai uma vez por semana', (await reg(true)) === true && (await reg(true)) === false && (await reg(false)) === true && (await reg(true)) === true);
+  ok('O agendador aceita o resumo da semana', !(await sys("select agendador.disparar('resumo-semana.yml')")).erro);
+  await sys('delete from jobs where id = any($1)', [[v1.id, v2.id, v3.id]]); await sys('delete from buscas');
+}
+
+// ---------------------------------------------------------------- motivo das vagas retidas
+titulo('Motivo das vagas retidas');
+{
+  const poe = (status, nota, desc = 'Atención al público y manejo de caja.') => sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, status, expires_at, apply_url, admin_note)
+    values ('daily', 'Fonte', 'https://f.py/' || gen_random_uuid(), 'Cajero', 'Ventas', 'Luque', 'presencial', $3, $1, now() + interval '9 days', 'https://f.py/x', $2) returning id, status, flags`, [status, nota, desc]);
+  ok('Reter sem motivo é recusado', /sem motivo/.test((await poe('review', null)).erro || '') && /sem motivo/.test((await poe('review', 'claude: ')).erro || ''));
+  const a = await poe('review', 'claude: o anúncio pede a compra de um kit');
+  ok('Reter com motivo funciona', a.rows?.[0]?.status === 'review', a.erro);
+  const b = await poe('review', null, 'Curso con costo de inscripción que se paga antes.');
+  ok('Palavra de risco já explica a retenção', b.rows?.[0]?.status === 'review' && b.rows[0].flags.length > 0, b.erro);
+  const d = (await poe('published', null)).rows?.[0]?.id;
+  ok('Tirar do ar para revisão também pede motivo', /sem motivo/.test((await sys(`update jobs set status = 'review' where id = $1`, [d])).erro || '') && !(await sys(`update jobs set status = 'review', admin_note = 'robô: el trabajo puede no pagarse' where id = $1`, [d])).erro);
+  ok('A equipe publica a vaga retida normalmente', !(await como(SUPER, `update jobs set status = 'published' where id = $1`, [d])).erro);
+  await sys('delete from jobs where id = any($1)', [[a.rows?.[0]?.id, b.rows?.[0]?.id, d].filter(Boolean)]);
+}
+
+// ---------------------------------------------------------------- jornada, perguntas, denúncias e avisos no celular
+titulo('Jornada, perguntas e avisos no celular');
+{
+  const em = await cadastrar('rh@jornada.test', 'Jornada S.A.', '80044444-4'), comp = await um(em, 'select * from companies where owner = auth.uid()');
+  await como(SUPER, `update companies set status = 'approved', auto_hold = false where id = $1`, [comp.id]);
+  const v = (await publicar(em, comp.id, { jornada: 'medio', preguntas: ['¿Tenés movilidad propia?'] })).rows?.[0];
+  const pub = await um(anon, 'select jornada, preguntas from public_jobs where id = $1', [v?.id]);
+  ok('Jornada e perguntas aparecem no site', v?.status === 'published' && pub?.jornada === 'medio' && pub.preguntas?.length === 1, JSON.stringify(pub));
+  ok('Jornada inventada, 4 perguntas ou pergunta longa são recusadas', !!(await publicar(em, comp.id, { jornada: 'x' })).erro && !!(await publicar(em, comp.id, { preguntas: ['¿Uno uno?', '¿Dos dos?', '¿Tres?', '¿Cuatro?'] })).erro && !!(await publicar(em, comp.id, { preguntas: ['a'.repeat(151)] })).erro);
+  ok('Pergunta que fala em pagamento retém a vaga', (await publicar(em, comp.id, { preguntas: ['¿Podés pagar el curso de capacitación?'] })).rows?.[0]?.status === 'review');
+  await como(em, `update jobs set preguntas = array['¿Otra pregunta nueva?'] where id = $1`, [v.id]);
+  ok('Mudar perguntas de vaga publicada passa por revisão', (await um(em, 'select status, review_reason r from jobs where id = $1', [v.id]))?.r === 'edit');
+  const robo = async (t, desc) => (await sys(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, status, expires_at, apply_url) values ('daily', 'Fonte', 'https://f.py/' || gen_random_uuid(), $1, 'Ventas', 'Luque', 'presencial', $2, 'published', now() + interval '9 days', 'https://f.py/x') returning id, jornada`, [t, desc])).rows?.[0];
+  const r1 = await robo('Cajero', 'El puesto es de medio tiempo en el local.'), r2 = await robo('Cajero 2', 'Jornada a tiempo parcial o completo según acuerdo.'), r3 = await robo('Cajero 3', 'Trabajo de tiempo completo en el local.');
+  ok('A jornada sai do texto do anúncio; na dúvida fica vazia', r1?.jornada === 'medio' && r2?.jornada === null && r3?.jornada === 'completo', JSON.stringify([r1, r2, r3]));
+  ok('Denúncia «já fechou» e «dados errados» entram; motivo 7 não', !(await como(anon, 'insert into reports (job_id, reason) values ($1, 5)', [r1.id])).erro && !(await como(anon, 'insert into reports (job_id, reason) values ($1, 6)', [r1.id])).erro && !!(await como(anon, 'insert into reports (job_id, reason) values ($1, 7)', [r1.id])).erro);
+  const ep = 'https://fcm.googleapis.com/fcm/send/abc', p256 = 'B'.repeat(87), au = 'a'.repeat(22);
+  const ins = (e, pal = '') => como(anon, `select push_inscrever($1, $2, $3, array['Luque', 'Inventada'], array['Ventas'], $4, 'pt') x`, [e, p256, au, pal]);
+  ok('Ativar avisos e repetir não duplica', (await ins(ep)).rows?.[0]?.x === 'ok' && (await ins(ep, 'cajero')).rows?.[0]?.x === 'ok' && (await um(null, 'select count(*)::int n, min(palavra) p, min(cidades::text) c from push_inscritos'))?.n === 1);
+  ok('Endereço fora dos serviços dos navegadores é recusado', !!(await ins('https://malo.example/x')).erro && !!(await ins('https://fcm.googleapis.com.malo.py/x')).erro && !!(await ins('http://localhost/x')).erro);
+  ok('Visitante não lê inscrições nem a chave privada', !!(await como(anon, 'select * from push_inscritos')).erro && !!(await como(anon, 'select * from agendador.push_chaves')).erro && !(await como(anon, 'select push_chave()')).erro);
+  ok('Sem vaga nova não chama o envio', (await um(null, 'select agendador.push_verificar() x'))?.x === null);
+  await sys(`update push_inscritos set visto_ate = now() - interval '1 day'`);
+  ok('Com vaga nova chama o envio', (await um(null, 'select agendador.push_verificar() x'))?.x === 'push');
+  ok('Desativar apaga a inscrição', (await como(anon, 'select push_sair($1) x', [ep])).rows?.[0]?.x === 'ok' && (await um(null, 'select count(*)::int n from push_inscritos'))?.n === 0);
+  await sys('delete from jobs where id = any($1)', [[r1.id, r2.id, r3.id]]); await sys('delete from auth.users where id = $1', [em.id]);
+}
+
+// ---------------------------------------------------------------- um nome por empresa e por fonte
+titulo('Nomes de empresa e de fonte');
+{
+  const nova = async (emp, fonte, extra = '') => (await sys(`insert into jobs (source, source_name, source_company, source_url, title, area, city, modality, description, status, expires_at, apply_url) values ('daily', $1, $2, 'https://f.py/' || gen_random_uuid(), 'Auditor', 'Administración', 'Luque', 'presencial', 'Descripción del puesto de auditoría.', 'published', now() + interval '9 days', 'https://f.py/x') returning id, source_company e, source_name f`, [fonte, emp])).rows?.[0];
+  const a = await nova(' ey ', 'mercadolaboral.com.py'), b = await nova('Empresa Cualquiera', 'LinkedIn'), d = await nova(null, 'LinkedIn');
+  ok('Nome conhecido entra com a forma oficial', a?.e === 'EY Paraguay' && a?.f === 'MercadoLaboral.com.py', JSON.stringify(a));
+  ok('Nome desconhecido ou vazio fica como veio', b?.e === 'Empresa Cualquiera' && b?.f === 'LinkedIn' && d?.e === null, JSON.stringify([b, d]));
+  ok('Visitante e empresa não leem nem mudam a lista de nomes', !!(await como(anon, 'select * from agendador.nombres_oficiales')).erro && !!(await como(anon, `select agendador.nombre_oficial('empresa', 'ey')`)).erro);
+  await sys('delete from jobs where id = any($1)', [[a.id, b.id, d.id]]);
+}
+
+// ---------------------------------------------------------------- ações do painel que ainda não tinham teste
+titulo('Painel: países, lista «no publicar», regras do robô, chat e contatos');
+{
+  const erroSem = async (sql, p) => !!(await como(anon, sql, p)).erro && !!(await como({ id: '00000000-0000-4000-8000-00000000abcd', email: 'x@x.test' }, sql, p)).erro;
+  ok('Países: a equipe vê, os outros não', !(await como(SUPER, 'select * from site_countries()')).erro && !!(await como(anon, 'select * from site_countries()')).erro);
+  const bl = await como(SUPER, `select admin_block_add('company', 'Empresa Bloqueada de Prueba', 'prueba')`), b = await um(null, `select id from publish_blocks where note = 'prueba' or value ilike '%bloqueada de prueba%' limit 1`);
+  ok('Tirar da lista «no publicar»: só a equipe', !bl.erro && !!b && await erroSem('select admin_block_delete($1)', [b?.id]) && !(await como(SUPER, 'select admin_block_delete($1)', [b?.id])).erro && !(await um(null, 'select 1 from publish_blocks where id = $1', [b?.id])), bl.erro);
+  const rg = (await sys(`insert into robo_regras (tipo, padrao, valor, origem, nota) values ('licao', 'prueba del panel', 'x', 'equipe', 'x') returning id`)).rows?.[0];
+  ok('Desligar regra do robô: só a equipe', !!rg && await erroSem('select admin_robo_regra($1, false)', [rg?.id]) && !(await como(SUPER, 'select admin_robo_regra($1, false)', [rg?.id])).erro && (await um(null, 'select ativo from robo_regras where id = $1', [rg?.id]))?.ativo === false);
+  await sys('delete from robo_regras where id = $1', [rg?.id]);
+  await como(anon, `select contact_send('Ana', 'ana@panel.test', 'Mensaje de prueba del panel', '/', 'es')`);
+  const ct = await um(null, `select id, status from contact_messages where email = 'ana@panel.test'`);
+  ok('Contato do chat chega novo e a equipe marca como respondido', ct?.status === 'novo' && await erroSem(`select admin_contato_status($1, 'respondido')`, [ct?.id]) && !(await como(SUPER, `select admin_contato_status($1, 'respondido')`, [ct?.id])).erro && (await um(null, 'select status from contact_messages where id = $1', [ct?.id]))?.status === 'respondido');
+  ok('Situação inventada do contato é recusada', !!(await como(SUPER, `select admin_contato_status($1, 'otra')`, [ct?.id])).erro || (await um(null, 'select status from contact_messages where id = $1', [ct?.id]))?.status === 'respondido');
+  await como(anon, `select chat_registrar_duvida('¿Pregunta sin respuesta del panel?', 'es', '/')`);
+  const dv = await um(null, `select id from chat_duvidas where pergunta ilike '%sin respuesta del panel%'`);
+  ok('Dúvida do chat: a equipe marca como resolvida', !!dv && await erroSem('select admin_duvida_resolvida($1)', [dv?.id]) && !(await como(SUPER, 'select admin_duvida_resolvida($1)', [dv?.id])).erro && (await um(null, 'select resolvida from chat_duvidas where id = $1', [dv?.id]))?.resolvida === true);
+  const fq = await um(null, 'select chave, usos from chat_faq limit 1');
+  ok('Resposta usada no chat soma um', !fq || (!(await como(anon, 'select chat_usou($1)', [fq.chave])).erro && (await um(null, 'select usos from chat_faq where chave = $1', [fq.chave])).usos === fq.usos + 1));
+  // Os números do painel têm de sair iguais aos da base.
+  const r = (await um(SUPER, 'select admin_relatorio(90) x'))?.x, p = (await um(SUPER, 'select admin_painel() x'))?.x;
+  const n = await um(null, `select (select count(*)::int from public_jobs) no_ar, (select count(*)::int from events where kind = 'view' and created_at > now() - interval '90 days') visitas, (select count(*)::int from companies where status = 'approved') empresas`);
+  ok('Vagas no ar: painel e site com o mesmo número', r?.agora?.no_ar === n.no_ar, JSON.stringify([r?.agora, n]));
+  ok('Empresas aprovadas: painel igual à base', p?.atual?.empresas === n.empresas, JSON.stringify([p?.atual, n]));
+  ok('Soma por dia igual ao total', ['visitas', 'leituras', 'cliques'].every((k) => r.serie.reduce((s, d) => s + d[k], 0) === r.total[k]), JSON.stringify(r?.total));
+  await sys(`delete from contact_messages where email = 'ana@panel.test'`); await sys('delete from chat_duvidas where id = $1', [dv?.id]);
+}
 
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);

@@ -1,0 +1,23 @@
+// Regras da página inicial e das vagas parecidas. Uso: node testes/portada.mjs
+import { mezclar, visitaAnterior, nuevasDesde } from '../src/assets/js/portada.js';
+import { parecidas } from '../src/assets/js/job-view.js';
+import { paginasTrabajo } from '../src/assets/js/trabajo-view.js';
+let mal = 0; const ok = (n, c, d = '') => { if (!c) mal++; console.log(`${c ? 'ok  ' : 'FALHA'} ${n} ${c ? '' : d}`); };
+const H = 36e5, agora = Date.now(), v = (i, area, city, h, mais = {}) => ({ slug: `v${i}`, title: `Cargo ${i}`, area, city, modality: 'presencial', source: 'daily', company_name: `E${i}`, published_at: new Date(agora - h * H).toISOString(), ...mais });
+const muitas = Array.from({ length: 30 }, (_, i) => v(i, ['Ventas', 'Salud', 'Tecnología', 'Administración', 'Educación', 'Construcción', 'Otros'][i % 7], ['Asunción', 'Luque', 'Itá', 'Areguá'][i % 4], i));
+const s = mezclar(muitas); ok('Seis vagas', s.length === 6);
+ok('Áreas diferentes', new Set(s.map((x) => x.area)).size === 6); ok('No máximo duas por cidade', Math.max(...Object.values(s.reduce((m, x) => ({ ...m, [x.city]: (m[x.city] || 0) + 1 }), {}))) <= 2);
+ok('A hora seguinte mostra outras', mezclar(muitas, 6, 1).some((x) => !s.includes(x)));
+ok('Com poucas vagas mostra todas', mezclar(muitas.slice(0, 3)).length === 3 && mezclar([]).length === 0);
+ok('Tudo da mesma área e cidade ainda completa seis', mezclar(Array.from({ length: 9 }, (_, i) => v(i, 'Ventas', 'Luque', i))).length === 6);
+const a = visitaAnterior(null, agora); ok('Primeira visita', a.antes === null);
+ok('Recarregar não conta', visitaAnterior(a.marca, agora + H).antes === null);
+const b = visitaAnterior(a.marca, agora + 24 * H); ok('No dia seguinte lembra a anterior', b.antes === agora);
+ok('E segue lembrando ao recarregar', visitaAnterior(b.marca, agora + 24.1 * H).antes === agora); ok('Marca quebrada', visitaAnterior('{x', agora).antes === null);
+const hora = Math.floor(agora / H); ok('Conta só as de depois', nuevasDesde({ [hora - 30]: 5, [hora - 2]: 3 }, agora - 24 * H, agora) === 3 && nuevasDesde({ [hora]: 3 }, agora - 60 * 864e5, agora) === 0);
+const base = v(99, 'Ventas', 'Luque', 1, { title: 'Vendedor de motos' });
+const p = parecidas(base, [base, v(1, 'Ventas', 'Luque', 5), v(2, 'Salud', 'Itá', 1), v(3, 'Ventas', 'Asunción', 1, { title: 'Vendedora de motos' }), v(4, 'Salud', 'Luque', 1), ...[5, 6, 7].map((i) => v(i, 'Ventas', 'Luque', 2, { company_name: 'Igual' }))]);
+ok('Parecidas: não repete a vaga, não traz o que não tem relação', !p.includes(base) && !p.some((x) => x.slug === 'v2')); ok('No máximo quatro, duas por empresa', p.length === 4 && p.filter((x) => x.company_name === 'Igual').length === 2, JSON.stringify(p.map((x) => x.slug)));
+const pg = paginasTrabajo([...muitas, v(50, 'Ventas', 'Asunción', 1, { modality: 'remoto' }), v(51, 'Ventas', 'Villeta', 1)]);
+ok('Remota não conta para Asunción; cidade com uma vaga não ganha página', pg.find((x) => x.nombre === 'Asunción').lista.length === 8 && !pg.some((x) => x.nombre === 'Villeta' || x.nombre === 'Remoto' || x.nombre === 'Otros'));
+process.exit(mal ? 1 : 0);

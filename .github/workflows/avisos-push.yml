@@ -1,0 +1,25 @@
+# Avisos de vacancias nuevas en el celular de quien los activó en el sitio (boletin.html).
+# La hora la decide la base (pg_cron «avisos-push», función agendador.push_verificar): 08:30, 12:30 y 19:30 de Paraguay.
+name: Avisos en el celular
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: avisos-push
+  cancel-in-progress: false
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Enviar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/avisos-push.mjs

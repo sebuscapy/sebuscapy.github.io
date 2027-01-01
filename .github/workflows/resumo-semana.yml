@@ -1,0 +1,66 @@
+# Resumo da semana por e-mail para a equipe, toda segunda-feira às 8h (Paraguai).
+# Quem decide a hora é a base (pg_cron «resumo-semana», função agendador.resumo_semana_verificar).
+# Usa os mesmos segredos de «Avisos por e-mail»: SUPABASE_DB_URL, AVISOS_EMAIL_CONTA e AVISOS_EMAIL_SENHA.
+# O registro é público: não se mostram endereços.
+name: Resumo da semana
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Mandar agora, sem contar como o resumo desta semana'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: resumo-semana
+  cancel-in-progress: false
+env:
+  REMETENTE: ${{ secrets.AVISOS_EMAIL_CONTA || 'sebuscapy.avisos@yahoo.com' }}
+  TESTE: ${{ inputs.teste && 'true' || 'false' }}
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar
+        id: montar
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB" ] || [ -z "$SENHA" ]; then echo "::error::Faltam os segredos SUPABASE_DB_URL ou AVISOS_EMAIL_SENHA"; exit 1; fi
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          mkdir -p "$RUNNER_TEMP/resumo"
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.resumo_semana()" > "$RUNNER_TEMP/resumo/conteudo.json"
+          node scripts/resumo-semana.mjs "$RUNNER_TEMP/resumo/conteudo.json" "$RUNNER_TEMP/resumo"
+          rm -f "$RUNNER_TEMP/resumo/conteudo.json"
+      - name: Enviar
+        if: steps.montar.outputs.enviar == '1'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.AVISOS_EMAIL_SENHA }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cfg="$RUNNER_TEMP/resumo/curl.cfg"
+          trap 'rm -rf "$RUNNER_TEMP/resumo"' EXIT
+          # Reserva antes de mandar: se outra corrida já mandou o resumo desta semana, para aqui.
+          if [ "$TESTE" != true ] && [ "$(psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c 'select agendador.resumo_semana_registrar(true)')" != t ]; then echo "O resumo desta semana já foi enviado."; exit 0; fi
+          rcpt=()
+          while IFS= read -r d; do [ -n "$d" ] && rcpt+=(--mail-rcpt "$d"); done < "$RUNNER_TEMP/resumo/destinatarios.txt"
+          SENHA=$(printf '%s' "$SENHA" | tr -d '[:space:]')
+          printf 'user = "%s:%s"\n' "$REMETENTE" "$SENHA" > "$cfg"
+          case "$REMETENTE" in
+            *@gmail.com) SMTP='smtps://smtp.gmail.com:465' ;;
+            *) SMTP='smtps://smtp.mail.yahoo.com:465' ;;
+          esac
+          if curl -s --ssl-reqd --max-time 90 --url "$SMTP" -K "$cfg" --mail-from "$REMETENTE" "${rcpt[@]}" --upload-file "$RUNNER_TEMP/resumo/mensagem.eml" >/dev/null; then
+            echo "Resumo enviado."
+          else
+            echo "::error::O envio falhou (curl $?)"
+            [ "$TESTE" = true ] || psql "$DB" -X -q -At -c 'select agendador.resumo_semana_registrar(false)' >/dev/null
+            exit 1
+          fi

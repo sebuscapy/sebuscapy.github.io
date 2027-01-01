@@ -4,6 +4,7 @@
 // Con NEWSLETTER_AMOSTRA=true manda solo una muestra al equipo y no registra nada.
 // El registro del GitHub es público: aquí solo se escriben cantidades, nunca correos.
 import { soloRemota } from '../src/assets/js/job-view.js';
+import { conPalabra } from '../src/assets/js/busca.js';
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, rmSync, mkdtempSync } from 'node:fs';
@@ -26,13 +27,14 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- textos ----------
+const resumo = (l, mas) => (l.length > 6 ? `${l.slice(0, 5).join(', ')} + ${l.length - 5} ${mas}` : l.join(', '));
 const T = {
   es: {
     marca: 'Se Busca PY',
     assunto: (n, h) => `${n} ${n === 1 ? 'vacancia nueva' : 'vacancias nuevas'} en Paraguay · boletín de las ${h}`,
     titulo: (n) => `${n} ${n === 1 ? 'vacancia nueva' : 'vacancias nuevas'} para vos`,
     periodo: (a, b) => `Publicadas entre ${a} y ${b}.`,
-    filtros: (c, a) => `Tus filtros: ${c.length ? c.join(', ') : 'todas las ciudades'} · ${a.length ? a.join(', ') : 'todas las áreas'}.`,
+    filtros: (c, a, q) => `Tus filtros: ${q ? `«${q}» · ` : ''}${c.length ? resumo(c, 'más') : 'todas las ciudades'} · ${a.length ? a.join(', ') : 'todas las áreas'}.`,
     mais: (n) => `Y ${n} ${n === 1 ? 'vacancia más' : 'vacancias más'} en el sitio.`,
     verTodas: 'Ver todas las vacancias',
     confidencial: 'Empresa confidencial',
@@ -57,7 +59,7 @@ const T = {
     assunto: (n, h) => `${n} ${n === 1 ? 'vaga nova' : 'vagas novas'} no Paraguai · boletim das ${h}`,
     titulo: (n) => `${n} ${n === 1 ? 'vaga nova' : 'vagas novas'} para você`,
     periodo: (a, b) => `Publicadas entre ${a} e ${b}.`,
-    filtros: (c, a) => `Seus filtros: ${c.length ? c.join(', ') : 'todas as cidades'} · ${a.length ? a.join(', ') : 'todas as áreas'}.`,
+    filtros: (c, a, q) => `Seus filtros: ${q ? `«${q}» · ` : ''}${c.length ? resumo(c, 'mais') : 'todas as cidades'} · ${a.length ? a.join(', ') : 'todas as áreas'}.`,
     mais: (n) => `E mais ${n} ${n === 1 ? 'vaga' : 'vagas'} no site.`,
     verTodas: 'Ver todas as vagas',
     confidencial: 'Empresa confidencial',
@@ -118,7 +120,7 @@ const casca = (corpo, rodape) => `<!doctype html><html><head><meta charset="utf-
 
 const botao = (href, txt) => `<a href="${esc(href)}" style="display:inline-block;background:#F76707;color:#10204A;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:10px;text-decoration:none">${esc(txt)}</a>`;
 
-function edicaoCorreo({ lang, email, token, cidades, areas, vagas, desde, ate, amostra = false }) {
+function edicaoCorreo({ lang, email, token, cidades, areas, palavra = '', vagas, desde, ate, amostra = false }) {
   const t = T[lang] || T.es;
   const area = (a) => (lang === 'pt' ? AREA_PT[a] || a : a);
   const lista = vagas.slice(0, MAX_VAGAS_CORREO);
@@ -126,8 +128,8 @@ function edicaoCorreo({ lang, email, token, cidades, areas, vagas, desde, ate, a
   const camp = `boletin-${hora(ate).replace(':', '')}`;
   const sair = token ? `${SITE}/boletin.html?salir=${token}` : `${SITE}/boletin.html`;
   const mudar = token ? `${SITE}/boletin.html?cambiar=${token}` : `${SITE}/boletin.html`;
-  const filtros = t.filtros(cidades, areas.map(area));
-  const assunto = (amostra ? '[Muestra] ' : '') + t.assunto(vagas.length, hora(ate));
+  const filtros = t.filtros(cidades, areas.map(area), palavra);
+  const assunto = (amostra ? '[Muestra] ' : '') + (palavra ? `${palavra}: ` : '') + t.assunto(vagas.length, hora(ate));
   const itensHtml = lista.map((j) => {
     const url = utm(`${SITE}/vacancia/${encodeURIComponent(j.slug)}/`, camp);
     const meta = [j.confidential ? t.confidencial : j.company_name || t.confidencial, soloRemota(j) ? null : j.city, t.mod[j.modality] || ''].filter(Boolean).join(' · ');
@@ -194,11 +196,12 @@ async function enviar(para, msg) {
   }
 }
 
-const VAGAS_SQL = `select slug, title, area, city, modality, company_name, confidential, verified, wants_portuguese, published_at
+const VAGAS_SQL = `select slug, title, area, city, modality, source, description, company_name, confidential, verified, wants_portuguese, published_at
   from public_jobs where published_at > $1 and published_at <= $2 order by verified desc, published_at desc`;
-const filtra = (vagas, cidades, areas) => vagas.filter((j) =>
+// La palabra se busca igual que en el sitio (busca.js).
+const filtra = (vagas, cidades, areas, palavra = '') => conPalabra(vagas.filter((j) =>
   (!cidades.length || (cidades.includes(j.city) && !soloRemota(j)) || (cidades.includes('Remoto') && j.modality === 'remoto'))
-  && (!areas.length || areas.includes(j.area)));
+  && (!areas.length || areas.includes(j.area))), palavra);
 
 async function amostra() {
   const ate = new Date();
@@ -241,12 +244,12 @@ async function edicao() {
   const vagas = (await db.query(VAGAS_SQL, [desde, turno])).rows;
   const { rows: [ed] } = await db.query(`insert into newsletter_edicoes (turno, desde, ate, vagas) values ($1, $2, $1, $3)
     on conflict (turno) do update set vagas = excluded.vagas returning id`, [turno, desde, vagas.length]);
-  const { rows: subs } = await db.query(`select i.id, i.email, i.token, i.lang, i.cidades, i.areas from newsletter_inscritos i
+  const { rows: subs } = await db.query(`select i.id, i.email, i.token, i.lang, i.cidades, i.areas, i.palavra from newsletter_inscritos i
     where i.status = 'ativo' and not exists (select 1 from newsletter_envios e where e.edicao_id = $1 and e.inscrito_id = i.id)
     order by i.id`, [ed.id]);
   let enviados = 0; let semVagas = 0; let falhas = 0; let parou = false;
   for (const s of subs) {
-    const minhas = filtra(vagas, s.cidades, s.areas);
+    const minhas = filtra(vagas, s.cidades, s.areas, s.palavra);
     if (!minhas.length) { semVagas++; await db.query('insert into newsletter_envios (edicao_id, inscrito_id) values ($1, $2) on conflict do nothing', [ed.id, s.id]); continue; }
     if (enviados >= MAX_EDICAO || falhasSeguidas >= 3) { parou = true; break; }
     if (await enviar(s.email, edicaoCorreo({ ...s, vagas: minhas, desde, ate: turno }))) {

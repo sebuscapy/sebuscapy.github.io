@@ -25,11 +25,13 @@
     <p id="suspendida" hidden class="muted" style="margin:0" data-i18n>Mientras dure la suspensión no se pueden publicar ni renovar vacancias.</p>
     <form class="form" id="form-vacancia" novalidate>
       <h2 style="font-size:24px;font-weight:800"><span class="al-crear" data-i18n>Nueva vacancia</span><span class="al-editar" data-i18n hidden>Editar vacancia</span></h2>
+      <label class="f al-crear"><span data-i18n>Empezar con un modelo (opcional)</span><select class="input" id="modelo"><option value="" data-i18n>Escribir desde cero</option></select><small data-i18n>Completa el cargo, el área, la descripción, los requisitos y las preguntas. Después cambiás lo que quieras.</small></label>
       <div class="grid-2">
         <label class="f"><span data-i18n>Cargo</span><input class="input" name="title" required minlength="3" maxlength="120" placeholder="Ej.: Analista de compras" data-i18n-ph></label>
         <label class="f"><span data-i18n>Área</span><select class="input" name="area" id="area" required></select></label>
         <label class="f"><span data-i18n>Ciudad</span><span class="combo" style="display:block"><input class="input" name="city" id="ciudad" required placeholder="Buscá entre las 263 ciudades" data-i18n-ph></span></label>
         <label class="f"><span data-i18n>Modalidad</span><select class="input" name="modality"><option value="presencial" data-i18n>Presencial</option><option value="hibrido" data-i18n>Híbrido</option><option value="remoto" data-i18n>Remoto</option></select></label>
+        <label class="f"><span data-i18n>Jornada</span><select class="input" name="jornada"><option value="" data-i18n>No especificar</option><option value="completo" data-i18n>Tiempo completo</option><option value="medio" data-i18n>Medio tiempo</option><option value="temporal" data-i18n>Temporal o por temporada</option><option value="pasantia" data-i18n>Pasantía</option></select></label>
         <label class="f"><span data-i18n>Documentos</span><select class="input" name="documents"><option value="acepta_extranjeros" data-i18n>Acepta extranjeros</option><option value="ayuda_tramites" data-i18n>La empresa ayuda con trámites</option><option value="cedula_py" data-i18n>Pide cédula paraguaya</option><option value="no_especifica" selected data-i18n>No especificar</option></select><small data-i18n>Ayuda a brasileños y otros extranjeros a saber si pueden postularse.</small></label>
         <label class="f"><span data-i18n>Vence en</span><select class="input" name="days"><option value="30" data-i18n>30 días</option><option value="15" data-i18n>15 días</option><option value="45" data-i18n>45 días</option><option value="60" data-i18n>60 días</option></select><small data-i18n>La fecha aparece en la vacancia. Podés renovarla.</small></label>
         <label class="f"><span data-i18n>Correo para recibir las postulaciones</span><input class="input" name="apply_email" type="email" placeholder="rrhh@empresa.com.py"><small data-i18n>Los candidatos lo ven al tocar «Postularme».</small></label>
@@ -49,6 +51,13 @@
       </fieldset>
       <label class="f"><span data-i18n>Descripción del puesto</span><textarea name="description" rows="5" required minlength="20" maxlength="6000"></textarea></label>
       <label class="f"><span data-i18n>Requisitos (uno por línea, opcional)</span><textarea name="requirements" rows="4" maxlength="4000"></textarea></label>
+      <fieldset class="salario">
+        <legend data-i18n>Preguntas para los candidatos (opcional, hasta 3)</legend>
+        <input class="input" name="pregunta" maxlength="150" autocomplete="off" aria-label="Pregunta 1" data-i18n-aria placeholder="Ej.: ¿Cuántos años de experiencia tenés en ventas?" data-i18n-ph>
+        <input class="input" name="pregunta" maxlength="150" autocomplete="off" aria-label="Pregunta 2" data-i18n-aria>
+        <input class="input" name="pregunta" maxlength="150" autocomplete="off" aria-label="Pregunta 3" data-i18n-aria>
+        <p class="salario-nota" data-i18n>Aparecen en la vacancia y en el mensaje de correo o WhatsApp que te manda la persona. No preguntes edad, estado civil, hijos, religión ni salud.</p>
+      </fieldset>
       <div id="aviso" role="status"></div>
       <div class="row" style="gap:20px">
         <label class="check"><input type="checkbox" name="wants_portuguese"><span data-i18n>Pide portugués</span></label>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es-PY" data-lang="es">
+<head>
+<!--#head-->
+<title>Crear currículum gratis en PDF, en español o portugués | Se Busca PY</title>
+<meta name="description" content="Armá tu currículum gratis y descargalo en PDF, en español o en portugués. Sin cuenta y sin pagar: los datos no salen de tu navegador.">
+<link rel="canonical" href="{{site}}/crear-curriculum.html">
+</head>
+<body class="pag-cv">
+<!--#header-->
+<main id="contenido" tabindex="-1">
+  <section class="band grain web-dark no-print" style="position:relative;overflow:hidden">
+    <div class="wrap" style="padding-top:clamp(32px,4.5vw,56px);padding-bottom:clamp(26px,3.5vw,40px);position:relative">
+      <h1 style="max-width:760px;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1;letter-spacing:-.03em" data-i18n>Armá tu currículum gratis</h1>
+      <p style="margin:18px 0 0;max-width:640px;font-size:18px;line-height:1.6;color:#D6DEEE" data-i18n>Completá los campos, mirá cómo queda y guardalo en PDF. Lo que escribís no sale de tu navegador: Se Busca PY no lo recibe ni lo guarda.</p>
+    </div>
+  </section>
+  <div class="edge edge-navy no-print" aria-hidden="true"></div>
+  <div class="wrap cv-crear" style="padding-top:28px;padding-bottom:72px">
+    <form class="panel form no-print" id="cv-form" novalidate autocomplete="on">
+      <label class="f"><span data-i18n>Idioma del currículum</span><select class="input" name="idioma"><option value="es">Español</option><option value="pt">Português</option></select></label>
+      <fieldset><legend data-i18n>Tus datos</legend>
+        <label class="f"><span data-i18n>Nombre y apellido</span><input class="input" name="nombre" maxlength="80" autocomplete="name"></label>
+        <label class="f"><span data-i18n>Cargo que buscás</span><input class="input" name="cargo" maxlength="80" placeholder="Ej.: Auxiliar administrativo/a" data-i18n-ph></label>
+        <div class="grid-2">
+          <label class="f"><span data-i18n>Teléfono o WhatsApp</span><input class="input" name="telefono" type="tel" maxlength="40" autocomplete="tel"></label>
+          <label class="f"><span data-i18n>Correo</span><input class="input" name="correo" type="email" maxlength="120" autocomplete="email"></label>
+          <label class="f"><span data-i18n>Ciudad</span><input class="input" name="ciudad" maxlength="80" autocomplete="address-level2"></label>
+          <label class="f"><span data-i18n>LinkedIn o portafolio (opcional)</span><input class="input" name="enlace" maxlength="160" autocomplete="url"></label>
+        </div>
+      </fieldset>
+      <label class="f"><span data-i18n>Presentación</span><textarea name="perfil" rows="4" maxlength="700" placeholder="Ej.: Auxiliar administrativa con 3 años de experiencia en facturación y atención a proveedores. Manejo Excel y aprendo rápido." data-i18n-ph></textarea><small data-i18n>Dos o tres frases: qué hacés, cuánta experiencia tenés y qué buscás.</small></label>
+      <fieldset><legend data-i18n>Experiencia</legend><p class="muted" data-i18n>Empezá por el trabajo más reciente. Si es tu primer empleo, dejala vacía.</p><div id="cv-exp"></div><button class="btn btn-line btn-sm" type="button" data-agregar="exp" data-i18n>Agregar trabajo</button></fieldset>
+      <fieldset><legend data-i18n>Estudios y cursos</legend><div id="cv-est"></div><button class="btn btn-line btn-sm" type="button" data-agregar="est" data-i18n>Agregar estudio</button></fieldset>
+      <label class="f"><span data-i18n>Conocimientos (uno por línea)</span><textarea name="habilidades" rows="4" maxlength="800" placeholder="Ej.: Excel intermedio" data-i18n-ph></textarea></label>
+      <label class="f"><span data-i18n>Idiomas (uno por línea)</span><textarea name="idiomas" rows="3" maxlength="400" placeholder="Ej.: Portugués, conversación" data-i18n-ph></textarea></label>
+      <label class="f"><span data-i18n>Referencias (opcional, una por línea)</span><textarea name="referencias" rows="3" maxlength="600"></textarea><small data-i18n>Pedí permiso a cada persona antes de poner su teléfono.</small></label>
+      <label class="check"><input type="checkbox" name="recordar"><span data-i18n>Recordar lo que escribí en este navegador (no lo marques en una computadora compartida)</span></label>
+      <div class="row" style="gap:10px"><button class="btn btn-orange" type="submit" data-i18n>Guardar en PDF</button><button class="btn btn-line" type="button" id="cv-borrar" data-i18n>Borrar todo</button></div>
+      <p class="muted" style="margin:0;font-size:13px;line-height:1.55" data-i18n>Se abre la ventana de impresión: elegí «Guardar como PDF». Si entraste desde WhatsApp, Instagram o Facebook, abrí esta página en Chrome o Safari.</p>
+      <p class="muted" style="margin:0;font-size:13px;line-height:1.55" data-i18n>No hace falta foto, edad, estado civil ni número de cédula: sirven de poco para elegirte y exponen tus datos.</p>
+    </form>
+    <div class="cv-vista">
+      <p class="muted no-print" style="margin:0 0 10px;font-weight:600" data-i18n>Así queda</p>
+      <article id="cv-hoja" aria-live="off"></article>
+      <p class="no-print" style="margin:18px 0 0"><a class="btn btn-dark" href="enviar-curriculum.html" data-i18n>Empresas que reciben tu currículum</a> <a class="btn btn-line" href="postularse.html" data-i18n>Modelos de carta y entrevista</a></p>
+    </div>
+  </div>
+</main>
+<!--#footer-->
+<script type="module" src="assets/js/crear-curriculum.js"></script>
+</body>
+</html>

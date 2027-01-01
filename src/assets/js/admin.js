@@ -1,17 +1,19 @@
 // Painel da equipe (em português)
+import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
-import { openStats, mapHTML } from './stats.js';
+import { loadInicio, loadResultados, loadRelatorio, loadLinkedin, loadLinks } from './admin-resultados.js';
 import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
-import { canPost, linkedinPost } from './linkedin-post.js';
+import { vazada } from './senha.js';
+import { loadVagas } from './admin-vagas.js';
 
-const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo'];
+const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
 document.documentElement.lang = 'pt-BR';
 
 // Papéis da equipe. O analista não mexe em empresas: os botões marcados com data-so="gestor" somem para ele.
@@ -20,16 +22,41 @@ let papel = null;
 const gestor = () => papel === 'superadmin' || papel === 'admin';
 document.head.insertAdjacentHTML('beforeend', '<style>body[data-papel=analista] [data-so=gestor]{display:none!important}</style>');
 
-function tab(name) {
+// No celular o menu fica recolhido numa barra: mostra a aba atual, o total de pendências e o botão que abre a lista.
+const menu = (abre) => { $('.app .sidebar').classList.toggle('aberto', abre); $('#menu-abrir').setAttribute('aria-expanded', String(abre)); };
+$('#menu-abrir').addEventListener('click', () => menu(!$('.app .sidebar').classList.contains('aberto')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.app .sidebar').classList.contains('aberto')) { menu(false); $('#menu-abrir').focus(); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.sidebar')) menu(false); });
+const ABAS = $$('[data-tab]').map((b) => b.dataset.tab);
+function tab(name, { historico = true } = {}) {
+  // Cada aba entra no histórico: o «voltar» do navegador anda dentro do painel em vez de sair dele.
+  if (historico && location.hash !== `#${name}`) history.pushState(null, '', `${location.pathname}${location.search}#${name}`);
+  $('#volta-inicio').hidden = name === 'inicio';
   $$('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
-  if (name === 'res') loadStats();
+  if (name === 'inicio') loadInicio();
+  if (name === 'res') loadResultados();
+  if (name === 'rel') loadRelatorio();
+  if (name === 'li') loadLinkedin();
+  if (name === 'links') loadLinks();
+  $('#menu-aba').textContent = $(`[data-tab=${name}]`).firstChild.textContent.trim();
+  menu(false);
   if (name === 'contas') loadContas();
   if (name === 'chat') loadChat().catch(() => { $('#contatos').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
   if (name === 'sis') loadBoletim().catch(() => { $('#boletim-resumo').textContent = 'Não foi possível carregar.'; });
   if (name === 'robo') loadRobo().catch(() => { $('#robo-execucoes').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
 }
-$$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
+const mostra = () => window.scrollTo(0, 0);
+$$('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab(b.dataset.tab); mostra(); }));
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ir]');
+  if (!b || !papel) return; // sem entrar, o logo só recarrega a página do painel
+  e.preventDefault();
+  $('#d-detalhe')?.close(); $('#d-editar').close();
+  tab(b.dataset.ir); mostra();
+});
+const abaDoEndereco = () => { const n = location.hash.slice(1); return ABAS.includes(n) && (n !== 'contas' || gestor()) ? n : 'inicio'; };
+window.addEventListener('popstate', () => { if (papel) { $('#d-detalhe')?.close(); $('#d-editar').close(); tab(abaDoEndereco(), { historico: false }); } });
 $('#sair').addEventListener('click', async () => { await signOut(); location.reload(); });
 
 const highlight = (text, words) => {
@@ -61,15 +88,6 @@ function tagDnit(d) {
   return `<span class="tag ${ativo && d.parecido ? 'tag-ok' : ativo ? 'tag-warn' : 'tag-orange'}">DNIT: ${esc(d.nombre)}, ${esc(ESTADO_RUC[d.estado] || d.estado)}${d.parecido ? '' : '. Nome diferente do cadastro'}</span>`;
 }
 
-// Por que a vaga está esperando.
-const motivos = (j) => [
-  j.companies && j.companies.status !== 'approved' ? 'Empresa ainda não aprovada' : '',
-  j.review_reason === 'edit' ? 'Alterada depois de publicada: confira o texto e o link' : '',
-  j.review_reason === 'link' ? 'Primeiras vagas desta empresa com link externo: abra com cuidado e confira' : '',
-  j.review_reason === 'first' ? 'Primeira vaga de uma empresa aprovada sozinha pelo e-mail corporativo: confira a empresa (RUC e site) e o texto. Depois de publicar esta, as próximas saem direto' : '',
-  j.flags?.length ? 'Palavras de risco: ' + j.flags.join(', ') : '',
-].filter(Boolean);
-
 const when = (d) => (d === 'infinity' ? 'em definitivo' : `até ${new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
 const punish = () => `<span data-so="gestor" style="display:flex;flex-wrap:wrap;gap:10px;flex:1 1 100%">
   <label class="f" style="font-size:13px;flex:0 1 220px">Suspender a empresa<select class="input" data-days><option value="0">Não suspender</option><option value="3">Por 3 dias</option><option value="7">Por 7 dias</option><option value="15">Por 15 dias</option><option value="30">Por 30 dias</option><option value="def">Em definitivo</option></select></label>
@@ -84,7 +102,7 @@ async function takeDown(button, card, jobId, status) {
     button.textContent = `Toque de novo para suspender ${days === 'def' ? 'em definitivo' : `por ${days} dias`}`;
     return false;
   }
-  await adminSetJob(jobId, { status, admin_note: why });
+  await adminSetJob(jobId, !why && card.dataset.nota ? { status } : { status, admin_note: why });
   const done = status === 'removed' ? 'Vaga retirada' : 'Vaga recusada';
   if (days === '0') toast(done);
   else toast((await adminSuspendCompanyOfJob(jobId, days === 'def' ? null : Number(days), why)) ? `${done} e empresa suspensa` : `${done} (não há empresa para suspender)`);
@@ -103,7 +121,7 @@ async function loadTaken() {
       <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:6px">
         <strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(c.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
         <span class="tags"><span class="tag ${j.status === 'removed' ? '' : 'tag-warn'}"${j.status === 'removed' ? ' style="background:#FEE2E2;color:#9A3412"' : ''}>${j.status === 'removed' ? 'Retirada' : 'Recusada'} em ${new Date(j.updated_at).toLocaleDateString('pt-BR')}</span>${susp ? `<span class="tag tag-violet">Empresa suspensa ${when(c.suspended_until)}</span>` : ''}</span>
-        ${j.admin_note ? `<span style="font-size:14px">Motivo informado: ${esc(j.admin_note)}</span>` : ''}
+        ${j.admin_note ? `<span style="font-size:14px">Motivo: ${esc(motivoRobo(j.admin_note) || j.admin_note)}</span>` : ''}
         ${j.reports.length ? `<span class="muted" style="font-size:13px">Denúncias: ${j.reports.length}. Motivo mais citado: ${esc(top || '')}</span>` : ''}
         <details style="font-size:13px"><summary style="cursor:pointer">Ver o texto da vaga</summary><p style="white-space:pre-line">${esc(j.description)}</p></details>
         ${j.company_id && c.status !== 'approved' ? '<span class="muted" style="font-size:13px">A conta desta empresa não está aprovada: a vaga volta para “Aprovações”, e não direto para o site.</span>' : ''}
@@ -127,21 +145,6 @@ document.addEventListener('change', (e) => {
   if (!e.target.matches('[data-days]')) return;
   const b = e.target.closest('[data-j],[data-r]').querySelector('[data-sure]');
   if (b) { b.textContent = b.dataset.label; delete b.dataset.sure; }
-});
-
-const STATUS = { published: 'Publicada', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
-let allJobs = [];
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-stats]'); if (!b) return;
-  openStats({ title: allJobs.find((j) => j.id === b.dataset.stats)?.title || '', load: () => jobStats(b.dataset.stats), lang: 'pt' });
-});
-
-document.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-linkedin]'); if (!b) return;
-  const j = allJobs.find((x) => x.id === b.dataset.linkedin); if (!j) return;
-  const text = linkedinPost(j, CONFIG.SITE_URL);
-  try { await navigator.clipboard.writeText(text); toast('Texto copiado. Cole no LinkedIn e publique.'); }
-  catch { window.prompt('Copie o texto abaixo e cole no LinkedIn:', text); }
 });
 
 document.addEventListener('click', async (e) => {
@@ -196,19 +199,6 @@ $('#f-daily').addEventListener('submit', async (e) => {
   } catch (err) { $('#m-daily').innerHTML = `<div class="alert alert-err">Não foi possível publicar: ${esc(err.message || '')}</div>`; }
 });
 
-async function loadStats() {
-  const s = await adminStats();
-  siteCountries().then(async (rows) => { $('#mapa').innerHTML = await mapHTML(rows, 'pt', { label: 'Visitas' }); }).catch(() => { $('#mapa').innerHTML = '<p class="muted">Não foi possível carregar o mapa.</p>'; });
-  const start = s.first_event ? new Date(s.first_event) : null;
-  $('#dia').textContent = start ? `Dia ${Math.min(90, Math.floor((Date.now() - start) / 86400000) + 1)} de 90. Estatísticas sem cookies: ninguém é identificado.` : 'O teste começa com a primeira visita. Estatísticas sem cookies: ninguém é identificado.';
-  const k = [['Visitas', s.views, 'acessos vindos de fora do site'], ['Cliques em “Postularme”', s.applies, 'a métrica principal do teste'], ['Vagas publicadas', s.jobs_company + s.jobs_daily, `empresas ${s.jobs_company}, busca diária ${s.jobs_daily}`], ['Empresas cadastradas', s.companies, `aprovadas ${s.companies_approved}`], ['Compartilhamentos', s.shares, 'WhatsApp e link copiado'], ['Denúncias', s.reports, `vagas retiradas ${s.removed}`]];
-  $('#kpis').innerHTML = k.map(([l, v, n]) => `<div class="stat"><span>${esc(l)}</span><b>${v}</b><small class="muted">${esc(n)}</small></div>`).join('');
-  const bars = (rows, key, color) => { const max = Math.max(1, ...rows.map((r) => r.n)); return rows.length ? rows.map((r) => `<div class="bar-row"><span>${esc(r[key])}</span><span class="track"><span class="fill" style="width:${Math.round(r.n / max * 100)}%;background:${color}"></span></span><b style="text-align:right">${r.n}</b></div>`).join('') : '<p class="muted">Ainda sem dados.</p>'; };
-  $('#por-cidade').innerHTML = bars(s.by_city || [], 'city', '#C2410C');
-  $('#por-fonte').innerHTML = bars(s.by_source || [], 'source', '#0C8599');
-  const h = s.hires || {};
-  $('#contratou').innerHTML = [['Sim', h.si || 0, 'tag-ok'], ['Não', h.no || 0, ''], ['Não sei', h.aun || 0, 'tag-warn']].map(([l, v, c]) => `<span class="tag ${c}" style="padding:10px 16px;font-size:15px">${l}: <b>${v}</b></span>`).join('');
-}
 // Segundo fator: pedir o código de quem já ativou; oferecer a ativação a quem ainda não ativou.
 let novoFator = null;
 function showMfa() {
@@ -274,6 +264,7 @@ if (!(await session())) {
     if (semCaptcha()) return;
     if (convite) {
       if (f.password.value.length < 8) { erro('Use uma senha com 8 caracteres ou mais.'); return; }
+      if (await vazada(f.password.value)) { erro('Essa senha já apareceu em vazamentos de outros sites e é fácil de adivinhar. Escolha outra.'); return; }
       try {
         const r = await staffSignUp(f.email.value.trim(), f.password.value, captcha.token());
         if (r.needsConfirm) { ok('Pronto. Abra o e-mail que enviamos e toque no link de confirmação. Depois entre aqui com o e-mail e a senha.'); captcha.reset(); }
@@ -320,6 +311,7 @@ if (!(await session())) {
   $('#mfa-estado').textContent = hasFactor ? 'Ativo: além da senha, o painel pede o código do celular.' : 'Desativado: só a senha protege o painel.';
   $('#mfa-botao').hidden = hasFactor;
   carregarAvisos();
+  tab(abaDoEndereco(), { historico: false });
   await loadAll();
 }
 
@@ -426,15 +418,6 @@ $('#f-equipe').addEventListener('submit', async (e) => {
   } catch (err) { $('#m-equipe').innerHTML = `<div class="alert alert-err">Não foi possível: ${esc(err.message || 'erro')}</div>`; }
 });
 
-async function loadVagas() {
-  const [jobs, totals] = await Promise.all([adminAllJobs(), jobTotals()]);
-  allJobs = jobs;
-  $('#vagas').innerHTML = jobs.length ? jobs.map((j) => `<div class="card row">
-      <span style="flex:1 1 260px;display:flex;flex-direction:column;gap:3px"><strong style="font-size:16px">${esc(j.title)}</strong><span class="muted" style="font-size:13px">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}. ${esc(STATUS[j.status] || j.status)}</span></span>
-      <span style="font-size:14px">Leituras: <b>${Number(totals[j.id]?.views || 0)}</b></span><span style="font-size:14px">Candidatar: <b>${Number(totals[j.id]?.applies || 0)}</b></span>
-      <span class="row" style="gap:8px"><button type="button" class="btn btn-line btn-sm" data-stats="${j.id}">Ver estatísticas</button>${canPost(j) ? `<button type="button" class="btn btn-dark btn-sm" data-linkedin="${j.id}">Post para LinkedIn</button>` : ''}</span></div>`).join('') : '<p class="muted">Nenhuma vaga ainda.</p>';
-}
-
 async function loadAll() {
   loadChat().catch(() => {});
   loadRetiros().catch(() => { $('#pedidos-retirada').innerHTML = '<p class="muted">Não foi possível carregar os pedidos.</p>'; });
@@ -489,12 +472,13 @@ async function loadAll() {
       <a class="btn btn-wa btn-sm" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá ${c.recruiter_name}! Aqui é do Se Busca PY. Recebemos o cadastro da empresa ${c.name} e queremos confirmar os dados para aprovar a conta.`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
       <button class="btn btn-dark btn-sm" data-so="gestor" data-approve>Aprovar</button><button class="btn btn-danger btn-sm" data-so="gestor" data-reject>Recusar</button></span></div>`;
   }).join('') : '<p class="muted">Nenhuma conta esperando aprovação.</p>';
-  $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" data-company="${j.company_id || ''}">
+  $('#retidas').innerHTML = retidas.length ? retidas.map((j) => `<div class="card row" style="border-left:5px solid #F76707" data-j="${j.id}" ${motivoRobo(j.admin_note) ? 'data-nota="1" ' : ''}data-company="${j.company_id || ''}">
       <span style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px"><strong style="font-size:16px">${esc(j.title)}, <span class="muted" style="font-weight:500">${esc(j.companies?.name || j.source_company || '')}, ${esc(j.city)}</span></strong>
+      <span data-motivo style="font-size:14px;line-height:1.5;background:#FFF4E6;color:#9A3412;border-radius:8px;padding:8px 12px"><strong>Por que foi retida:</strong> ${esc(motivosRetida(j).join('. '))}.</span>
       <span style="font-size:14px;line-height:1.55;white-space:pre-line">${highlight(j.description, j.flags)}</span>
       ${j.requirements ? `<span style="font-size:14px;line-height:1.55;white-space:pre-line"><strong>Requisitos:</strong> ${highlight(j.requirements, j.flags)}</span>` : ''}
       <span style="font-size:13px;word-break:break-all">Candidatura: ${[j.apply_url ? `<a href="${esc(safeHref(j.apply_url))}" target="_blank" rel="noopener noreferrer">${esc(j.apply_url)}</a>` : '', esc(j.apply_email || ''), j.apply_whatsapp ? `WhatsApp +${esc(j.apply_whatsapp)}` : ''].filter(Boolean).join(' · ')}</span>
-      <span style="font-size:13px;font-weight:600;color:#9A3412">${esc(motivos(j).join('. '))}</span></span>
+      ${j.source === 'daily' && /^https?:/i.test(j.source_url || '') ? `<span style="font-size:13px"><a href="${esc(safeHref(j.source_url))}" target="_blank" rel="noopener noreferrer">Abrir o anúncio original</a></span>` : ''}</span>
       ${punish()}<span class="row" style="gap:8px"><button class="btn btn-dark btn-sm" data-publish>Publicar mesmo assim</button><button class="btn btn-danger btn-sm" data-refuse>Recusar</button></span></div>`).join('') : '<p class="muted">Nenhuma vaga retida.</p>';
   $('#denuncias').innerHTML = den.length ? den.map((r) => `<div class="card row" data-r="${r.job_id}">
       <span style="flex:0 0 auto;background:${r.total > 1 ? '#9A3412' : '#FFEDD5'};color:${r.total > 1 ? '#fff' : '#9A3412'};font-family:var(--display);font-weight:800;font-size:20px;border-radius:12px;width:52px;height:52px;display:flex;align-items:center;justify-content:center">${r.total}</span>

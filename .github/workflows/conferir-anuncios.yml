@@ -1,0 +1,48 @@
+# Una vez por día abre el anuncio original de cada vacancia y vence las que ya se cerraron. Gratis: GitHub Actions + Supabase.
+# Quien decide la hora es la base (pg_cron «github-conferir»). Necesita el secreto SUPABASE_DB_URL.
+name: Conferir anuncios
+on:
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: 'Ensayo: muestra lo que vencería, sin cambiar nada'
+        type: boolean
+        default: false
+      muestra:
+        description: 'Muestra: mira avisos ya vencidos para ver cómo los enseña cada sitio, sin cambiar nada'
+        type: boolean
+        default: false
+      todas:
+        description: 'Todas: también las publicadas hace menos de 20 horas'
+        type: boolean
+        default: false
+      curriculum:
+        description: 'Mira solo los formularios de «Enviar currículum», sin cambiar nada'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: conferir-anuncios
+  cancel-in-progress: false
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Conferir anuncios
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CONFERIR_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+          CONFERIR_MUESTRA: ${{ inputs.muestra && 'true' || 'false' }}
+          CONFERIR_TODAS: ${{ inputs.todas && 'true' || 'false' }}
+          CONFERIR_CURRICULUM: ${{ inputs.curriculum && 'true' || 'false' }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
+          node scripts/conferir-anuncios.mjs

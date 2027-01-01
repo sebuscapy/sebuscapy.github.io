@@ -1,34 +1,67 @@
 import { boot } from './app.js';
-import { listJobs, counts, newsletterInscrever } from './api.js';
-import { jobRow, AREA_ICONS, SIN_CIUDAD } from './job-view.js';
+import { listJobs, counts, portada, newsletterInscrever } from './api.js';
+import { jobRow, areaIcon, SIN_CIUDAD } from './job-view.js';
 import { cityCombobox } from './cities.js';
 import { t, applyI18n } from './i18n.js';
-import { esc, toast } from './lib.js';
+import { esc, toast, storage } from './lib.js';
+import { mezclar, visitaAnterior, nuevasDesde } from './portada.js';
 
 boot({ page: 'inicio' });
-// En la portada se muestran estas seis áreas.
+// Si la base no responde, quedan estas seis áreas.
 const HOME_AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila'];
+const visita = visitaAnterior(storage('sebuscapy-visita'));
+storage('sebuscapy-visita', visita.marca);
+
+const plural = (n, uno, varios) => `<strong>${n}</strong> ${esc(t(n === 1 ? uno : varios))}`;
+function novedades({ nuevas = {}, horas }) {
+  const desde = nuevasDesde(horas, visita.antes), partes = [];
+  if (nuevas.dia) {
+    partes.push(plural(nuevas.dia, 'vacancia nueva en las últimas 24 horas', 'vacancias nuevas en las últimas 24 horas'));
+    if (nuevas.empresas > 1 && nuevas.ciudades > 1) partes[0] += `, ${esc(t('de'))} ${nuevas.empresas} ${esc(t('empresas'))} ${esc(t('y'))} ${nuevas.ciudades} ${esc(t('ciudades'))}`;
+  } else if (nuevas.semana) partes.push(plural(nuevas.semana, 'vacancia nueva esta semana', 'vacancias nuevas esta semana'));
+  if (desde) partes.push(plural(desde, 'nueva desde tu última visita', 'nuevas desde tu última visita'));
+  const el = document.getElementById('novedades');
+  el.innerHTML = partes.map((x) => `<span>${x}</span>`).join('');
+  el.hidden = !partes.length;
+}
+const fila = (href, icono, texto, n) => `<a href="${href}" style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;text-decoration:none">${icono}<span style="flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;font-size:15px">${esc(texto)}</span><span class="muted" style="font-size:13px">${n || ''}</span></a>`;
+const cuadro = (bg, dentro) => `<span aria-hidden="true" style="flex:0 0 38px;height:38px;border-radius:11px;background:${bg};display:flex;align-items:center;justify-content:center">${dentro}</span>`;
+function bloques(p) {
+  const buscadas = p.buscadas || [], empresas = p.empresas || [];
+  document.getElementById('buscadas').hidden = !buscadas.length;
+  document.getElementById('buscadas-lista').innerHTML = buscadas.map((j) => jobRow(j, '', t)).join('');
+  document.getElementById('contratan').hidden = empresas.length < 3;
+  document.getElementById('contratan-lista').innerHTML = empresas.map((e) => fila(`vacancias.html?empresa=${encodeURIComponent(e.nombre)}`, cuadro('#10204A', `<b style="color:#fff">${esc((e.nombre.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase())}</b>`), e.nombre, e.n)).join('');
+  // Atajos: las áreas y las ciudades que más interesan en los últimos 30 días; nunca uno sin vacancias.
+  const a = p.atajos || {}, chip = (q, txt) => `<a class="chip" href="vacancias.html?${q}">${esc(txt)}</a>`;
+  const chips = [...(a.areas || []).map((x) => chip(`area=${encodeURIComponent(x)}`, t(x))), ...(p.portugues ? [chip('pt=1', t('Bilingüe'))] : []), ...(a.ciudades || []).map((x) => chip(`ciudad=${encodeURIComponent(x)}`, x)), ...(p.remotas ? [chip('ciudad=Remoto', t('Remoto'))] : [])];
+  if (a.areas?.length) document.getElementById('atajos').innerHTML = chips.join('');
+  novedades(p);
+}
 
 async function render() {
   const box = document.getElementById('recientes');
+  let p = null;
+  try { p = await portada(); } catch { /* quedan las últimas publicadas y los atajos fijos */ }
   try {
-    const { rows } = await listJobs({ limit: 6 });
+    const rows = p?.vitrina?.length ? mezclar(p.vitrina, 6, Math.floor(Date.now() / 36e5)) : (await listJobs({ limit: 6 })).rows;
     box.innerHTML = rows.length ? rows.map((j) => jobRow(j, '', t)).join('') : `<p class="muted" style="padding:22px">${esc(t('Todavía no hay vacancias publicadas. Volvé pronto.'))}</p>`;
   } catch (e) {
     box.innerHTML = `<p class="muted" style="padding:22px">${esc(t('No pudimos cargar las vacancias. Probá de nuevo en un momento.'))}</p>`;
   }
+  if (p) bloques(p);
   let c = { cities: {}, areas: {} };
   try { c = await counts(); } catch {}
   const tot = document.getElementById('ticket-total');
   if (tot) tot.textContent = c.total ? `${c.total} ${t(c.total === 1 ? 'vacancia abierta hoy' : 'vacancias abiertas hoy')}` : t('En las 263 ciudades');
-  document.getElementById('areas').innerHTML = HOME_AREAS.map((a) => [a, AREA_ICONS[a]]).map(([a, [bg, fg, d]]) =>
-    `<a href="vacancias.html?area=${encodeURIComponent(a)}" style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;text-decoration:none"><span style="flex:0 0 38px;height:38px;border-radius:11px;background:${bg};display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></span><span style="flex:1;font-weight:600;font-size:15px">${esc(t(a))}</span><span class="muted" style="font-size:13px">${c.areas?.[a] || ''}</span></a>`).join('');
+  const areas = p?.areas?.length ? p.areas : HOME_AREAS.map((a) => ({ area: a, n: c.areas?.[a] }));
+  document.getElementById('areas').innerHTML = areas.map(({ area, n }) => { const i = areaIcon(area, '20px'); return fila(`vacancias.html?area=${encodeURIComponent(area)}`, cuadro(i.bg, i.svg), t(area), n); }).join('');
   document.querySelectorAll('[data-count-city]').forEach((el) => {
     const n = c.cities?.[el.dataset.countCity] || 0;
     el.textContent = n ? `${n} ${t(n === 1 ? 'vacancia abierta' : 'vacancias abiertas')}` : t('Sin vacancias por ahora');
   });
   // Atajos: no se ofrece un filtro que hoy no trae nada, y las ciudades son las que más vacancias tienen.
-  document.getElementById('chip-pt')?.toggleAttribute('hidden', c.portuguese === 0);
+  document.getElementById('chip-pt')?.toggleAttribute('hidden', c.portuguese === 0);   // atajo fijo, si la portada no respondió
   const fijas = new Set([...document.querySelectorAll('[data-count-city]')].map((el) => el.dataset.countCity));
   const top = Object.entries(c.cities || {}).filter(([n]) => !fijas.has(n) && n !== SIN_CIUDAD).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 7);
   if (top.length) document.getElementById('ciudades-top').innerHTML = top.map(([n]) => `<a class="chip-pill" href="vacancias.html?ciudad=${encodeURIComponent(n)}">${esc(n)}</a>`).join('');

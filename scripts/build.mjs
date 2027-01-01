@@ -7,8 +7,11 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
-import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage } from '../src/assets/js/job-view.js';
+import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage, MIN_PAGINA, parecidas, parecidasBody } from '../src/assets/js/job-view.js';
+import { mercadoBody } from '../src/assets/js/mercado-view.js';
+import { paginasTrabajo, tituloTrabajo, descripcionTrabajo, trabajoBody, indiceTrabajoBody, migasLd } from '../src/assets/js/trabajo-view.js';
 import { renderOgImages } from './og.mjs';
+import { revisar, curriculumCards, rubroChips } from '../src/assets/js/curriculum-view.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src'), OUT = join(ROOT, 'dist');
@@ -22,8 +25,12 @@ const SB_KEY = process.env.SUPABASE_ANON_KEY || pick('SUPABASE_ANON_KEY');
 const partial = async (n) => readFile(join(SRC, 'partials', n), 'utf8');
 const P = { head: await partial('head.html'), header: await partial('header.html'), footer: await partial('footer.html'), flower: await partial('flower.txt'), rosette: await partial('rosette.svg.txt') };
 
+// Empresas que reciben currículums sin publicar vacancias (enviar-curriculum.html)
+const CV = revisar(JSON.parse(await readFile(join(ROOT, 'data/empresas-curriculum.json'), 'utf8')));
+
 function fill(html, root) {
   return html
+    .replaceAll('{{cv_total}}', CV.length).replace('{{cv_rubros}}', () => rubroChips(CV)).replace('{{cv_lista}}', () => curriculumCards(CV))
     .replace('<!--#head-->', P.head).replace('<!--#header-->', P.header).replace('<!--#footer-->', P.footer)
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
@@ -43,7 +50,7 @@ function withCsp(html) {
     ["script-src 'self' https://challenges.cloudflare.com", ...hashes].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    `connect-src 'self'${SB_URL ? ' ' + new URL(SB_URL).origin : ''}`,
+    `connect-src 'self'${SB_URL ? ' ' + new URL(SB_URL).origin : ''}${/type="password"/.test(html) ? ' https://api.pwnedpasswords.com' : ''}`,   // lista pública de contraseñas filtradas (senha.js)
     'frame-src https://challenges.cloudflare.com',
     "object-src 'none'",
     "base-uri 'self'",
@@ -96,7 +103,7 @@ await mkdir(OUT, { recursive: true });
 const pages = [];
 for (const f of await walk(SRC)) {
   const rel = relative(SRC, f);
-  if (rel.startsWith('partials') || rel === '_vacancia.html' || rel === '_empresa.html') continue;
+  if (rel.startsWith('partials') || rel === '_vacancia.html' || rel === '_empresa.html' || rel === '_trabajo.html') continue;
   if (rel.startsWith('assets/js/') && rel.endsWith('.js')) continue;   // el JavaScript lo genera esbuild (más abajo), ya empaquetado
   const dest = join(OUT, rel);
   await mkdir(dirname(dest), { recursive: true });
@@ -104,7 +111,7 @@ for (const f of await walk(SRC)) {
     const depth = rel.split('/').length - 1;
     const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
     await writeFile(dest, withCsp(withSocial(fill(await readFile(f, 'utf8'), root))));
-    if (!/^(404|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
+    if (!/^(404|mis-vacancias|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
   } else {
     await cp(f, dest);
   }
@@ -121,7 +128,7 @@ await build({
 // El JavaScript de las páginas se empaqueta y minifica: menos archivos y menos peso.
 // app.js y vacancia.js también son entradas porque los usan scripts escritos en las plantillas.
 await build({
-  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica']
+  entryPoints: ['home', 'list', 'vacancia', 'ciudades', 'guia', 'boletin', 'curriculum', 'app', 'admin', 'empresa-ingresar', 'empresa-panel', 'empresa-registro', 'empresa-publica', 'trabajo', 'calculadora', 'mis-vacancias', 'crear-curriculum', 'postularse']
     .map((n) => join(SRC, `assets/js/${n}.js`)),
   outdir: join(OUT, 'assets/js'), bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022',
   minify: true, logLevel: 'warning', chunkNames: 'p-[hash]',
@@ -136,13 +143,24 @@ await build({
     await writeFile(join(OUT, 'assets/img', name), new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
   }
   await writeFile(join(OUT, 'site.webmanifest'), JSON.stringify({
-    name: 'Se Busca PY', short_name: 'Se Busca PY', start_url: BASE_PATH, display: 'browser', theme_color: '#10204A', background_color: '#F7F8FB',
+    id: BASE_PATH, name: 'Se Busca PY: trabajo en Paraguay', short_name: 'Se Busca PY', description: 'Vacancias de todo el Paraguay. Postularte es gratis.', lang: 'es-PY', start_url: BASE_PATH, scope: BASE_PATH, display: 'standalone', theme_color: '#10204A', background_color: '#F7F8FB',
     icons: [{ src: 'assets/img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'assets/img/icon-512.png', sizes: '512x512', type: 'image/png' }],
   }) + '\n');
 }
 
 // Una página por vacancia
 const jobs = await fetchJobs();
+// Empresas que no publican acá pero tienen tres anuncios públicos o más: se juntan en una página (con aviso de que no es la oficial).
+const publicas = new Map();
+for (const j of jobs.filter((x) => !x.verified && !x.confidential && x.company_name && !/confidencial|sin nombre|no informad/i.test(x.company_name))) {
+  const slug = companySlug(j.company_name);
+  if (!publicas.has(slug)) publicas.set(slug, { name: j.company_name, jobs: [] });
+  publicas.get(slug).jobs.push(j);
+}
+for (const [slug, e] of publicas) {
+  if (e.jobs.length < MIN_PAGINA || slug === 'empresa' || jobs.some((j) => hasCompanyPage(j) && companySlug(j.company_name) === slug)) publicas.delete(slug);
+  else for (const j of e.jobs) j.pagina_empresa = true;
+}
 const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
 // Duas vagas com o mesmo cargo e a mesma cidade teriam o mesmo título no Google: nesses casos o título leva a empresa.
@@ -162,7 +180,7 @@ for (const j of jobs) {
     og_image: og[j.slug] ? `${SITE}/${og[j.slug]}` : `${SITE}/assets/img/og-default.png`,
     url,
     jsonld: hasFullDescription(j) && (j.city !== SIN_CIUDAD || soloRemota(j)) ? jobJsonLd(j, SITE) : '',   // Google exige la ciudad
-    body: jobPageBody(j, '../../', P.rosette),
+    body: jobPageBody(j, '../../', P.rosette) + parecidasBody(parecidas(j, jobs), '../../'),
   };
   const html = tpl.replace(/\{\{(title|description|og_title|og_image|url|jsonld|body)\}\}/g, (_, k) => values[k]);
   await mkdir(join(OUT, 'vacancia', j.slug), { recursive: true });
@@ -177,25 +195,62 @@ for (const j of jobs.filter(hasCompanyPage)) {
   porEmpresa.get(slug).jobs.push(j);
 }
 const tplEmpresa = withCsp(withSocial(fill(await readFile(join(SRC, '_empresa.html'), 'utf8'), '../../')));
-for (const [slug, { name, jobs: list }] of porEmpresa) {
+for (const [slug, { name, jobs: list }] of [...porEmpresa, ...publicas]) {
+  const publica = publicas.has(slug);
   const url = `${SITE}/empresas/${slug}/`;
   const n = list.length;
   const values = {
     title: esc(`Vacancias de ${name} en Paraguay | Se Busca PY`),
-    description: esc(`${n} ${n === 1 ? 'vacancia abierta' : 'vacancias abiertas'} de ${name}, empresa verificada por Se Busca PY: ${list.slice(0, 3).map((j) => titleWithPlace(j)).join(', ')}${n > 3 ? ' y más' : ''}.`),
+    description: esc(`${n} ${n === 1 ? 'vacancia abierta' : 'vacancias abiertas'} de ${name}${publica ? ' en Paraguay' : ', empresa verificada por Se Busca PY'}: ${list.slice(0, 3).map((j) => titleWithPlace(j)).join(', ')}${n > 3 ? ' y más' : ''}.`),
     url,
-    body: companyPageBody(name, list, '../../', url),
+    body: companyPageBody(name, list, '../../', url, publica),
   };
   await mkdir(join(OUT, 'empresas', slug), { recursive: true });
   await writeFile(join(OUT, 'empresas', slug, 'index.html'), tplEmpresa.replace(/\{\{(title|description|url|body)\}\}/g, (_, k) => values[k]));
+}
+
+// Una página por ciudad y por área con tres vacancias o más, y la lista de todas (trabajo/). Se rehacen en cada publicación.
+const paginas = paginasTrabajo(jobs);
+const tplTrabajo = await readFile(join(SRC, '_trabajo.html'), 'utf8');
+for (const p of [null, ...paginas]) {
+  const ruta = p ? p.ruta : 'trabajo/', root = '../'.repeat(ruta.split('/').length - 1);
+  const values = {
+    title: esc(p ? tituloTrabajo(p) : 'Vacancias por ciudad y por área en Paraguay | Se Busca PY'),
+    description: esc(p ? descripcionTrabajo(p) : 'Todas las ciudades y áreas con vacancias de trabajo abiertas hoy en Paraguay. Postularte es gratis.'),
+    url: `${SITE}/${ruta}`,
+    jsonld: JSON.stringify(migasLd(p, SITE)).replace(/</g, '\\u003c'),
+    body: p ? trabajoBody(p, paginas, root) : indiceTrabajoBody(paginas, root, [...porEmpresa, ...publicas].map(([slug, e]) => ({ slug, ...e })).sort((a, b) => b.jobs.length - a.jobs.length || a.name.localeCompare(b.name))),
+  };
+  const html = withCsp(fill(tplTrabajo, root)).replace(/\{\{(title|description|url|jsonld|body)\}\}/g, (_, k) => values[k]);
+  await mkdir(join(OUT, ruta), { recursive: true });
+  await writeFile(join(OUT, ruta, 'index.html'), withSocial(html));
+}
+
+// Retrato del mercado: cuentas con las vacancias abiertas del sitio, al día en cada publicación.
+{
+  const values = {
+    title: 'Retrato del mercado laboral en Paraguay: quién contrata y dónde | Se Busca PY',
+    description: esc(`Qué áreas, ciudades y empresas tienen más vacancias abiertas hoy en Paraguay, según ${jobs.length} anuncios reunidos por Se Busca PY.`),
+    url: `${SITE}/mercado/`,
+    jsonld: JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Inicio', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: 'Retrato del mercado', item: `${SITE}/mercado/` }] }),
+    body: mercadoBody(jobs, '../', new Map([...porEmpresa, ...publicas].map(([slug, e]) => [e.name, slug]))),
+  };
+  await mkdir(join(OUT, 'mercado'), { recursive: true });
+  await writeFile(join(OUT, 'mercado/index.html'), withSocial(withCsp(fill(tplTrabajo, '../')).replace(/\{\{(title|description|url|jsonld|body)\}\}/g, (_, k) => values[k])));
 }
 
 // sitemap y robots
 const today = new Date().toISOString().slice(0, 10);
 const urls = [...pages.map((p) => ({ loc: `${SITE}/${p}` })),
   ...jobs.map((j) => ({ loc: `${SITE}/vacancia/${j.slug}/`, lastmod: String(j.updated_at || j.published_at || today).slice(0, 10) })),
-  ...[...porEmpresa.keys()].map((slug) => ({ loc: `${SITE}/empresas/${slug}/` }))];
+  ...['trabajo/', ...paginas.map((p) => p.ruta)].map((r) => ({ loc: `${SITE}/${r}` })),
+  { loc: `${SITE}/mercado/` }, ...[...porEmpresa.keys(), ...publicas.keys()].map((slug) => ({ loc: `${SITE}/empresas/${slug}/` }))];
 await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+// Posts del LinkedIn para el panel: fecha y vacancias de cada uno (un resumen lleva varias).
+const publicadas = Object.values(JSON.parse(await readFile(join(ROOT, 'data/linkedin-publicadas.json'), 'utf8').catch(() => '{}')).publicadas || {});
+const posts = new Map();
+for (const p of publicadas) { if (!p.slug) continue; const k = p.resumo || p.slug; if (!posts.has(k)) posts.set(k, { em: p.em || null, ...(p.resumo ? { resumo: p.resumo } : {}), slugs: [] }); posts.get(k).slugs.push(p.slug); }
+await writeFile(join(OUT, 'admin/linkedin.json'), JSON.stringify([...posts.values()]));
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
-console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size} páginas de empresa, ${Object.keys(og).length} imágenes para compartir.`);
+console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size + publicas.size} páginas de empresa, ${paginas.length} páginas por ciudad y área, ${Object.keys(og).length} imágenes para compartir.`);

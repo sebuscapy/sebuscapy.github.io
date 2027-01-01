@@ -24,6 +24,13 @@ function sessionLinks() {
   });
 }
 
+// Instalar como aplicación: el botón aparece solo cuando el navegador lo permite.
+let instalador = null;
+const verInstalar = () => document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = !instalador; });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalador = e; verInstalar(); });
+addEventListener('appinstalled', () => { instalador = null; verInstalar(); });
+document.addEventListener('click', (e) => { if (!e.target.closest?.('[data-instalar]') || !instalador) return; const i = instalador; instalador = null; i.prompt(); verInstalar(); });
+
 export function boot({ page } = {}) {
   sessionLinks();
   initLang();
@@ -41,6 +48,7 @@ export function boot({ page } = {}) {
     document.body.prepend(b);
   }
   const src = trafficSource();
+  if (src) try { sessionStorage.setItem('sbpy-origen', src); } catch { /* sin almacenamiento */ }   // solo de dónde vino la visita; se borra al cerrar la pestaña
   if (src) track('view', { page: location.pathname, source: src });
   // Asistente automático (chat): se carga después de la página, sin frenar nada.
   const chat = () => import('./chat.js').then((m) => m.iniciarChat()).catch(() => {});
