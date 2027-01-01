@@ -50,12 +50,28 @@ async function abrir(url, ultimo) {
   return { pedida: url, status: r.status, final: r.url, html: r.ok ? await r.text() : '' };
 }
 
+// CONFERIR_MUESTRA=true: mira avisos que ya vencieron aquí, para aprender cómo muestra cada sitio un aviso cerrado. No cambia nada.
+async function muestra(q) {
+  const filas = await q(`select * from (select title, source_url url, expires_at, row_number() over (partition by split_part(source_url, '/', 3) order by expires_at) rn from jobs
+    where status = 'expired' and source = 'daily' and source_url ~ '^https?://' and source_url !~* '(linkedin|jobs|buscojobs)\\.com' and admin_note is null) x where rn <= 25`);
+  const ultimo = new Map(), hosts = new Map();
+  for (const f of filas) { const h = new URL(f.url).host; hosts.set(h, [...(hosts.get(h) || []), f]); }
+  await Promise.all([...hosts.values()].map(async (l) => { for (const f of l) {
+    try {
+      const r = await abrir(f.url, ultimo); if (r.robots) { console.log('robots', f.url); continue; }
+      const t = plano(r.html), pistas = [...t.matchAll(/.{0,50}\b(?:no disponible|no esta|cerrad|finalizad|vencid|expirad|expiro|vencio|caduc|inactiv)\w*.{0,50}/g)].slice(0, 3).map((m) => m[0]);
+      console.log(JSON.stringify({ s: r.status, v: veredicto(r), u: f.url.slice(8, 110), final: r.final === f.url ? undefined : r.final, largo: t.length, plazo: plazo(r.html) ? new Date(plazo(r.html)).toISOString().slice(0, 10) : undefined, pistas }));
+    } catch (e) { console.log('error', f.url, e.message); }
+  } }));
+}
+
 async function correr() {
   const ENSAIO = process.env.CONFERIR_ENSAIO === 'true';
   const { default: pg } = await import('pg');
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: process.env.SUPABASE_DB_URL?.includes('localhost') ? false : { rejectUnauthorized: false } });
   await db.connect();
   const q = (sql, p = []) => db.query(sql, p).then((r) => r.rows);
+  if (process.env.CONFERIR_MUESTRA === 'true') { await muestra(q); await db.end(); return; }
   const fin = Date.now() + MINUTOS * 60000, ultimo = new Map(), sitios = new Map(), errores = [];
   const filas = await q(`select id, title, source_url url from jobs
     where status = 'published' and source = 'daily' and expires_at > now() and source_url ~ '^https?://' and source_url !~* '(^|[/.])(linkedin\\.com|lnkd\\.in)(/|$)'
@@ -67,7 +83,7 @@ async function correr() {
   const resumen = {};
   await Promise.all([...sitios].map(async ([host, lista]) => {
     const s = resumen[host] = { vacancias: lista.length, leidas: 0, abiertas: 0, dudas: 0, cerradas: 0 };
-    const mirar = async (f) => { try { const r = await abrir(f.url, ultimo); return r.robots ? 'robots' : veredicto(r); } catch (e) { errores.push(`${host}: ${e.message}`); return 'duda'; } };
+    const mirar = async (f) => { try { const r = await abrir(f.url, ultimo); f.ver = r.status === 200 ? r.final : r.status; return r.robots ? 'robots' : veredicto(r); } catch (e) { errores.push(`${host}: ${e.message}`); return 'duda'; } };
     const cerradas = [], vistas = [];
     let seguidas = 0;
     for (const f of lista) {
@@ -75,7 +91,7 @@ async function correr() {
       const v = await mirar(f);
       if (v === 'robots') { s.no_permite_leer = (s.no_permite_leer || 0) + 1; continue; }
       s.leidas++; vistas.push(f.id);
-      if (v === 'duda') { s.dudas++; seguidas++; continue; }
+      if (v === 'duda') { s.dudas++; console.log(`duda: ${f.title} | ${f.ver} | ${f.url}`); seguidas++; continue; }
       seguidas = 0;
       if (v) cerradas.push({ ...f, motivo: v }); else s.abiertas++;
     }
