@@ -571,6 +571,16 @@ export async function chatFaq() {
   return must(await c.from('chat_faq').select('id, chave, palavras, pergunta_es, pergunta_pt, resposta_es, resposta_pt, link, rapida, ordem').order('ordem'));
 }
 export async function chatDuvida(pergunta, lang, pagina) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_registrar_duvida', { p_pergunta: pergunta, p_lang: lang, p_pagina: pagina }); } catch { /* nunca rompe el chat */ } }
+// IA generativa del chat: la función del servidor devuelve solo respuestas ya controladas. Cualquier falla = null (siguen las respuestas fijas).
+export async function chatIA(pergunta, lang, pagina) {
+  if (DEMO) return /vacaciones|férias/i.test(pergunta) ? { id: 'demo', resposta: 'Tenés 12 días hábiles de vacaciones pagadas hasta los 5 años de antigüedad.', link: '/guia.html' } : null;
+  try {
+    const c = await sb();
+    const { data, error } = await c.functions.invoke('chat-ia', { body: { pergunta, lang, pagina }, signal: AbortSignal.timeout(20000) });
+    return !error && data?.estado === 'ok' ? data : null;
+  } catch { return null; }
+}
+export async function chatIAUtil(id, util) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_ia_util', { p_id: id, p_util: util }); } catch { /* idem */ } }
 export async function chatUsou(chave) { if (DEMO) return; try { const c = await sb(); await c.rpc('chat_usou', { p_chave: chave }); } catch { /* idem */ } }
 export async function contactSend(f) {
   if (DEMO) return;
@@ -580,6 +590,10 @@ export async function contactSend(f) {
 const DEMO_DUVIDAS = [{ id: 1, pergunta: '¿Atienden los domingos?', lang: 'es', criado_em: new Date().toISOString(), consulta: 'A equipe responde mensagens aos domingos?', orientacao: null }, { id: 2, pergunta: '¿Hay vacancias para menores?', lang: 'es', criado_em: new Date().toISOString(), consulta: null, orientacao: null }];
 export async function adminContatos() { if (DEMO) return { mensagens: [], duvidas: DEMO_DUVIDAS.map((d) => ({ ...d })), faq: [] }; const c = await sb(); return must(await c.rpc('admin_contatos')); }
 export async function adminContatoStatus(id, status) { const c = await sb(); must(await c.rpc('admin_contato_status', { p_id: id, p_status: status })); }
+const DEMO_IA = { ativo: true, limite_dia: 80, hoje: 2, respostas: [{ id: 'a', pergunta: '¿Cuántas vacaciones tengo?', lang: 'es', resposta: 'Tenés 12 días hábiles hasta los 5 años de antigüedad.', base: ['sitio:guia-derechos'], estado: 'mostrada', motivo: 'aprobada', util: true, revisao: 'pendente', criado_em: new Date().toISOString() }, { id: 'b', pergunta: '¿Pagan el colectivo?', lang: 'es', resposta: 'Sí, todas las empresas pagan 50 mil.', base: ['sitio:que-es'], estado: 'reprovada', motivo: 'control automático: número que no está en las fuentes: 50', util: null, revisao: 'pendente', criado_em: new Date().toISOString() }] };
+export async function adminChatIA() { if (DEMO) return structuredClone(DEMO_IA); const c = await sb(); return must(await c.rpc('admin_chat_ia')); }
+export async function adminChatIARevisar(id, revisao, correcao) { if (DEMO) { Object.assign(DEMO_IA.respostas.find((x) => x.id === id), { revisao, correcao }); return; } const c = await sb(); must(await c.rpc('admin_chat_ia_revisar', { p_id: id, p_revisao: revisao, p_correcao: correcao ?? null })); }
+export async function adminChatIAAtivar(ativo) { if (DEMO) { DEMO_IA.ativo = ativo; return; } const c = await sb(); must(await c.rpc('admin_chat_ia_ativar', { p_ativo: ativo })); }
 export async function adminDuvidaOrientar(id, texto) { if (DEMO) { DEMO_DUVIDAS.find((d) => d.id === id).orientacao = texto; return; } const c = await sb(); must(await c.rpc('admin_duvida_orientar', { p_id: id, p_texto: texto })); }
 export async function adminDuvidaResolvida(id) { const c = await sb(); must(await c.rpc('admin_duvida_resolvida', { p_id: id })); }
 

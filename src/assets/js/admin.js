@@ -1,6 +1,6 @@
 // Painel da equipe (em português)
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminNewsletter } from './api.js';
+import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminStats, adminAllJobs, adminTakenDown, adminRestoreJob, jobTotals, jobStats, siteCountries, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -578,7 +578,36 @@ $('#robo-regras')?.addEventListener('click', async (e) => {
 });
 
 // ---------- Chat e contatos ----------
+const IA_REV = { pendente: 'aguardando revisão', correta: 'revisada: correta', corrigida: 'corrigida', descartada: 'descartada' };
+async function loadChatIA() {
+  const d = await adminChatIA();
+  $('#ia-estado').innerHTML = `<span style="flex:1 1 300px">A IA está <strong>${d.ativo ? 'ligada' : 'desligada'}</strong> · ${d.hoje} de ${d.limite_dia} perguntas nas últimas 24 horas</span><button type="button" class="btn btn-line btn-sm" data-ia-ativar="${d.ativo ? '0' : '1'}">${d.ativo ? 'Desligar a IA' : 'Ligar a IA'}</button>`;
+  $('#ia-respostas').innerHTML = d.respostas.length ? d.respostas.map((x) => `<div class="card row" data-ia="${esc(x.id)}" style="padding:10px 14px;font-size:14px;border-left:5px solid ${x.util === false ? '#F76707' : x.revisao === 'pendente' ? '#F59F00' : '#CBD5E1'}">
+      <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:4px"><strong>«${esc(x.pergunta)}»</strong><span>${esc(x.resposta || '')}</span>${x.correcao ? `<span><strong>Correção:</strong> ${esc(x.correcao)}</span>` : ''}
+      <span class="muted">${x.estado === 'mostrada' ? 'mostrada ao visitante' : `barrada antes de aparecer (${esc(x.motivo || '')})`}${x.util === true ? ' · o visitante disse que ajudou' : x.util === false ? ' · o visitante disse que não ajudou' : ''} · ${IA_REV[x.revisao]}${x.revisado_por ? ` (${x.revisado_por === 'claude' ? 'Claude' : 'equipe'})` : ''}</span></span>
+      <span class="row" style="gap:8px">${x.revisao === 'pendente' && x.estado === 'mostrada' ? '<button type="button" class="btn btn-line btn-sm" data-ia-rev="correta">Está correta</button>' : ''}<button type="button" class="btn btn-line btn-sm" data-ia-corrigir>Corrigir</button>${x.revisao === 'pendente' ? '<button type="button" class="btn btn-line btn-sm" data-ia-rev="descartada">Descartar</button>' : ''}</span>
+      <form data-ia-form hidden style="flex:1 1 100%;display:flex;flex-direction:column;gap:8px"><label class="f">Resposta certa<textarea class="input" name="texto" rows="3" required minlength="5" maxlength="1000">${esc(x.correcao || x.resposta || '')}</textarea></label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Salvar correção</button></form></div>`).join('') : '<p class="muted">Nenhuma resposta da IA ainda.</p>';
+}
+$('#ia-estado')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ia-ativar]'); if (!b) return;
+  b.disabled = true;
+  try { await adminChatIAAtivar(b.dataset.iaAtivar === '1'); await loadChatIA(); } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+$('#ia-respostas')?.addEventListener('click', async (e) => {
+  const card = e.target.closest('[data-ia]'); if (!card) return;
+  if (e.target.closest('[data-ia-corrigir]')) { const f = card.querySelector('[data-ia-form]'); f.hidden = !f.hidden; if (!f.hidden) f.texto.focus(); return; }
+  const b = e.target.closest('[data-ia-rev]'); if (!b) return;
+  b.disabled = true;
+  try { await adminChatIARevisar(card.dataset.ia, b.dataset.iaRev); await loadChatIA(); } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
+$('#ia-respostas')?.addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-ia-form]'); if (!f) return;
+  e.preventDefault();
+  const b = f.querySelector('button'); b.disabled = true;
+  try { await adminChatIARevisar(f.closest('[data-ia]').dataset.ia, 'corrigida', f.texto.value.trim()); await loadChatIA(); toast('Correção salva: a IA já passa a usá-la.'); } catch { b.disabled = false; toast('Não foi possível. Tente de novo.'); }
+});
 async function loadChat() {
+  loadChatIA().catch(() => { $('#ia-respostas').innerHTML = '<p class="muted">Não foi possível carregar.</p>'; });
   const d = await adminContatos();
   const novos = d.mensagens.filter((m) => m.status === 'novo').length;
   $('#b-chat').textContent = novos + d.duvidas.filter((x) => x.consulta && !x.orientacao).length;

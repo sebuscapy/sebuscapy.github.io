@@ -20,8 +20,17 @@ const titulo = (t) => { secao = t; };
   };
 
   // ---------------- candidato
-  titulo('Candidato no computador');
+  titulo('Assistente do site');
   let p = await nova();
+  await p.goto(`${BASE}/?demo&lang=es`); await p.waitForTimeout(1000); await p.click('.chat-botao'); await p.waitForTimeout(500);
+  const pergunta = async (t) => { await p.fill('.chat-entrada input', t); await p.press('.chat-entrada input', 'Enter'); await p.waitForTimeout(600); return p.locator('.chat-log').textContent(); };
+  ok('Resposta da IA aparece com aviso', /12 días hábiles[^]*escrita por IA/.test(await pergunta('¿Cuántas vacaciones me tocan?')));
+  await p.click('.chat-chips button:has-text("Me sirvió")'); await p.waitForTimeout(200);
+  ok('Visitante avalia a resposta', /Gracias/.test(await p.locator('.chat-log').textContent()));
+  ok('Sem resposta segura, oferece o formulário', /Desconozco ese tema/.test(await pergunta('¿Quién ganó el partido?')) && (await p.locator('.chat-chips button', { hasText: 'Completar el formulario' }).count()) === 1);
+  await p.context().close();
+  titulo('Candidato no computador');
+  p = await nova();
   await p.goto(`${BASE}/?demo`); await p.waitForTimeout(1200);
   ok('Página inicial abre com vagas recentes', (await p.locator('.job-row, .job-card').count()) > 0);
   await p.fill('input[name=q]', 'compras'); await p.press('input[name=q]', 'Enter'); await p.waitForTimeout(1500);
@@ -205,6 +214,9 @@ const titulo = (t) => { secao = t; };
   ok('Bloquear conta (dois toques)', (await p.locator('#contas-lista .tag', { hasText: 'Bloqueada' }).count()) >= 1);
   await p.click('[data-tab=chat]'); await p.waitForTimeout(500);
   await p.locator('[data-dv-form] textarea').fill('Sim, todos os dias.'); await p.locator('[data-dv-form] button').click(); await p.waitForTimeout(600);
+  ok('Painel mostra as respostas da IA', (await p.locator('#ia-respostas [data-ia]').count()) === 2);
+  await p.locator('[data-ia=b] [data-ia-corrigir]').click(); await p.locator('[data-ia=b] textarea').fill('Depende de cada empresa.'); await p.locator('[data-ia=b] [data-ia-form] button').click(); await p.waitForTimeout(500);
+  ok('Corrigir uma resposta da IA', /Depende de cada empresa/.test(await p.locator('[data-ia=b]').textContent()) && /corrigida/.test(await p.locator('[data-ia=b]').textContent()));
   ok('Orientar uma pergunta do chat', /orientação recebida/.test(await p.locator('#duvidas').textContent()) && (await p.locator('[data-dv-form]').count()) === 0);
   await p.context().close();
 

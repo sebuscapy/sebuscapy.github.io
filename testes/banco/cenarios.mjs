@@ -765,6 +765,27 @@ r = await como(ADMIN, `select admin_duvida_orientar(${(await um(null, 'select ma
 ok('Equipe orienta a resposta e a pendência sai do aviso', !r.erro && !(await sys(`select 1 from agendador.avisos_pendencias() where tipo = 'duvida'`)).count && !!(await um(null, 'select orientacao from chat_duvidas where orientacao is not null')), r.erro);
 ok('Empresa comum não vê as mensagens', !!(await como({ ...a, aal: 'aal1' }, 'select admin_contatos()')).erro);
 
+titulo('20b. Chat com IA generativa');
+r = await sys(`select chat_ia_iniciar('¿Cuántos días de vacaciones tengo?', 'es', '/', 'h1') x`);
+const iaId = r.rows?.[0]?.x?.id;
+ok('Servidor reserva a pergunta e recebe o conhecimento', r.rows?.[0]?.x?.estado === 'ok' && r.rows[0].x.faq.length >= 10 && r.rows[0].x.fontes.length >= 10, r.erro);
+ok('Visitante não chama a reserva nem grava respostas', !!(await como(anon, `select chat_ia_iniciar('x y z', 'es', '/', null)`)).erro && !!(await como(anon, `select chat_ia_concluir('${iaId}', 'mostrada', 'mentira', '{}', '')`)).erro);
+ok('Visitante não lê as respostas guardadas', !!(await como(anon, 'select * from chat_ia_respostas')).erro && !!(await como(anon, 'select * from chat_ia_config')).erro);
+await sys(`select chat_ia_concluir('${iaId}', 'mostrada', 'Tenés 12 días hábiles.', '{sitio:guia-derechos}', 'aprobada')`);
+r = await como(anon, `select chat_ia_util('${iaId}', false)`);
+await como(anon, `select chat_ia_util('${iaId}', true)`);
+ok('Visitante vota uma vez só', !r.erro && (await um(null, `select util from chat_ia_respostas where id = '${iaId}'`)).util === false, r.erro);
+r = await sys(`select chat_ia_iniciar('otra pregunta', 'es', '/', 'h2') x`);
+ok('Resposta não revisada não vira conhecimento', r.rows[0].x.revisadas.length === 0);
+ok('Empresa comum não revisa nem vê', !!(await como({ ...a, aal: 'aal1' }, `select admin_chat_ia_revisar('${iaId}', 'correta')`)).erro && !!(await como({ ...a, aal: 'aal1' }, 'select admin_chat_ia()')).erro);
+r = await como(ADMIN, `select admin_chat_ia_revisar('${iaId}', 'corrigida', 'Son 12 días hábiles hasta los 5 años.')`);
+const ia3 = await sys(`select chat_ia_iniciar('tercera pregunta', 'es', '/', 'h3') x`);
+ok('Correção da equipe é usada na pergunta seguinte', !r.erro && ia3.rows[0].x.revisadas.some((x) => x.texto.startsWith('Son 12')), r.erro);
+ok('Limite por minuto segura o gasto', (await sys(`select chat_ia_iniciar('cuarta pregunta', 'es', '/', 'h4') x`)).rows[0].x.estado === 'limite');
+await como(ADMIN, 'select admin_chat_ia_ativar(false)');
+ok('Equipe desliga a IA no painel', (await sys(`select chat_ia_iniciar('quinta', 'es', '/', 'h5') x`)).rows[0].x.estado === 'desligada');
+await como(ADMIN, 'select admin_chat_ia_ativar(true)');
+
 // 21. Endurecimento (auditoria 30/12/2026): o visitante nem executa funções de administração.
 titulo('21. Endurecimento de permissões');
 for (const f of ['admin_takedowns()', 'admin_blocks()', 'admin_robo()', 'admin_contatos()', 'is_superadmin()', 'is_manager()']) {

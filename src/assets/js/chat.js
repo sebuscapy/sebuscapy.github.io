@@ -1,8 +1,8 @@
-// Asistente del sitio: chat automático (sin personas y sin inteligencia artificial paga).
+// Asistente del sitio: chat automático (sin personas; la IA generativa usa un plan gratis y solo redacta con datos del sitio).
 // Responde con las preguntas frecuentes guardadas en la base (chat_faq), busca vacancias por cargo y ciudad,
-// y cuando no sabe, registra la duda (para que el equipo o Claude agreguen la respuesta) y ofrece el formulario de contacto.
+// si no alcanza, pregunta a la IA (supabase/functions/chat-ia), y cuando nadie sabe, registra la duda (para que el equipo o Claude agreguen la respuesta) y ofrece el formulario de contacto.
 import { jobPlace } from './job-view.js';
-import { chatFaq, chatDuvida, chatUsou, contactSend, listJobs } from './api.js';
+import { chatFaq, chatDuvida, chatUsou, chatIA, chatIAUtil, contactSend, listJobs } from './api.js';
 import { loadCities } from './cities.js';
 import { lang } from './i18n.js';
 import { norm, esc } from './lib.js';
@@ -18,6 +18,7 @@ const T = {
     siMsg: 'Completar el formulario', otra: 'No, gracias', nome: 'Tu nombre', email: 'Tu correo', msg: 'Tu mensaje', mandar: 'Enviar mensaje',
     ok: '¡Listo! Recibimos tu mensaje y te respondemos por correo.', erro: 'No se pudo enviar. Revisá el correo y probá de nuevo.',
     nada: 'Nunca pidas ni des dinero para postularte. No escribas contraseñas ni datos de tarjetas en el chat.', maisAlgo: '¿Algo más?',
+    pensando: 'Buscando la respuesta…', ia: 'Respuesta escrita por IA con la información del sitio. Puede tener errores.', sirvio: 'Me sirvió', noSirvio: 'No me sirvió', gracias: '¡Gracias! Lo usamos para mejorar.',
   },
   pt: {
     abrir: 'Posso ajudar?', titulo: 'Assistente do Se Busca PY', sub: 'Respostas automáticas, na hora', cerrar: 'Fechar o chat',
@@ -29,6 +30,7 @@ const T = {
     siMsg: 'Preencher o formulário', otra: 'Não, obrigado', nome: 'Seu nome', email: 'Seu e-mail', msg: 'Sua mensagem', mandar: 'Enviar mensagem',
     ok: 'Pronto! Recebemos sua mensagem e respondemos por e-mail.', erro: 'Não foi possível enviar. Confira o e-mail e tente de novo.',
     nada: 'Nunca peça nem dê dinheiro para se candidatar. Não escreva senhas nem dados de cartão no chat.', maisAlgo: 'Algo mais?',
+    pensando: 'Procurando a resposta…', ia: 'Resposta escrita por IA com as informações do site. Pode ter erros.', sirvio: 'Ajudou', noSirvio: 'Não ajudou', gracias: 'Obrigado! Usamos isso para melhorar.',
   },
 };
 const L = () => T[lang() === 'pt' ? 'pt' : 'es'];
@@ -151,6 +153,15 @@ async function perguntar(texto) {
   const p = pedidoDeBusca(texto);
   if (p && (!f || f.chave === 'buscar' || (p.termo && f.chave !== 'contato'))) { await buscar(p, texto); return; }
   if (f) { mostrar(f, texto); return; }
+  const espera = bolha(esc(L().pensando));
+  const r = await chatIA(texto, lang(), location.pathname);
+  if (r?.resposta) {
+    espera.innerHTML = `${esc(r.resposta)}${r.link && r.link.startsWith('/') ? `<br><a href="${esc(url(r.link))}">${esc(L().ver)}</a>` : ''}<small class="chat-ia">${esc(L().ia)}</small>`;
+    const voto = (v) => () => { chatIAUtil(r.id, v); bolha(esc(L().gracias)); if (!v) botoes([[L().siMsg, () => formulario(texto)], [L().maisAlgo, () => rapidas()]]); };
+    botoes([[L().sirvio, voto(true)], [L().noSirvio, voto(false)], [L().maisAlgo, () => rapidas()]]);
+    return;
+  }
+  espera.remove();
   chatDuvida(texto, lang(), location.pathname);
   bolha(esc(L().noSe));
   botoes([[L().siMsg, () => formulario(texto)], [L().otra, () => rapidas()]]);
@@ -213,6 +224,7 @@ export function iniciarChat() {
 #chat-sbpy .chat-bot{background:#fff;border:1px solid #E3E8F2;align-self:flex-start;border-bottom-left-radius:4px}
 #chat-sbpy .chat-eu{background:#F76707;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 #chat-sbpy .chat-msg a{color:#0C6B7A;font-weight:700}
+#chat-sbpy .chat-ia{display:block;margin-top:6px;font-size:12px;color:#5B6478}
 #chat-sbpy .chat-chips{display:flex;flex-wrap:wrap;gap:6px}
 #chat-sbpy .chat-chips button{background:#fff;border:1px solid #CBD5E1;border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer;color:#10204A;font-weight:600;min-height:36px}
 #chat-sbpy .chat-chips button:hover{border-color:#10204A}
