@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const plano = (h) => String(h ?? '').replace(/<(script|style|noscript|template)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
 
 // Frases enteras que solo aparecen en un aviso cerrado (sin tildes, en minúsculas).
-const CERRADA = /\b(?:est[ea] |la |el )?(?:oferta|vacante|vacancia|aviso|anuncio|empleo|puesto|convocatoria|busqueda)(?: de (?:trabajo|empleo))? (?:ya )?(?:(?:no esta|no se encuentra) (?:disponible|activ[oa]|vigente|abiert[oa])|(?:esta|fue|ha sido|se encuentra) (?:cerrad[oa]|finalizad[oa]|vencid[oa]|expirad[oa]|cubiert[oa])|(?:expiro|vencio|finalizo|ha expirado|ha finalizado|ha vencido))\b/;
+const CERRADA = /\b(?:est[ea] |la |el )?(?:oferta|vacante|vacancia|aviso|anuncio|empleo|puesto|convocatoria|busqueda)(?: de (?:trabajo|empleo))? (?:ya )?(?:(?:no esta|no se encuentra) (?:a la vista|disponible|activ[oa]|vigente|abiert[oa])|(?:esta|fue|ha sido|se encuentra) (?:cerrad[oa]|finalizad[oa]|vencid[oa]|expirad[oa]|cubiert[oa])|(?:expiro|vencio|finalizo|ha expirado|ha finalizado|ha vencido))\b/;
 
 function plazo(h) {   // validThrough del JobPosting, si el aviso lo trae
   for (const m of h.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)) {
@@ -60,6 +60,7 @@ async function muestra(q) {
     try {
       const r = await abrir(f.url, ultimo); if (r.robots) { console.log('robots', f.url); continue; }
       const t = plano(r.html), pistas = [...t.matchAll(/.{0,50}\b(?:no disponible|no esta|cerrad|finalizad|vencid|expirad|expiro|vencio|caduc|inactiv)\w*.{0,50}/g)].slice(0, 3).map((m) => m[0]);
+      const k = t.indexOf('ya no esta a la vista'); if (k > 0) pistas.unshift(t.slice(k - 15, k + 330));
       console.log(JSON.stringify({ s: r.status, v: veredicto(r), u: f.url.slice(8, 110), final: r.final === f.url ? undefined : r.final, largo: t.length, plazo: plazo(r.html) ? new Date(plazo(r.html)).toISOString().slice(0, 10) : undefined, pistas }));
     } catch (e) { console.log('error', f.url, e.message); }
   } }));

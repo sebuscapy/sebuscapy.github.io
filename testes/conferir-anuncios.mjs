@@ -11,6 +11,7 @@ const casos = [
   ['Prazo passado', { status: 200, html: ld(-3) }, true], ['Prazo futuro', { status: 200, html: ld(3) }, null],
   ['Aviso diz que fechou', { status: 200, html: '<p>Esta oferta ya no está disponible</p>' }, true],
   ['Aviso diz que a vaga foi encerrada', { status: 200, html: '<b>La vacante ha sido cerrada</b>' }, true],
+  ['Busco Trabajo: «ya no está a la vista»', { status: 200, html: '<p>Esta oferta ya no está a la vista: la última vez que la vimos en el sitio fue ayer</p>' }, true],
   ['Texto em script não conta', { status: 200, html: '<script>var m="Esta oferta ya no está disponible"</script>' }, null],
   ['«puesto disponible» não fecha', { status: 200, html: 'El puesto está disponible. Oferta abierta.' }, null],
 ];
