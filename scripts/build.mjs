@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage, MIN_PAGINA, parecidas, parecidasBody } from '../src/assets/js/job-view.js';
-import { canalesPortada, canalesInvitacion } from '../src/assets/js/canales.js';
+import { canalesPortada, canalesInvitacion, canalesPie } from '../src/assets/js/canales.js';
 import { mercadoBody } from '../src/assets/js/mercado-view.js';
 import { paginasTrabajo, tituloTrabajo, descripcionTrabajo, trabajoBody, indiceTrabajoBody, migasLd } from '../src/assets/js/trabajo-view.js';
 import { renderOgImages } from './og.mjs';
@@ -29,10 +29,6 @@ const P = { head: await partial('head.html'), header: await partial('header.html
 // Empresas que reciben currículums sin publicar vacancias (enviar-curriculum.html)
 const CV = revisar(JSON.parse(await readFile(join(ROOT, 'data/empresas-curriculum.json'), 'utf8')));
 
-// Canales de WhatsApp y Telegram: solo enlaces oficiales; vacío = sin botón.
-const CFG = await readFile(join(SRC, 'assets/js/config.js'), 'utf8');
-const canal = (re, color, texto) => { const u = (CFG.match(re) || [])[1]; return u ? `<a class="btn btn-sm" href="${u}" target="_blank" rel="noopener" style="align-self:flex-start;background:${color};color:#fff" data-i18n>${texto}</a>` : ''; };
-const CANAIS = canal(/WHATSAPP_CANAL:\s*'(https:\/\/(?:www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]+)'/, '#0B7A4B', 'Seguinos en WhatsApp') + canal(/TELEGRAM_CANAL:\s*'(https:\/\/t\.me\/[A-Za-z0-9_]+)'/, '#1B6FA8', 'Seguinos en Telegram');
 
 function fill(html, root) {
   return html
@@ -41,7 +37,7 @@ function fill(html, root) {
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE)
-    .replaceAll('{{canales}}', CANAIS).replace('{{canales_portada}}', canalesPortada).replace('{{canales_invitacion}}', canalesInvitacion)
+    .replace('{{canales}}', canalesPie).replace('{{canales_portada}}', canalesPortada).replace('{{canales_invitacion}}', canalesInvitacion)
     .replaceAll('{{year}}', new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'America/Asuncion' }).format(new Date()));
 }
 

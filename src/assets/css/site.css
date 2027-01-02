@@ -94,14 +94,14 @@ html[data-lang="es"] [data-only="pt"], html[data-lang="pt"] [data-only="es"]{dis
 .btn-wa{background:#E7F8EE;color:#0B5D35}.btn-wa:hover{color:#0B5D35;background:#D3F2E0}
 a.btn-li,.btn-li{background:#0A66C2;color:#fff}.btn-li:hover{background:#004182;color:#fff}
 .li-strip{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:16px;padding:16px 18px;border-radius:16px;background:#EAF2FB;border:1px solid #CFE0F4}
-.btn-canal{color:#fff;gap:8px;min-height:44px}.btn-canal-wa{background:#0B7A4B}.btn-canal-wa:hover{background:#075E39;color:#fff}.btn-canal-tg{background:#1B6FA8}.btn-canal-tg:hover{background:#14557F;color:#fff}
+.btn-canal,.btn-canal:hover{color:#fff!important;gap:8px;min-height:44px}.btn-canal-wa{background:#0B7A4B}.btn-canal-wa:hover{background:#075E39;color:#fff}.btn-canal-tg{background:#1B6FA8}.btn-canal-tg:hover{background:#14557F;color:#fff}
 .canales-botones{display:flex;flex-wrap:wrap;gap:10px}
 .canales-box{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-top:22px;padding:18px;border-radius:16px;background:#EDF9F2;border:1px solid #BFE6CF}
 .canales-box>span{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.5;color:var(--ink-2)}.canales-box strong{font-size:17px;color:var(--ink)}
-.canales-box>.canales-grupos{flex:1 1 100%;display:block;font-size:14px}.canales-grupos a{display:inline-block;padding:8px 8px 8px 0;font-weight:700}
+.canales-filas{display:flex;flex-direction:column;gap:14px}.canales-fila{display:flex;flex-direction:column;gap:8px;font-size:14px}.canales-box .canales-filas{flex:0 1 auto}
 .canales-grande{padding:clamp(20px,3vw,28px)}.canales-grande strong{font-family:var(--display);font-weight:800;font-size:24px;line-height:1.15}
 .canales-portada{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:20px;font-size:15px;font-weight:600}
-@media(max-width:480px){.canales-box .btn-canal{flex:1 1 100%}.canales-portada .btn-canal{flex:1 1 130px}}
+@media(max-width:480px){.canales-box .canales-filas{flex:1 1 100%}.canales-box .btn-canal{flex:1 1 120px;padding-inline:12px}.canales-portada .btn-canal{flex:1 1 130px}}
 .li-strip>span{display:flex;gap:12px;align-items:center;font-weight:600;font-size:15px;color:var(--ink)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btn-sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:10px}
