@@ -365,7 +365,7 @@ const EN_MAYUSCULAS = new Set('RRHH RMA IT TI BI QA SQL SAP ERP CRM UX UI PHP SE
 const sinGritar = (t) => { if (t.length < 6 || /\p{Ll}/u.test(t) || EN_MAYUSCULAS.has(t)) return t; const m = t.split(/(?<=[\s/()-])/).map((w) => (EN_MAYUSCULAS.has(w.trim().replace(/[()/,-]/g, '')) ? w : w.toLowerCase())).join(''); return m[0].toUpperCase() + m.slice(1); };
 // Saca del cargo lo que no es cargo: «– Híbrido (Asunción, Paraguay)», «- Asunción, Paraguay (Presencial)», «- Curuguaty».
 function limpaTitulo(t) {
-  let s = t.replace(/^\([^)]{2,20}\)\s*[-–—]?\s*/, '').replace(/\s*[–—-]\s*(h[ií]brido|remoto|presencial)\b.*$/i, '').replace(/\s*\((presencial|remoto|h[ií]brido)\)\s*$/i, '')
+  let s = t.replace(/^(#\s?\d{3,}\s*[-–—:]\s*|[A-Z]{2,4}-\d{4,}\s*[-–—:]?\s*)/, '').replace(/^\([^)]{2,20}\)\s*[-–—]?\s*/, '').replace(/\s*[–—-]\s*(h[ií]brido|remoto|presencial)\b.*$/i, '').replace(/\s*\((presencial|remoto|h[ií]brido)\)\s*$/i, '')
     .replace(/\s*[-–—|]\s*[^-–—|]*,\s*paraguay\s*(\([^)]*\))?\s*$/i, '').trim();
   const m = s.match(/^(.*\S)\s*[-–—|]\s*([^-–—|]+)$/);
   if (m && CIDADE_POR_NORM.has(norm(m[2]))) s = m[1];
@@ -564,6 +564,9 @@ async function resumirAnuncios() {
       const meta = JSON.stringify({ texto: { estado: r.estado, em: new Date().toISOString(), intentos: v.intentos + 1 } });
       if (r.estado === 'listo') await q(`update jobs set description = $2, requirements = coalesce($3, requirements), apply_url = coalesce($5, apply_url), jornada = coalesce($6, jornada), ingest_meta = coalesce(ingest_meta, '{}') || $4::jsonb where id = $1 and description ~ 'postulación están en el anuncio original'`, [v.id, r.descripcion, r.requisitos, meta, hi?.enlace || null, jornada]);
       else await q(`update jobs set ingest_meta = coalesce(ingest_meta, '{}') || $2::jsonb, jornada = coalesce($3, jornada) where id = $1`, [v.id, meta, jornada]);
+      // No sirve para quien vive en Paraguay o puede no pagarse: sale del sitio y espera al equipo, con el motivo.
+      const reter = { otro_pais: 'robô: o anúncio não aceita quem mora no Paraguai', alerta: 'robô: o anúncio fala em pagar algo ou que o trabalho pode não ser pago' }[r.estado];
+      if (reter) await q(`update jobs set status = 'review', admin_note = $2 where id = $1 and status = 'published'`, [v.id, reter]);
     }
     await sleep(Math.max(0, PAUSA_IA_MS - (Date.now() - t0)));
   }
