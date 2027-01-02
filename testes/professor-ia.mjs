@@ -45,5 +45,5 @@ ok('Respuesta lista con dato inventado no pasa', !!(await F({ respuesta_es: 'Sí
 let n = 0;
 const falso = profesor(async () => [{ id: 'x' }], { max: 20, pausa: 0, pedir: async () => ({ status: 200, json: async () => (n++, { error: 'IA: 503' }) }) });
 for (let i = 0; i < 10; i++) await falso.preguntar('ubicar', {});
-ok('Si la IA no responde, deja de insistir', n === 8 && falso.uso.fallas === 8, n);
+ok('Si la IA no responde, deja de insistir', n === 6 && falso.uso.fallas === 6 && falso.parada('ubicar') && !falso.parada('revisar'), n);
 process.exit(falhas ? 1 : 0);

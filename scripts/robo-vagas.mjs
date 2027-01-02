@@ -77,7 +77,7 @@ const paginas = new Map();   // páginas ya leídas en esta corrida: el resumen 
 async function baixar(url) {
   if (paginas.has(url)) return paginas.get(url);
   if (!(await permitido(url))) throw Object.assign(new Error(`robots.txt no permite ${url}`), { robots: true });
-  const host = new URL(url).host, espera = (ultimo.get(host) || 0) + PAUSA_MS - Date.now();
+  const host = new URL(url).host, espera = (ultimo.get(host) || 0) + (host === 'py.mipleo.com' ? 7000 : PAUSA_MS) - Date.now();
   if (espera > 0) await sleep(espera);
   ultimo.set(host, Date.now());
   const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-PY,es;q=0.9' }, signal: AbortSignal.timeout(30000) });
@@ -160,7 +160,7 @@ async function* jsonld(fonte) {
       if (vistos.has(url) || URLS.has(url)) { conta(fonte.id, 'ya_estaban'); continue; }
       vistos.add(url);
       let jp;
-      try { jp = jobPosting(await baixar(url)); } catch (err) { if (!err.robots) erros.push(`${fonte.id}: ${err.message}`); continue; }
+      try { jp = jobPosting(await baixar(url)); } catch (err) { if (/HTTP (403|429)/.test(err.message)) { erros.push(`${fonte.id}: el sitio limitó la lectura; sigue en la próxima corrida`); return; } if (!err.robots) erros.push(`${fonte.id}: ${err.message}`); continue; }
       if (!jp) { conta(fonte.id, 'sin_datos'); continue; }
       const loc = [jp.jobLocation].flat()[0]?.address || jp.hiringOrganization?.address || {};
       const pais = String(loc.addressCountry?.name || loc.addressCountry || jp.applicantLocationRequirements?.name || '').toUpperCase();
@@ -236,6 +236,7 @@ const ranura = (t) => norm(t).replace(/ /g, '-').slice(0, 80);
 async function leerConIA(s) {
   const pag = await leerSitio(s.vacancias, baixar), h = huella(pag.texto);
   if (s.huella === h && s.leidas) return { pag, vacancias: s.leidas.filter((v) => !v.cierre || v.cierre >= HOY), igual: true };
+  if (ia.parada('pagina')) return { pag, vacancias: s.leidas || [], sinCupo: true };
   const r = await ia.preguntar('pagina', { empresa: s.empresa, texto: pag.texto, hoy: HOY, solo_paraguay: esParaguay(s) });
   if (!r) throw new Error(`la IA no respondió (${ia.uso.ultima || 'cupo de la corrida'})`);
   const veces = new Map(); for (const v of r.vacancias) veces.set(v.enlace, (veces.get(v.enlace) || 0) + 1);
@@ -248,6 +249,7 @@ async function leerConIA(s) {
 }
 async function* sitioConIA(fonte) {
   const s = fonte.sitio;
+  if (ia.parada('pagina') && !(s.leidas && s.huella)) { conta(fonte.id, 'sin_cupo_de_ia'); return; }   // queda para la próxima corrida
   let lec;
   try { lec = await leerConIA(s); } catch (err) {
     if (err.bloqueado) {   // el sitio no deja leer: queda para Claude, no se insiste
@@ -256,6 +258,7 @@ async function* sitioConIA(fonte) {
     }
     throw err;
   }
+  if (lec.sinCupo) { conta(fonte.id, 'sin_cupo_de_ia'); return; }
   conta(fonte.id, 'en_la_lista', lec.vacancias.length);
   if (lec.igual) conta(fonte.id, 'sin_cambios');
   if (ENSAIO) sitiosVistos.push({ empresa: s.empresa, url: s.vacancias, modo: lec.pag.modo, letras: lec.pag.texto.length, vacancias: lec.vacancias, descartadas: lec.descartadas, muestra: lec.pag.texto.slice(0, 700) });
@@ -289,7 +292,7 @@ const FONTES = [
   { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
   { id: 'emple', nome: 'emple.app', tipo: 'jsonld', sitemap: 'https://emple.app/sitemap.xml', enlace: '^/vacante/[^/?#]+-\\d+$', max: 80, max_novas: 25 },
   { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
-  { id: 'mipleo', nome: 'Mipleo', tipo: 'jsonld', listas: ['https://py.mipleo.com/ofertas-de-trabajo/', ...[2, 3, 4].map((n) => `https://py.mipleo.com/ofertas-de-trabajo?pag=${n}`)], enlace: '^(https://py\\.mipleo\\.com)?/ofertas-de-trabajo/oferta-de-trabajo-en-[^/]+/[^/]+-\\d+\\.html$', max: 20, max_novas: 15, minimo: true },
+  { id: 'mipleo', nome: 'Mipleo', tipo: 'jsonld', listas: ['https://py.mipleo.com/ofertas-de-trabajo/', ...[2, 3, 4].map((n) => `https://py.mipleo.com/ofertas-de-trabajo?pag=${n}`)], enlace: '^(https://py\\.mipleo\\.com)?/ofertas-de-trabajo/oferta-de-trabajo-en-(?!extranjero)[^/]+/[^/]+-\\d+\\.html$', max: 20, max_novas: 15, minimo: true },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
   // sitio de una empresa: {"tipo":"empresa","empresa":"Nombre","listas":["URL de la lista"],"enlace":"regex del camino","max_novas":12,"solo_paraguay":true si la empresa publica solo de Paraguay,"ciudad":"si el sitio no la dice","sede":"ciudad de la casa central"}
@@ -298,7 +301,7 @@ for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: val
 }
 
 if (SITIOS_IA && !SOLO_TEXTOS) {
-  const ENSAYO = { 21: { sede: 'Filadelfia' }, 96: { sede: 'Asunción' }, 258: { sede: 'Asunción' }, 98: { vacancias: 'https://jobs.citi.com/search-jobs/Paraguay' }, 165: { vacancias: 'https://careers.unilever.com/search-jobs/Paraguay' }, 160: { vacancias: 'https://apply.corteva.com/careers?location=Paraguay' }, 162: { vacancias: 'https://jobs.bayer.com/careers?location=Paraguay' } };
+  const ENSAYO = { 21: { sede: 'Filadelfia' }, 96: { sede: 'Asunción' }, 258: { sede: 'Asunción' }, 160: { vacancias: 'https://apply.corteva.com/careers?location=Paraguay' } };
   const filas = await q(`select * from empresas_sitios where lectura = any($1) and vacancias is not null order by revisado_em nulls first, id`, [ENSAIO && process.env.ROBO_SITIOS_CLAUDE === 'true' ? ['ia', 'claude'] : ['ia']]);
   for (const s of filas.map((f) => ({ ...f, ...(f.huella === undefined ? ENSAYO[f.id] : {}) }))) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
 }
@@ -430,7 +433,7 @@ for (let i = 0; i < porUbicar.length; i += 12) {
 
 // Sitios sin página de empleo conocida: por turnos, mira si ahora tienen una y, si muestra vacancias, pasa a leerla siempre.
 if (SITIOS_IA && !SOLO_TEXTOS && !ENSAIO) {
-  const turno = await q(`select * from empresas_sitios where lectura in ('pendiente', 'sin_pagina', 'formulario') and (revisado_em is null or revisado_em < now() - interval '30 days') order by revisado_em nulls first, id limit $1`, [MAX_REVISTOS]);
+  const turno = ia.parada('pagina') ? [] : await q(`select * from empresas_sitios where lectura in ('pendiente', 'sin_pagina', 'formulario') and (revisado_em is null or revisado_em < now() - interval '30 days') order by revisado_em nulls first, id limit $1`, [MAX_REVISTOS]);
   for (const s of turno) {
     let lectura = s.lectura, vacancias = s.vacancias, nota = s.nota, leidas = null;
     try {
@@ -442,7 +445,7 @@ if (SITIOS_IA && !SOLO_TEXTOS && !ENSAIO) {
         else { lectura = 'formulario'; nota = 'Tiene página de empleo, sin vacancias a la vista'; }
       }
     } catch (err) {
-      if (ia.uso.seguidas) break;   // sin IA no se decide nada: queda para la próxima
+      if (ia.uso.seguidas || ia.parada('pagina')) break;   // sin IA no se decide nada: queda para la próxima
       lectura = err.bloqueado || err.robots ? 'bloqueado' : lectura; nota = `No se pudo leer: ${err.message}`;
     }
     conta('sitios_revistos', leidas ? 'con_vacancias' : 'sin_vacancias');

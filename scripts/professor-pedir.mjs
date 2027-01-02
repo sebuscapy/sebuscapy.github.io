@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 const FN = (await readFile(new URL('../src/assets/js/config.js', import.meta.url), 'utf8')).match(/SUPABASE_URL: '([^']+)'/)?.[1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function profesor(q, { max = 60, pausa = 9000, pedir = fetch } = {}) {
-  const uso = { pedidos: 0, fallas: 0, seguidas: 0, modelos: {}, ultima: '' };
+  const uso = { pedidos: 0, fallas: 0, seguidas: 0, modelos: {}, ultima: '' }, seguidas = {};   // por tarea: las que usan otro modelo tienen otro cupo
+  const parada = (tarea) => uso.pedidos >= max || (seguidas[tarea] || 0) >= 3;
   async function preguntar(tarea, datos) {
-    if (uso.pedidos >= max || uso.seguidas >= 4) return null;
+    if (parada(tarea)) return null;
     for (let intento = 0; intento < 2; intento++) {
       const t0 = Date.now(); uso.pedidos++;
       let r;
@@ -17,12 +18,12 @@ export function profesor(q, { max = 60, pausa = 9000, pedir = fetch } = {}) {
       } catch (e) { r = { error: e.message }; }
       for (const m of r.modelos || []) uso.modelos[m] = (uso.modelos[m] || 0) + 1;
       await sleep(Math.max(0, pausa - (Date.now() - t0)));
-      if (!r.error) { uso.seguidas = 0; return r; }
+      if (!r.error) { uso.seguidas = 0; seguidas[tarea] = 0; return r; }
       uso.fallas++; uso.ultima = r.error;
       if (!intento && uso.pedidos < max) await sleep(pausa * 4);
     }
-    uso.seguidas++;
+    uso.seguidas++; seguidas[tarea] = (seguidas[tarea] || 0) + 1;
     return null;
   }
-  return { preguntar, uso };
+  return { preguntar, uso, parada };
 }
