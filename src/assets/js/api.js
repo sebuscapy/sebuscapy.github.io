@@ -569,7 +569,7 @@ export async function adminLinkedin() {
 }
 let demoCanal = { estado: 'desligado' };
 export async function adminCanais() {
-  if (DEMO) { const w = { ...demoCanal }; if (w.estado === 'pedido') demoCanal = { estado: 'codigo', codigo: 'ABCD1234' }; return { whatsapp: w, posts: [{ canal: 'telegram', em: new Date().toISOString(), n: 8, erro: null }] }; }
+  if (DEMO) { const w = { ...demoCanal }; if (w.estado === 'pedido') demoCanal = { estado: 'codigo', codigo: 'ABCD1234' }; return { whatsapp: w, agenda: [{ tipo: 'avulsa', em: new Date().toISOString() }], posts: [{ canal: 'telegram', em: new Date().toISOString(), n: 8, erro: null }] }; }
   const c = await sb();
   return must(await c.rpc('admin_canais'));
 }

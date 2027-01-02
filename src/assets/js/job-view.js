@@ -1,5 +1,6 @@
 // Presentación de una vacancia. Sin dependencias del navegador: también la usa scripts/build.mjs.
 import { salaryLabel } from './salary.js';
+import { canalesVacancia } from './canales.js';
 // Solo enlaces web o de correo: cualquier otro esquema (javascript:, data:…) se anula.
 export const safeHref = (u) => (/^(https?:\/\/|mailto:)/i.test(String(u ?? '').trim()) ? String(u).trim() : '#');
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,6 +271,7 @@ export function jobPageBody(j, root, rosette = '') {
     <div class="mia-barra" id="mia" data-title="${esc(j.title)}" data-empresa="${esc(company)}" data-lugar="${esc(jobPlace(j))}"><button class="btn btn-line btn-sm" type="button" data-mia="guardada" aria-pressed="false">${I('Guardar')}</button><button class="btn btn-line btn-sm" type="button" data-mia="postulada" aria-pressed="false">${I('Ya me postulé')}</button><a href="${root}mis-vacancias.html" data-i18n>Mis vacancias guardadas</a></div>
     ${!j.verified && j.source_name ? `<p class="muted" style="font-size:13px;margin:12px 0 0"><span data-i18n>Fuente</span>: ${j.source_url ? `<a href="${esc(safeHref(j.source_url))}" target="_blank" rel="noopener nofollow">${esc(j.source_name)}</a>` : esc(j.source_name)}</p>` : ''}
     ${!j.verified ? `<div class="retiro-box" style="margin:10px 0 0;font-size:13px;color:#5B6478"><span data-i18n>¿Esta vacancia es suya y prefiere que no la publiquemos?</span> <button type="button" id="abrir-retiro" style="background:none;border:0;padding:0;font:inherit;color:#0C6B7A;font-weight:700;text-decoration:underline;cursor:pointer" data-i18n>Solicitar el retiro</button><div id="retiro"></div></div>` : ''}
+    ${canalesVacancia()}
     <div style="margin-top:22px;padding-top:20px;border-top:1px solid #EEF1F7;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <span style="font-size:15px;font-weight:600;margin-right:4px" data-i18n>¿Conocés a alguien para este puesto?</span>
       <a class="btn btn-wa" id="compartir-wa" href="#" target="_blank" rel="noopener">${I('Compartir por WhatsApp')}</a>

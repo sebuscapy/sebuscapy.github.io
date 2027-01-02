@@ -55,13 +55,29 @@ const s = await conecta();
 if (s) {
   try {
     if (p.telefone) { await espera(8000); di({ ligado: true }); }
-    if (p.texto) {
-      const canal = await s.newsletterMetadata('invite', p.convite);
-      if (!canal?.id) throw new Error('canal não encontrado');
-      const m = await s.sendMessage(canal.id, p.imagem ? { image: { url: p.imagem }, caption: p.texto } : { text: p.texto });
-      if (!m?.key?.id) throw new Error('o WhatsApp não confirmou o post');
-      await espera(5000);
-      di({ enviado: true });
+    // Comunidad solo con el grupo de avisos: escribe el robô y los miembros no ven los números de los demás.
+    if (p.criarGrupo) {
+      const r = await s.query({ tag: 'iq', attrs: { type: 'set', xmlns: 'w:g2', to: '@g.us' }, content: [{ tag: 'create', attrs: { subject: p.criarGrupo.nome }, content: [
+        { tag: 'description', attrs: { id: String(Date.now()) }, content: [{ tag: 'body', attrs: {}, content: Buffer.from(p.criarGrupo.descricao) }] },
+        { tag: 'parent', attrs: { default_membership_approval_mode: 'request_required' } }] }] });
+      const id = r?.content?.find?.((x) => x.tag === 'group')?.attrs?.id;
+      if (!id) throw new Error('o WhatsApp não criou o grupo');
+      const mae = id.includes('@') ? id : `${id}@g.us`;
+      await espera(3000);
+      const avisos = (await s.communitySubgroups(mae)).find((x) => x.defaultSubgroup)?.id, convite = await s.communityInviteCode(mae);
+      if (!avisos || !convite) throw new Error('o grupo ficou incompleto');
+      di({ grupo: { id: avisos, mae, convite } });
+    }
+    // Un destino que falla no impide los otros.
+    for (const d of p.envios || []) {
+      try {
+        const para = d.convite ? (await s.newsletterMetadata('invite', d.convite))?.id : d.id;
+        if (!para) throw new Error('canal não encontrado');
+        const m = await s.sendMessage(para, { image: { url: p.imagem }, caption: p.texto });
+        if (!m?.key?.id) throw new Error('o WhatsApp não confirmou o post');
+        await espera(5000);
+        di({ [d.destino]: 'ok' });
+      } catch (e) { di({ [d.destino]: String(e?.message || 'erro').slice(0, 150) }); }
     }
   } catch (e) { di({ erro: String(e?.message || 'erro').slice(0, 150) }); }
   await saveCreds();

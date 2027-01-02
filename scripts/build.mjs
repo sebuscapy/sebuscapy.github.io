@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { jobPageBody, jobJsonLd, esc, SIN_CIUDAD, titleWithPlace, jobText, hasFullDescription, soloRemota, companyPageBody, companySlug, hasCompanyPage, MIN_PAGINA, parecidas, parecidasBody } from '../src/assets/js/job-view.js';
+import { canalesPortada, canalesInvitacion } from '../src/assets/js/canales.js';
 import { mercadoBody } from '../src/assets/js/mercado-view.js';
 import { paginasTrabajo, tituloTrabajo, descripcionTrabajo, trabajoBody, indiceTrabajoBody, migasLd } from '../src/assets/js/trabajo-view.js';
 import { renderOgImages } from './og.mjs';
@@ -40,7 +41,7 @@ function fill(html, root) {
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE)
-    .replaceAll('{{canales}}', CANAIS)
+    .replaceAll('{{canales}}', CANAIS).replace('{{canales_portada}}', canalesPortada).replace('{{canales_invitacion}}', canalesInvitacion)
     .replaceAll('{{year}}', new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'America/Asuncion' }).format(new Date()));
 }
 

@@ -1,11 +1,15 @@
-# Resumen de vacancias nuevas en los canales de Telegram y WhatsApp, y conexión de WhatsApp pedida en el panel.
-# Lo dispara la base (pg_cron «github-canais»): 9h50, 14h50 y 17h50 de Paraguay.
+# Vacancias en los canales de Telegram y WhatsApp, y conexión de WhatsApp pedida en el panel.
+# Lo dispara la base (agendador.canal_tick): resúmenes a las 9h50, 14h50 y 17h50, y cinco vacancias sueltas en horarios sorteados entre las 6h y las 22h de Paraguay.
 name: Canales
 on:
   workflow_dispatch:
     inputs:
       ensaio:
         description: 'Ensayo: muestra los textos en el registro, sin enviar nada'
+        type: boolean
+        default: false
+      grupo:
+        description: 'Crear el grupo de WhatsApp (una sola vez), sin publicar nada'
         type: boolean
         default: false
 permissions:
@@ -32,5 +36,6 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CANAIS_GRUPO: ${{ inputs.grupo && 'true' || 'false' }}
           CANAIS_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
         run: node scripts/canais.mjs

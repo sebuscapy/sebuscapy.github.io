@@ -489,8 +489,15 @@ const titulo = (t) => { secao = t; };
   await p.context().close();
 
   titulo('Canais');
+  p = await nova({ viewport: { width: 320, height: 800 } }); await p.goto(`${BASE}/?demo&lang=es`); await p.waitForTimeout(800);
+  ok('Página inicial convida para os dois canais, em dois lugares', (await p.locator('main a[href*="whatsapp.com/channel/"]:visible').count()) === 2 && (await p.locator('main a[href="https://t.me/sebuscapy"]:visible').count()) === 2 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.locator('#recientes a').first().click(); await p.waitForTimeout(900);
+  ok('Toda vaga tem os botões dos canais', (await p.locator('#canales a:visible').count()) === 2 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.goto(`${BASE}/?demo&lang=pt`); await p.waitForTimeout(800);
+  ok('Convite também em português', /Deixe a próxima vaga chegar[^]*Seguir no WhatsApp[^]*Seguir no Telegram/.test(await p.textContent('#canales')));
+  await p.context().close();
   p = await nova({ viewport: { width: 390, height: 844 } }); await p.goto(`${BASE}/admin/?demo#canal`); await p.waitForTimeout(1500);
-  ok('Mostra os dois canais e o último post', /Telegram[^]*WhatsApp[^]*Ainda não conectado[^]*8 vagas/.test(await p.textContent('#canal-corpo')));
+  ok('Mostra os dois canais e o último post', /Telegram[^]*WhatsApp[^]*Ainda não conectado[^]*Próximos posts de hoje[^]*\(1 vaga\)[^]*8 vagas/.test(await p.textContent('#canal-corpo')));
   await p.fill('[name=telefone]', '595981000000'); await p.click('[data-canal-form] button'); await p.waitForTimeout(700);
   ok('Avisa que está gerando o código', /Gerando o código/.test(await p.textContent('#canal-corpo')));
   await p.waitForTimeout(5500);

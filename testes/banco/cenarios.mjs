@@ -759,6 +759,11 @@ ok('Visitante e empresa não veem nem conectam os canais', !!(await como(anon, '
 ok('Número sem código do país não passa', !!(await como(SUPER, `select admin_canal_conectar('0981 000')`)).erro);
 r = await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`);
 ok('Equipe pede a conexão do WhatsApp', !r.erro && (await como(SUPER, 'select admin_canais() x')).rows[0].x.whatsapp.estado === 'pedido', r.erro);
+await sys(`select agendador.canal_sortear('2027-02-01'); `); await sys(`select agendador.canal_sortear('2027-02-01')`);
+r = await um(null, `select count(*) filter (where tipo = 'avulsa')::int a, count(*) filter (where tipo = 'resumo')::int b, min((em at time zone 'UTC' - interval '3 hours')::time) >= '06:00' and max((em at time zone 'UTC' - interval '3 hours')::time) <= '21:45' c,
+  (select min(d) from (select em - lag(em) over (order by em) d from agendador.canal_agenda where dia = '2027-02-01') x) >= interval '10 minutes' d from agendador.canal_agenda where dia = '2027-02-01'`);
+ok('Cada dia sorteia 5 vagas avulsas e 3 resumos, entre 6h e 22h', r.a === 5 && r.b === 3 && r.c && r.d, JSON.stringify(r));
+ok('Ninguém de fora mexe na agenda dos canais', !!(await como(SUPER, 'select agendador.canal_tick()')).erro && !!(await como(anon, 'select * from agendador.canal_agenda')).erro);
 ok('Não pede duas vezes seguidas', !!(await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`)).erro);
 
 await sys(`update robo_execucoes set fim = now() where fim is null`);

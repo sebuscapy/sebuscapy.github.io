@@ -1,6 +1,6 @@
 // Uso: node testes/canal-post.mjs
 globalThis.location = { hostname: 'x', search: '' };
-const { elegir, textoWhatsapp, textoTelegram } = await import('../src/assets/js/canal-post.js');
+const { elegir, textoWhatsapp, textoTelegram, sortear, avulsaWhatsapp, avulsaTelegram } = await import('../src/assets/js/canal-post.js');
 let falhas = 0; const ok = (n, c) => { console.log(`  ${c ? 'OK   ' : 'FALHA'} ${n}`); if (!c) falhas++; };
 const v = (id, city, company_name, modality = 'presencial') => ({ id, slug: `s-${id}`, title: `Cargo *${id}*`, city, company_name, modality, source: 'daily' });
 const l = [v(1, 'Asunción', 'A', 'remoto'), v(2, 'Asunción', 'B'), v(3, 'Asunción', 'C'), v(4, 'Luque', 'D'), v(5, 'Luque', 'b ')];
@@ -12,4 +12,12 @@ const t = textoWhatsapp(e, 'https://x/');
 ok('Link próprio, com a origem', t.includes('https://x/vacancia/s-2/?utm_source=whatsapp') && t.includes('*Cargo 2*') && t.includes('\nRemoto · A\n'));
 const g = textoTelegram(Array.from({ length: 12 }, (_, i) => ({ ...v(i, 'Asunción', `Empresa <${i}> & Cía`), title: 'Cargo con un nombre bastante largo para probar el límite de letras' })), 'https://x/');
 ok('Telegram: cabe no limite e escapa os sinais', g.vagas.length < 12 && g.vagas.length > 3 && g.texto.includes('&lt;0&gt; &amp; Cía') && !g.texto.includes('<0>'));
+const usadas = [v(2, 'Asunción', 'B')];
+ok('Sorteio evita a empresa e a cidade das últimas', [0.31, 0.5, 0.99].every((x) => sortear(l, usadas, () => x).id === 4));
+ok('Sorteio repete só quando não há outra opção', sortear([v(2, 'Asunción', 'B')], usadas, () => 0.5).id === 2 && sortear([], []) === null);
+let remotas = 0; for (let i = 0; i < 2000; i++) if (sortear(l).modality === 'remoto') remotas++;
+ok('Cerca de 3 em cada 10 são remotas', remotas > 450 && remotas < 750);
+const uma = { ...v(7, 'Luque', 'Cía <X> & *Y*'), salary: 'Gs. 3.500.000', wants_portuguese: true };
+ok('Vaga avulsa no WhatsApp: dados, link e o outro canal', /^💼 \*Cargo 7\*\n\n🏢 Cía <X> & Y\n📍 Luque · Presencial\n💰 [^\n]+\n🗣/.test(avulsaWhatsapp(uma, 'https://x/', 'https://t.me/y')) && avulsaWhatsapp(uma, 'https://x/', 'https://t.me/y').includes('https://x/vacancia/s-7/?utm_source=whatsapp') && avulsaWhatsapp(uma, 'https://x/', 'https://t.me/y').endsWith('https://t.me/y'));
+ok('Vaga avulsa no Telegram escapa os sinais e não mostra a confidencial', avulsaTelegram(uma, 'https://x').includes('&lt;X&gt; &amp;') && !avulsaTelegram({ ...uma, confidential: true }, 'https://x').includes('Cía'));
 process.exit(falhas ? 1 : 0);

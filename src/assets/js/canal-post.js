@@ -1,5 +1,6 @@
 // Resumen para los canales de WhatsApp y Telegram. Sin dependencias del navegador: se prueba con node.
-import { soloRemota, placeName } from './job-view.js';
+import { soloRemota, placeName, MODALITY } from './job-view.js';
+import { salaryLabel } from './salary.js';
 import { FRASE } from './linkedin-post.js';
 
 export const MAX_CANAL = 8;
@@ -38,3 +39,22 @@ export function textoTelegram(vagas, site) {
   while (visible(t) > 1000 && l.length > 1) { l = l.slice(0, -1); t = arma(l); }
   return { texto: t, vagas: l };
 }
+
+// Una vacancia al azar. Evita la empresa y la ciudad de las últimas y, de cada diez, unas siete no son remotas.
+export function sortear(vagas, ultimas = [], azar = Math.random) {
+  const empresa = (v) => (v.confidential ? '' : v.company_name || '').toLowerCase().trim(), lugarDe = (v) => (soloRemota(v) ? 'remoto' : v.city);
+  const es = new Set(ultimas.map(empresa).filter(Boolean)), ls = new Set(ultimas.map(lugarDe));
+  const remota = azar() < 0.3;
+  const filtros = [(v) => !es.has(empresa(v)) && !ls.has(lugarDe(v)) && soloRemota(v) === remota, (v) => !es.has(empresa(v)) && soloRemota(v) === remota, (v) => !es.has(empresa(v)), () => true];
+  for (const f of filtros) { const l = vagas.filter(f); if (l.length) return l[Math.min(l.length - 1, Math.floor(azar() * l.length))]; }
+  return null;
+}
+const datos = (v) => [
+  v.confidential || !v.company_name ? '' : `🏢 ${v.company_name}`,
+  `📍 ${[lugar(v), soloRemota(v) ? '' : MODALITY[v.modality]].filter(Boolean).join(' · ')}`,
+  v.salary ? `💰 ${salaryLabel(v.salary, (x) => x)}` : '',
+  v.wants_portuguese ? '🗣 Se valora hablar portugués' : '',
+].filter(Boolean);
+const GRATIS = 'Postularte es gratis. Nunca pagues por conseguir un empleo.';
+export const avulsaWhatsapp = (v, site, outro) => [`💼 *${wa(v.title)}*`, '', ...datos(v).map(wa), '', `👉 Detalles y cómo postularte: ${enlace(v, site.replace(/\/$/, ''), 'whatsapp')}`, '', GRATIS, ...(outro ? [`También en Telegram: ${outro}`] : [])].join('\n');
+export const avulsaTelegram = (v, site) => [`💼 <b><a href="${enlace(v, site.replace(/\/$/, ''), 'telegram')}">${html(v.title)}</a></b>`, '', ...datos(v).map(html), '', GRATIS].join('\n');
