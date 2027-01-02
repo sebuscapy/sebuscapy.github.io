@@ -231,7 +231,7 @@ async function* sitioEmpresa(fonte) {
 // Página de empleo sin datos ordenados: la IA dice qué vacancias abiertas hay (con controles y segunda lectura, en professor-ia).
 // Si la página no cambió desde la última vez, vale lo que ya se leyó y no se gasta cupo.
 const HOY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' });
-const esParaguay = (s) => s.solo_paraguay ?? (/\.py$/.test(new URL(s.vacancias).hostname) || /paraguay/i.test(s.vacancias) || [197, 258].includes(s.id));
+const esParaguay = (s) => s.solo_paraguay ?? (/\.py$/.test(new URL(s.vacancias).hostname) || /paraguay/i.test(s.vacancias));
 const ranura = (t) => norm(t).replace(/ /g, '-').slice(0, 80);
 async function leerConIA(s) {
   const pag = await leerSitio(s.vacancias, baixar), h = huella(pag.texto);
@@ -301,9 +301,8 @@ for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: val
 }
 
 if (SITIOS_IA && !SOLO_TEXTOS) {
-  const ENSAYO = { 21: { sede: 'Filadelfia' }, 96: { sede: 'Asunción' }, 258: { sede: 'Asunción' }, 160: { vacancias: 'https://apply.corteva.com/careers?location=Paraguay' } };
   const filas = await q(`select * from empresas_sitios where lectura = any($1) and vacancias is not null order by revisado_em nulls first, id`, [ENSAIO && process.env.ROBO_SITIOS_CLAUDE === 'true' ? ['ia', 'claude'] : ['ia']]);
-  for (const s of filas.map((f) => ({ ...f, ...(f.huella === undefined ? ENSAYO[f.id] : {}) }))) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
+  for (const s of filas) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
 }
 
 // ---------------------------------------------------------------- interpretar
