@@ -4,6 +4,7 @@
 //   sbpy_preferencias  con permiso idioma y ciudad
 //   sbpy_visitas       con permiso fecha de la primera y de la última visita; nunca un identificador
 // La llave de la sesión NO va en una cookie: viajaría con cada página al hospedaje del sitio. Queda en el navegador (api.js).
+import { CONFIG } from './config.js';
 const VERSION = '1', DIAS = 180;   // si cambia para qué se usan, subir VERSION: el aviso vuelve a preguntar
 
 export function leer(nombre) {
@@ -42,18 +43,39 @@ export function recordarPreferencias(cambios) {
 }
 
 // ---------- sesión ----------
-const CORTA = 'sbpy-sesion-corta';
+// Dos sesiones separadas en el navegador: la de las empresas y la del equipo (/admin/). Ninguna página lee la otra.
+// Es solo orden: lo que protege los datos es el rol de la cuenta y el código del celular, que se controlan en la base.
+const AREAS = { empresa: { llave: `sb-${new URL(CONFIG.SUPABASE_URL || 'https://demo.local').hostname.split('.')[0]}-auth-token`, corta: 'sbpy-sesion-corta' }, equipo: { llave: 'sbpy-equipo-auth-token', corta: 'sbpy-equipo-corta' } };
+const AQUI = /^\/admin(\/|$)/.test(location.pathname) ? AREAS.equipo : AREAS.empresa;
+export const LLAVE_SESION = AQUI.llave;
+const abierta = (a) => { try { return !!JSON.parse(localStorage.getItem(a.llave) || 'null')?.refresh_token; } catch { return false; } };
+export const sesionEmpresa = () => abierta(AREAS.empresa);
+export const sesionEquipo = () => abierta(AREAS.equipo);   // para no contar las visitas del equipo
+
+const quitar = (a) => Object.keys(localStorage).filter((k) => k.startsWith(a.llave) || k === a.corta).forEach((k) => localStorage.removeItem(k));
+// La cookie es una sola: se borra cuando ninguna de las dos sesiones la necesita.
+const soltarCookie = () => { if (!Object.values(AREAS).some((a) => localStorage.getItem(a.corta))) borrar('sbpy_sesion'); };
 export function borrarSesion() {
-  try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem(CORTA); } catch { /* sin acceso al almacenamiento */ }
-  borrar('sbpy_sesion');
+  try { quitar(AQUI); soltarCookie(); } catch { /* sin acceso al almacenamiento */ }
 }
 // Al ingresar. Sin «mantener», la sesión vale mientras exista la cookie, que el navegador borra al cerrarse.
 export function mantenerSesion(si) {
   try {
-    if (si) { localStorage.removeItem(CORTA); borrar('sbpy_sesion'); return; }
+    if (si) { localStorage.removeItem(AQUI.corta); soltarCookie(); return; }
     poner('sbpy_sesion', '1');
-    localStorage.setItem(CORTA, '1');
+    localStorage.setItem(AQUI.corta, '1');
   } catch { /* sin acceso al almacenamiento */ }
 }
-// Antes de usar la sesión guardada: si era solo para aquella vez y el navegador se cerró, se termina.
-try { if (localStorage.getItem(CORTA) && !leer('sbpy_sesion')) borrarSesion(); } catch { /* sin acceso al almacenamiento */ }
+try {
+  // Antes las dos sesiones usaban la misma llave: la del equipo pasa a la suya, sin pedir que ingrese de nuevo.
+  if (localStorage.getItem('sebuscapy-admin') === '1' && abierta(AREAS.empresa)) {
+    if (!abierta(AREAS.equipo)) {
+      localStorage.setItem(AREAS.equipo.llave, localStorage.getItem(AREAS.empresa.llave));
+      if (localStorage.getItem(AREAS.empresa.corta)) localStorage.setItem(AREAS.equipo.corta, '1');
+    }
+    quitar(AREAS.empresa);
+  }
+  localStorage.removeItem('sebuscapy-admin');
+  // Antes de usar una sesión guardada: si era solo para aquella vez y el navegador se cerró, se termina.
+  if (!leer('sbpy_sesion')) Object.values(AREAS).filter((a) => localStorage.getItem(a.corta)).forEach(quitar);
+} catch { /* sin acceso al almacenamiento */ }

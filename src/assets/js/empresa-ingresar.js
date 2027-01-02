@@ -1,6 +1,6 @@
 import './noframe.js';
 import { boot, loggedIn } from './app.js';
-import { signIn, resetPassword, updatePassword, session } from './api.js';
+import { signIn, resetPassword, updatePassword, session, signOut, myCompany, staffMembership } from './api.js';
 import { mantenerSesion } from './cookies.js';
 import { mountCaptcha } from './captcha.js';
 import { t } from './i18n.js';
@@ -23,6 +23,8 @@ const sinVerificar = () => {
 
 if (new URLSearchParams(location.search).has('nueva') || location.hash.includes('type=recovery')) {
   f.hidden = true; $('#nueva').hidden = false;
+} else if (new URLSearchParams(location.search).get('cuenta') === 'otra') {
+  say('#msg', 'alert-err', t('Esta cuenta no es de una empresa. Ingresá con el correo de tu empresa o creá una cuenta.'));
 } else if (loggedIn() && !new URLSearchParams(location.search).has('expirada')) {
   location.replace('panel.html');
 }
@@ -56,6 +58,9 @@ $('#nueva').addEventListener('submit', async (e) => {
   const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   const mala = await vazada(p); if (btn) btn.disabled = false;
   if (mala) { say('#msg2', 'alert-err', t(AVISO_VAZADA)); e.target.password.focus(); return; }
-  try { await session(); await updatePassword(p); location.href = 'panel.html'; }
+  try {
+    if (await session() && !(await myCompany()) && await staffMembership()) { await signOut(); location.replace('ingresar.html?cuenta=otra'); return; }
+    await updatePassword(p); location.href = 'panel.html';
+  }
   catch { say('#msg2', 'alert-err', t('El enlace venció. Pedí uno nuevo desde «Olvidé mi contraseña».')); }
 });

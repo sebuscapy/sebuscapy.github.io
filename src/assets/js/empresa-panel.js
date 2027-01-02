@@ -1,6 +1,6 @@
 import './noframe.js';
 import { boot } from './app.js';
-import { mfaState, session, isAdmin, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, deleteMyJob, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
+import { session, staffMembership, myCompany, myJobs, saveJob, setMyJobStatus, answerHire, deleteMyJob, exportData, deleteAccount, signOut, flagWords, myAppeals, sendAppeal, jobStats } from './api.js';
 import { AREAS, companyUrl, waNumber } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { openStats } from './stats.js';
@@ -38,7 +38,8 @@ function appealState(jobId) {
 
 async function load() {
   company = await myCompany();
-  if (!company && ((await mfaState()).askCode || await isAdmin())) { location.replace('../admin/'); return; }
+  // Una cuenta del equipo no usa esta entrada: se cierra la sesión, sin llevarla al otro panel.
+  if (!company && await staffMembership()) { await signOut(); location.replace('ingresar.html?cuenta=otra'); return; }
   if (!company) { $('#estado').innerHTML = `<div class="alert alert-warn">${esc(t('Tu cuenta no tiene empresa asociada. Escribinos para revisarlo.'))}</div>`; return; }
   $('#empresa-nombre').textContent = company.name;
   [jobs, appeals] = await Promise.all([myJobs(), myAppeals()]);

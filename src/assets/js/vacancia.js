@@ -1,5 +1,6 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
+import { sesionEquipo } from './cookies.js';
 import { getJob, listJobs, vacanciaCerrada, report, requestTakedown, track } from './api.js';
 import { cityLabel, jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
@@ -73,7 +74,7 @@ async function ensureRendered() {
 // Cada persona cuenta una vez por día en este navegador (con una marca local, sin identificadores).
 // No cuentan quien tiene la sesión abierta (empresa o administrador) ni los robots de buscadores.
 function countOnce(kind, jobId) {
-  if (loggedIn() || /bot|crawl|spider|lighthouse/i.test(navigator.userAgent)) return;
+  if (loggedIn() || sesionEquipo() || /bot|crawl|spider|lighthouse/i.test(navigator.userAgent)) return;
   const key = `sbpy-${kind}-${jobId}`, today = new Date().toISOString().slice(0, 10);
   if (storage(key) === today) return;
   storage(key, today);

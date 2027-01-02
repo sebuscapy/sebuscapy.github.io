@@ -1,6 +1,6 @@
 // Acceso a datos: Supabase en producción, datos de ejemplo en modo demostración.
 import { CONFIG, DEMO } from './config.js';
-import { borrarSesion } from './cookies.js';
+import { borrarSesion, LLAVE_SESION } from './cookies.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
 import { conPalabra, palabras } from './busca.js';
@@ -13,7 +13,7 @@ let _sbP = null;
 export function sb() {
   if (DEMO) return Promise.resolve(null);
   return (_sbP ??= import('./vendor/supabase-js.js') /* la arma scripts/build.mjs */
-    .then(({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } })));
+    .then(({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: LLAVE_SESION } })));
 }
 const must = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -197,10 +197,11 @@ export async function signIn(email, password, captchaToken) {
   must(await c.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken || undefined } }));
   return true;
 }
-export async function resetPassword(email, captchaToken) {
+// El enlace del correo vuelve a la entrada que corresponde: la de empresas o, para el equipo, la del panel.
+export async function resetPassword(email, captchaToken, pagina = 'empresa/ingresar.html') {
   if (DEMO) return true;
   const c = await sb();
-  must(await c.auth.resetPasswordForEmail(email, { redirectTo: new URL('empresa/ingresar.html?nueva=1', document.baseURI).href, captchaToken: captchaToken || undefined }));
+  must(await c.auth.resetPasswordForEmail(email, { redirectTo: new URL(`${pagina}?nueva=1`, document.baseURI).href, captchaToken: captchaToken || undefined }));
   return true;
 }
 export async function updatePassword(password) {
@@ -334,12 +335,12 @@ export async function myRole() {
   if (!error) return data || null;
   return (await isAdmin()) ? 'superadmin' : null;
 }
-// Pessoa da equipe que ainda não ativou o código do celular (o papel só vale depois do código).
+// A conta é da equipe? Vale também antes do código do celular (o papel só vale depois do código).
+// Se a consulta falhar, dá erro: «não sei» nunca pode virar «não é da equipe».
 export async function staffMembership() {
   if (DEMO) return null;
   const c = await sb();
-  const { data } = await c.rpc('my_staff_membership');
-  return data || null;
+  return must(await c.rpc('my_staff_membership')) || null;
 }
 // Avisos por e-mail da própria pessoa da equipe (painel > Sistema).
 export async function myEmailNotices() {
@@ -396,7 +397,7 @@ export async function staffRemove(userId, email) {
   must(await c.rpc('staff_remove', { p_user: userId || null, p_email: email || null }));
 }
 // Link para a pessoa escolher outra senha (o e-mail sai do Supabase, como no «Olvidé mi contraseña»).
-export const adminSendReset = (email, captchaToken) => resetPassword(email, captchaToken);
+export const adminSendReset = (email, captchaToken, equipe) => resetPassword(email, captchaToken, equipe ? 'admin/' : undefined);
 export async function adminCompanies(status = 'pending') {
   if (DEMO) return demoState().pendingCompanies;
   const c = await sb();

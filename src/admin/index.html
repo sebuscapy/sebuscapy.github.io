@@ -44,6 +44,12 @@
         <span class="row" style="gap:10px"><button type="button" class="btn btn-line btn-sm" id="b-esqueci">Esqueci a senha</button><button type="button" class="btn btn-line btn-sm" id="b-convite">Primeiro acesso (recebi convite)</button></span>
         <p class="muted" id="t-convite" hidden style="font-size:13px">Use o mesmo e-mail do convite e escolha uma senha (8 caracteres ou mais). Você recebe um e-mail para confirmar; depois de confirmar, entre aqui normalmente.</p></form>
     </div>
+    <div id="nova-senha" hidden class="card" style="max-width:420px">
+      <form class="form" id="f-nova" novalidate><h1 style="font-size:26px">Escolha uma senha nova</h1>
+        <label class="f">Senha nova<input class="input" name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+        <p class="muted" style="font-size:13px">8 caracteres ou mais, com letras e números.</p>
+        <div id="m-nova" role="alert"></div><button class="btn btn-dark">Salvar senha</button></form>
+    </div>
     <div id="mfa" hidden class="card" style="max-width:420px">
       <form class="form" id="f-mfa"><h1 style="font-size:26px">Código do celular</h1>
         <div id="mfa-novo" hidden style="display:flex;flex-direction:column;gap:10px">
