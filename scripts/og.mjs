@@ -1,13 +1,11 @@
 // Imagen de vista previa (1200x630) para cuando alguien comparte una vacancia por WhatsApp
-import { soloRemota } from '../src/assets/js/job-view.js';
+import { vacanciaApaisada, resumenApaisado, RESUMENES } from './arte.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const DOCS = { acepta_extranjeros: 'Acepta extranjeros', ayuda_tramites: 'Ayuda con trámites', cedula_py: 'Pide cédula paraguaya' };
-const MOD = { presencial: 'Presencial', hibrido: 'Híbrido', remoto: 'Remoto' };
 
 function wrap(text, max) {
   const words = text.split(/\s+/); const lines = []; let cur = '';
@@ -17,6 +15,7 @@ function wrap(text, max) {
   return lines;
 }
 
+// Imagen fija de la marca: la página inicial y las páginas sin vacancia. Las de cada vacancia salen de arte.mjs, con tonos y dibujos variados.
 export function ogSvg({ title, chips = [], rosette, footer = 'Se Busca PY' }) {
   const size = title.length > 46 ? 56 : title.length > 28 ? 64 : 72;
   const lines = wrap(title, Math.floor(760 / (size * 0.52)));
@@ -48,11 +47,11 @@ export async function renderOgImages(jobs, OUT) {
   await writeFile(join(OUT, 'assets/img/og-default.png'), render(ogSvg({ title: 'Trabajo en todo el Paraguay', chips: ['263 ciudades', 'Gratis', 'ES / PT'], rosette })));
   // Imagem dos posts de resumo do LinkedIn (várias vagas num post só).
   await writeFile(join(OUT, 'assets/img/og-resumo.png'), render(ogSvg({ title: 'Nuevas vacancias en Paraguay', chips: ['Todo el país', 'Gratis'], rosette })));
+  for (let n = 1; n <= RESUMENES; n++) await writeFile(join(OUT, `assets/img/og-resumo-${n}.png`), render(resumenApaisado(n)));
   const map = {};
   for (const j of jobs) {
-    const chips = [soloRemota(j) ? '' : j.city === 'Ciudad no informada' ? 'Paraguay' : j.city, MOD[j.modality], DOCS[j.documents]].filter(Boolean).slice(0, 3);
     const file = `assets/img/og/${j.slug}.png`;
-    await writeFile(join(OUT, file), render(ogSvg({ title: j.title, chips, rosette })));
+    await writeFile(join(OUT, file), render(vacanciaApaisada(j)));
     map[j.slug] = file;
   }
   return map;

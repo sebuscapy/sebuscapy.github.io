@@ -7,13 +7,13 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { elegir, textoWhatsapp, textoTelegram, sortear, avulsaWhatsapp, avulsaTelegram } from '../src/assets/js/canal-post.js';
+import { resumenDeTurno, tonoDe } from './arte.mjs';
 import { avisarEquipe } from './avisa-equipe.mjs';
 
 const cfg = await readFile(process.env.CONFIG_JS || new URL('../src/assets/js/config.js', import.meta.url), 'utf8');
 const pick = (k) => (cfg.match(new RegExp(`${k}:\\s*'([^']*)'`)) || [])[1] || '';
 const SITE = pick('SITE_URL'), WA = pick('WHATSAPP_CANAL'), TG = pick('TELEGRAM_CANAL');
 const TOKEN = (process.env.TELEGRAM_TOKEN || '').trim(), ENSAIO = process.env.CANAIS_ENSAIO === 'true';
-const IMAGEM = `${SITE}/assets/img/og-resumo.png`;
 const url = process.env.SUPABASE_DB_URL || '';
 const db = new pg.Client({ connectionString: url, ssl: /localhost/.test(url) ? false : { rejectUnauthorized: false } });
 await db.connect();
@@ -80,6 +80,7 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
   if (!tipos.length) console.log('No hay nada en la agenda para este horario.');
   const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;
   const noAr = (v) => existe(`${SITE}/vacancia/${encodeURIComponent(v.slug)}/`);   // el sitio se reconstruye cada 30 minutos
+  const girada = `${SITE}/assets/img/og-resumo-${resumenDeTurno()}.png`, IMAGEM = (await existe(girada)) ? girada : `${SITE}/assets/img/og-resumo.png`;   // cada resumen sale con otra imagen
   const COLUNAS = 'id, slug, title, city, modality, company_name, confidential, source, salary, wants_portuguese';
   const novas = (canal) => q(`select ${COLUNAS} from public_jobs j
     where published_at between now() - interval '26 hours' and now() - interval '20 minutes' and not exists (select 1 from canal_posts c where c.canal = $1 and c.erro is null and j.id = any (c.vagas))
@@ -133,6 +134,8 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
       where published_at between now() - interval '15 days' and now() - interval '20 minutes' and expires_at > now() + interval '1 day'
         and not exists (select 1 from canal_posts c where c.tipo = 'avulsa' and c.erro is null and c.em > now() - interval '30 days' and j.id = any (c.vagas))`);
     if (lista.some((v) => !v.saiu)) lista = lista.filter((v) => !v.saiu);
+    const tonos = new Set(ultimas.map((x) => tonoDe(x.slug)));   // que no salgan seguidas del mismo color
+    if (lista.some((x) => !tonos.has(tonoDe(x.slug)))) lista = lista.filter((x) => !tonos.has(tonoDe(x.slug)));
     let v = null;
     for (let i = 0; i < 6 && lista.length; i++) { const x = sortear(lista, ultimas); if (await noAr(x)) { v = x; break; } lista = lista.filter((y) => y !== x); }
     if (!v) console.log('Suelta: nada para publicar.');

@@ -21,6 +21,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { canPost, linkedinPost, FRASE, RETIRO_VARIAS } from '../src/assets/js/linkedin-post.js';
+import { resumenDeTurno, tonoDe } from './arte.mjs';
 import { titleWithPlace, soloRemota, placeName } from '../src/assets/js/job-view.js';
 
 // config.js é para o navegador (usa `location`), então aqui só se leem os valores públicos do texto.
@@ -126,11 +127,20 @@ async function lote() {
   }
 }
 
+// Cada resumo sai com uma imagem diferente da dos canais (o site gera 24). Se ela ainda não estiver no ar, vale a fixa.
+async function imagemResumo() {
+  const u = `${base}/assets/img/og-resumo-${resumenDeTurno(12)}.png`;
+  return (await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok ? u : `${base}/assets/img/og-resumo.png`;
+}
+
 async function individual() {
   // Conta só os posts individuais do dia no Paraguai (as vagas que saíram em resumo não contam).
   // Contar 24 horas corridas fazia um horário ser pulado quando o post de ontem tinha saído uns segundos mais tarde.
   const hoje = Object.values(estado.publicadas).filter((p) => !p.resumo && p.em && local(p.em).slice(0, 10) === HOJE).length;
   const devidas = todas.filter((j) => agora - new Date(j.published_at).getTime() >= ESPERA_MIN * 60e3 && agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3);
+  // Entre as vagas no ponto, primeiro as de cor diferente da dos últimos posts.
+  const tons = new Set(Object.values(estado.publicadas).filter((p) => !p.resumo && p.em && p.slug).sort((a, b) => b.em.localeCompare(a.em)).slice(0, 3).map((p) => tonoDe(p.slug)));
+  devidas.sort((a, b) => tons.has(tonoDe(a.slug)) - tons.has(tonoDe(b.slug)));
   const cota = Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje));
   const vez = ENSAIO ? devidas.slice(0, cota) : devidas.slice(0, cota ? cota + 5 : 0);   // folga para pular vagas sem imagem
   console.log(`${devidas.length} vaga(s) no ponto; hoje já foram ${hoje}; esta execução: até ${cota}${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.`);
@@ -170,7 +180,7 @@ async function resumo() {
   console.log(`Resumo ${chave}: ${naJanela.length} vaga(s) pendente(s), ${incluidas.length} no post${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${texto}\n`);
   if (ENSAIO) process.exit(0);
   try {
-    const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, `${base}/assets/img/og-resumo.png`);
+    const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, await imagemResumo());
     const em = new Date().toISOString();
     for (const j of incluidas) estado.publicadas[j.id] = { em, urn, slug: j.slug, resumo: chave };
     estado.resumos[chave] = { em, urn, vagas: incluidas.length };
@@ -194,7 +204,7 @@ async function resumoAgora() {
     console.log(`Resumo ${chave}: ${incluidas.length} vaga(s)${ENSAIO ? ' (ENSAIO, nada é enviado)' : ''}.\n\n${texto}\n`);
     if (!ENSAIO) {
       try {
-        const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, `${base}/assets/img/og-resumo.png`);
+        const urn = await postar({ id: `resumo-${chave}`, slug: `resumo-${chave}`, title: 'Nuevas vacancias en Paraguay', city: 'Paraguay', link: `${base}/vacancias.html?utm_source=linkedin` }, texto, await imagemResumo());
         const em = new Date().toISOString();
         for (const j of incluidas) estado.publicadas[j.id] = { em, urn, slug: j.slug, resumo: chave };
         estado.resumos[chave] = { em, urn, vagas: incluidas.length };
