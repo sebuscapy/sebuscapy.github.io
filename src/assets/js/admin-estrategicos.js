@@ -1,11 +1,18 @@
 // Relatórios estratégicos do painel: 5 frentes e 50 relatórios. Regra única: só número medido.
 // O que ainda não existe aparece como «falta medir», com o que é preciso para medir; premissas aparecem como premissas.
-import { adminEstrategico, adminPremissas, adminCaso, adminCasoApagar } from './api.js';
+import { adminEstrategico, adminMedidas, adminPremissas, adminCaso, adminCasoApagar } from './api.js';
 import { loadCities } from './cities.js';
 import { num, pct, soma, barras, tabela as tabelaBase, ficha, celula, dataBR, ORIGEM, COR, METAS, nomePagina } from './admin-resultados.js';
 import { $, $$, esc, toast } from './lib.js';
 import PT from './pt.js';
 import { iniciaDados, fechaDados } from './admin-relatorios-dados.js';
+import { CATALOGO } from '../../../reports/catalogo.js';
+import { analisar } from '../../../reports/insightsEngine/motor.js';
+import { paraHTML } from '../../../reports/templates/html.js';
+import { paraMarkdown } from '../../../reports/templates/markdown.js';
+import { ROTULOS } from '../../../reports/templates/textos.js';
+import { IDIOMAS, formato } from '../../../reports/templates/formato.js';
+import { ES, traduzAnexo, capaES, areaDe, compDe } from './admin-relatorios-es.js';
 
 // As listas longas seguem a condição «Linhas por tabela».
 let LINHAS = null;
@@ -505,20 +512,41 @@ async function mostraCondicoes(r) {
     alvo().innerHTML = `<form class="card form est-cond" data-cond novalidate><header>${topo(r, '')}</header><h3>Condições</h3>
       ${l.length ? l.filter(([k]) => larg.includes(k)).map(([k]) => CAMPOS[k](b, c)).join('') : p('Este relatório não pede condições: ele mostra a situação de agora.')}
       ${l.some(([k]) => !larg.includes(k)) ? `<div class="grid-2">${l.filter(([k]) => !larg.includes(k)).map(([k, obr]) => `<div>${CAMPOS[k](b, c, obr)}</div>`).join('')}</div>` : ''}
-      <fieldset class="est-campo"><legend>Entregar como</legend><div class="est-saida">${[['tela', 'Na tela'], ['pdf', 'PDF ou impressão'], ['csv', 'Planilha']].map(([k, t], i) => `<label class="check"><input type="radio" name="saida" value="${k}"${i ? '' : ' checked'}> ${t}</label>`).join('')}</div></fieldset>
+      <fieldset class="est-campo"><legend>Idioma do relatório</legend><div class="est-saida">${Object.entries(IDIOMAS).map(([k, t]) => `<label class="check"><input type="radio" name="idioma" value="${k}"${k === (c.idioma || 'pt') ? ' checked' : ''}> ${t}</label>`).join('')}</div></fieldset>
+      <fieldset class="est-campo"><legend>Entregar como</legend><div class="est-saida">${[['tela', 'Na tela'], ['pdf', 'PDF ou impressão'], ['csv', 'Planilha'], ['md', 'Markdown (texto)']].map(([k, t], i) => `<label class="check"><input type="radio" name="saida" value="${k}"${i ? '' : ' checked'}> ${t}</label>`).join('')}</div></fieldset>
       <p class="est-erro" role="alert"></p><p class="row" style="gap:8px"><button class="btn btn-dark" data-gerar>Gerar relatório</button><button type="button" class="btn btn-line" data-est-acao="limpar">Limpar condições</button><button type="button" class="btn btn-line" data-est-acao="voltar">‹ Lista de relatórios</button></p></form>`;
     marcaPreset(); foca();
   } catch (e) { console.error(e); if (meu === pedido) alvo().innerHTML = '<div class="alert alert-err">Não foi possível carregar os dados. Recarregue a página.</div>'; }
 }
 function marcaPreset() { const f = $('[data-cond]', alvo()); if (!f?.elements.de || !opcoes) return; let achou = false; $$('[data-preset]', f).forEach((b) => { const [a, z] = PRESET[b.dataset.preset][1](hojePY(), opcoes.ini); const x = !achou && (a < opcoes.ini ? opcoes.ini : a) === f.elements.de.value && z === f.elements.ate.value; achou ||= x; b.setAttribute('aria-pressed', String(x)); }); }
+// Sem período nas condições: os últimos 30 dias. Estes dois precisam de tudo desde o início.
+const DESDE_INICIO = [35, 44];
+function intervalos(r, c) {
+  const y = hojePY(), ini = opcoes.ini, desde = (x) => (x < ini ? ini : x);
+  if (c.de) return [[c.de, c.ate], [c.de, c.ate]];
+  if (c.mes1) { const p2 = [`${c.mes1}-01`, fimMes(c.mes2)]; return [p2, [desde(p2[0]), p2[1]]]; }
+  if (c.pos) return [[c.pos, c.pos], [desde(soma1(c.pos, -6)), c.pos]];   // a parte técnica compara com uma semana antes
+  if (DESDE_INICIO.includes(r.id)) return [[], [ini, y]];
+  return [[desde(soma1(y, -29)), y], [desde(soma1(y, -29)), y]];
+}
+const enriquece = (d) => { d.qualidade = d.ar.length ? Math.round(d.ar.reduce((s, v) => s + notaVaga(v), 0) / d.ar.length) : null; d.pontos = pontos(d); d.uso = consumo(d); return d; };
+const traduz = { area: areaDe, comp: compDe };
 async function gera(r, c) {
-  const meu = ++pedido, [de, ate] = c.de ? [c.de, c.ate] : c.mes1 ? [`${c.mes1}-01`, fimMes(c.mes2)] : c.pos ? [c.pos, c.pos] : [];
-  const d0 = await busca(de, ate); if (meu !== pedido) return false;
+  const meu = ++pedido, [i1, i2] = intervalos(r, c), lang = c.idioma || 'pt', es = lang === 'es', rel = CATALOGO[r.id];
+  const [dados, bruto] = await Promise.all([busca(...i1), adminMedidas(...i2)]); if (meu !== pedido) return false;
+  const antes = bruto.anterior.movimento ? await busca(bruto.anterior.de, bruto.anterior.ate) : null; if (meu !== pedido) return false;
+  const d = enriquece(recorta(dados, r, c)), doc = analisar({ id: r.id, rel, d, dAnt: antes && enriquece(recorta(antes, r, c)), d0: enriquece(recorta(dados, r, {})), bruto, idioma: lang, traduz });
   LINHAS = Number(c.linhas) || (tem(r, 'linhas') ? 50 : null);
-  const x = roda(r, recorta(d0, r, c)); LINHAS = null; atual = { r, c };
+  const x = roda(r, d); LINHAS = null;
+  const R1 = ROTULOS[lang], agora = new Date().toLocaleString(es ? 'es-PY' : 'pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Asuncion' }), cond = es ? capaES(emPalavras(r, c)) : emPalavras(r, c);
+  const titulo = es ? rel.es : r.titulo, sobre = es ? rel.sobreEs : r.sobre, grupo = es ? ES.grupos[r.g] : GRUPOS.find(([k]) => k === r.g)[1];
+  atual = { r, c, doc, md: () => paraMarkdown(doc, { titulo, sobre, codigo: cod(r), condicoes: [...cond, [R1.gerado, agora]] }) };
   $('#est-lista').hidden = true; $('#est-acoes').hidden = false;
-  alvo().innerHTML = `<article class="card est-folha" data-folha="${r.id}"><header>${topo(r, '')}<dl class="est-capa">${[...emPalavras(r, c), ['Gerado em', new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Asuncion' })]].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}<div><dt>Dados</dt><dd>${selo(x.s)}</dd></div></dl></header>${x.html || ''}
-    ${x.falta?.length ? `<section class="est-falta"><h3>O que falta medir</h3>${lista(x.falta)}</section>` : ''}</article>`;
+  const capa = [...cond, [R1.publico, doc.publico], [R1.gerado, agora]].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+  const anexo = `${x.html || ''}${x.falta?.length ? `<section class="est-falta"><h3>O que falta medir</h3>${lista(x.falta)}</section>` : ''}`;
+  alvo().innerHTML = `<article class="card est-folha" data-folha="${r.id}"${es ? ' lang="es"' : ''}><header><p class="muted nota">Se Busca PY · ${esc(grupo)} · ${cod(r)}${r.interno ? ` · uso interno` : ''}</p><h2 tabindex="-1">${esc(titulo)}</h2><p>${esc(sobre)}</p><dl class="est-capa">${capa}<div><dt>${es ? 'Datos' : 'Dados'}</dt><dd>${es ? selo(x.s).replace(S[x.s][0], ES.situacao[x.s]) : selo(x.s)}</dd></div></dl></header>
+    ${paraHTML(doc)}<section class="est-anexo"><h3>${esc(R1.anexo)}</h3><div data-anexo>${anexo}</div></section></article>`;
+  if (es) traduzAnexo($('[data-anexo]', alvo()), r.id);
   foca(); return true;
 }
 const S = { ok: ['Medido', 'tag-ok'], parcial: ['Em parte', 'tag-warn'], falta: ['Falta medir', ''] };
@@ -529,11 +557,13 @@ export function loadEstrategicos() { cache.clear(); fechaDados(); $('#est-busca'
 // Planilha com os números e tabelas do relatório gerado.
 function planilha() {
   const l = [], f = $('.est-folha', alvo());
-  l.push(['Código', cod(atual.r)], ['Relatório', atual.r.titulo]); $$('.est-capa > div', f).forEach((x) => l.push([$('dt', x).textContent, $('dd', x).textContent])); l.push([]);
-  $$('.stats,.tabela,.bar-row,.meta,h3', f).forEach((x) => {
+  l.push(['Código', cod(atual.r)], [atual.c.idioma === 'es' ? 'Informe' : 'Relatório', $('h2', f).textContent]); $$('.est-capa > div', f).forEach((x) => l.push([$('dt', x).textContent, $('dd', x).textContent])); l.push([]);
+  $$('.stats,.tabela,.bar-row,.meta,h3,.rel-veredito,.rel-sinal,.rel-dica,.rel-met > div', f).forEach((x) => {
     if (x.closest('form,.nao-imprime,.est-falta')) return;
     if (x.matches('h3')) l.push([], [x.textContent]);
     else if (x.matches('.stats')) $$('.stat', x).forEach((s) => l.push([$('span', s).textContent, $('b', s).textContent]));
+    else if (x.matches('.rel-veredito,.rel-sinal,.rel-dica')) l.push($$('p,.rel-selo', x).filter((y) => !y.closest('p') || y.matches('p')).map((y) => y.textContent.trim()));
+    else if (x.matches('.rel-met > div')) l.push([$('dt', x).textContent, $('dd', x).textContent]);
     else if (x.matches('.bar-row')) l.push([x.firstElementChild.textContent, x.lastElementChild.textContent]);
     else if (x.matches('.meta')) l.push([$('strong', x).textContent, $(':scope > b', x).textContent]);
     else $$('tr', x).forEach((t) => l.push([...t.children].map((c) => c.textContent.trim())));
@@ -541,11 +571,12 @@ function planilha() {
   $$('.est-falta li', f).forEach((x, i) => l.push(...(i ? [] : [[]]), ['Falta medir', x.textContent]));
   return '\ufeff' + l.map((x) => x.map(celula).join(';')).join('\r\n');
 }
-function baixa() {
+function salva(texto, tipo, ext) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([planilha()], { type: 'text/csv;charset=utf-8' })); a.download = `se-busca-py-${cod(atual.r).toLowerCase()}-${hojePY()}.csv`;
+  a.href = URL.createObjectURL(new Blob([texto], { type: `${tipo};charset=utf-8` })); a.download = `se-busca-py-${cod(atual.r).toLowerCase()}-${hojePY()}.${ext}`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+const baixa = () => salva(planilha(), 'text/csv', 'csv'), baixaMD = () => salva(atual.md(), 'text/markdown', 'md');
 const painel = $('[data-panel=est]'), achaR = (id) => R.find((r) => String(r.id) === id);
 painel.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -557,6 +588,7 @@ painel.addEventListener('click', async (e) => {
   else if (acao === 'limpar') { usadas.delete(atual.r.id); mostraCondicoes(atual.r); }
   else if (acao === 'imprimir') window.print();
   else if (acao === 'planilha') baixa();
+  else if (acao === 'markdown') baixaMD();
   else if (b.dataset.casoApagar) {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para apagar'; return; }
     b.disabled = true;
@@ -569,11 +601,11 @@ painel.addEventListener('keydown', (e) => { if (e.target.id !== 'est-busca' || e
 painel.addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
   if (f.matches('[data-cond]')) {
-    const r = atual.r, c = le(r, f, opcoes); if (!c) return;
+    const r = atual.r, c = le(r, f, opcoes); if (!c) return; c.idioma = f.elements.idioma.value;
     const b = $('[data-gerar]', f), saida = f.elements.saida.value, guardar = f.elements.guardar?.checked; usadas.set(r.id, c); b.disabled = true; b.textContent = 'Gerando…';
     try {
       if (guardar) { await adminPremissas({ ...opcoes.premissas, itens: c.itens }); cache.clear(); }
-      if (await gera(r, c)) { if (guardar) toast('Premissas guardadas.'); if (saida === 'pdf') window.print(); if (saida === 'csv') baixa(); }
+      if (await gera(r, c)) { if (guardar) toast('Premissas guardadas.'); if (saida === 'pdf') window.print(); if (saida === 'csv') baixa(); if (saida === 'md') baixaMD(); }
     } catch (err) { console.error(err); b.disabled = false; b.textContent = 'Gerar relatório'; $('.est-erro', f).textContent = 'Não foi possível gerar o relatório. Tente de novo.'; }
     return;
   }

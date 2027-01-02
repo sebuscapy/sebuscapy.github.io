@@ -1,0 +1,10 @@
+// Palavras fixas do relatório nos dois idiomas.
+export const ROTULOS = {
+  pt: { blocos: ['Veredito executivo', 'Indicadores com contexto', 'Leitura estratégica', 'Informes, tendências e alertas', 'Dicas e recomendações', 'Considerações e metodologia'], selo: { saudavel: 'Saudável', atencao: 'Atenção', acao: 'Ação imediata' }, nivel: { acao: 'Alerta', atencao: 'Atenção', info: 'Informe' },
+    impacto: 'Impacto', esforco: 'Esforço', imp: { alto: 'Alto', medio: 'Médio' }, esf: { rapido: 'Rápido', estrutural: 'Estrutural' }, evidencia: 'Evidência', quem: 'Quem faz', portal: 'Se Busca PY', leitor: { empresa_rh: 'Empresa', parceiro_comercial: 'Parceiro', candidato_comunidade: 'Candidato' }, col: ['Indicador', 'Valor', 'Contexto', 'Situação'],
+    semSinal: (n) => `Nenhuma das ${n} regras verificadas passou do limiar neste período.`, semDica: 'Nenhuma recomendação: só aparece dica quando um número a justifica.', publico: 'Público', gerado: 'Gerado em', anexo: 'Anexo: tabelas completas' },
+  es: { blocos: ['Veredicto ejecutivo', 'Indicadores con contexto', 'Lectura estratégica', 'Informes, tendencias y alertas', 'Consejos y recomendaciones', 'Consideraciones y metodología'], selo: { saudavel: 'Saludable', atencao: 'Atención', acao: 'Acción inmediata' }, nivel: { acao: 'Alerta', atencao: 'Atención', info: 'Informe' },
+    impacto: 'Impacto', esforco: 'Esfuerzo', imp: { alto: 'Alto', medio: 'Medio' }, esf: { rapido: 'Rápido', estrutural: 'Estructural' }, evidencia: 'Evidencia', quem: 'Quién lo hace', portal: 'Se Busca PY', leitor: { empresa_rh: 'Empresa', parceiro_comercial: 'Aliado', candidato_comunidade: 'Candidato' }, col: ['Indicador', 'Valor', 'Contexto', 'Situación'],
+    semSinal: (n) => `Ninguna de las ${n} reglas verificadas pasó el umbral en este período.`, semDica: 'Ninguna recomendación: solo aparece un consejo cuando un número lo justifica.', publico: 'Público', gerado: 'Generado el', anexo: 'Anexo: tablas completas' },
+};
+export const quem = (R, doc, x) => (x.quem === 'leitor' ? R.leitor[doc.lente] : R.portal);
