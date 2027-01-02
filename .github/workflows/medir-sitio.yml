@@ -22,7 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm install --no-save playwright@1 axe-core@4 lighthouse@12 chrome-launcher@1
+      - run: npm install --no-save playwright@1 axe-core@4 lighthouse@12 chrome-launcher@1 vnu-jar@27
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Medir
         env:

@@ -103,18 +103,14 @@ await parte('seguranca', async () => {
 
 // ---------- W3C ----------
 const PAGINAS = ['/', '/vacancias.html', '/guia.html', '/empresas.html', '/enviar-curriculum.html', '/crear-curriculum.html'];
+// El validador oficial en línea rechaza a GitHub Actions (403): se usa el mismo programa (Nu Html Checker, vnu-jar) en la máquina.
 await parte('w3c', async () => {
-  const out = [];
-  for (const p of PAGINAS) {
-    const r = await pega(`https://validator.w3.org/nu/?out=json&doc=${encodeURIComponent(SITE + p)}`);
-    if (!r.ok) throw new Error(`W3C: HTTP ${r.status}`);
-    const m = (await r.json()).messages;
-    if (m.some((x) => x.type === 'non-document-error')) throw new Error('W3C no pudo abrir la página');
-    const er = m.filter((x) => x.type === 'error');
-    out.push({ pag: p, erros: er.length, avisos: m.length - er.length, exemplos: [...new Set(er.map((x) => x.message))].slice(0, 5) });
-    await new Promise((ok) => setTimeout(ok, 1500));
-  }
-  return out;
+  const { createRequire } = await import('node:module'), { mkdtemp } = await import('node:fs/promises'), { tmpdir } = await import('node:os');
+  const jar = String(createRequire(import.meta.url)('vnu-jar')), dir = await mkdtemp(join(tmpdir(), 'w3c-')), arq = [];
+  for (const [i, p] of PAGINAS.entries()) { const r = await pega(SITE + p); if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); arq.push(join(dir, `${i}.html`)); await writeFile(arq[i], await r.text()); }
+  const sale = execFileSync('sh', ['-c', 'exec java -jar "$@" 2>&1 >/dev/null', 'sh', jar, '--format', 'json', '--exit-zero-always', ...arq], { encoding: 'utf8', maxBuffer: 2e7, timeout: 90000 });
+  const todos = JSON.parse(sale.slice(sale.search(/^\{/m))).messages.filter((x) => !/Content Security Policy/.test(x.message));   // la copia local no tiene la dirección del sitio
+  return PAGINAS.map((p, i) => { const m = todos.filter((x) => x.url?.endsWith(`/${i}.html`)), er = m.filter((x) => x.type === 'error'); return { pag: p, erros: er.length, avisos: m.length - er.length, exemplos: [...new Set(er.map((x) => x.message))].slice(0, 5) }; });
 });
 
 // ---------- navegadores y axe ----------
@@ -222,7 +218,8 @@ if (lista.length && !recente) await parte('concorrentes', async () => {
   const out = [];
   for (const c of lista) {
     if (!/^https:\/\//.test(c.url || '')) continue;
-    if (c.nao_medir || !(await permitido(c.url))) { out.push({ nome: c.nome, motivo: 'o robots.txt do site não permite' }); continue; }
+    if (c.nao_medir) { out.push({ nome: c.nome, motivo: 'não medido: fica fora da leitura automática' }); continue; }
+    if (!(await permitido(c.url))) { out.push({ nome: c.nome, motivo: 'o robots.txt do site não permite' }); continue; }
     try { out.push({ nome: c.nome, ...(await farol(c.url, 'celular', { completo: false })) }); } catch (e) { out.push({ nome: c.nome, motivo: `não abriu no teste (${String(e.message).slice(0, 60)})` }); }
   }
   return out;
