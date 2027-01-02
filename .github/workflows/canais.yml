@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       grupo:
-        description: 'Crear el grupo de WhatsApp (una sola vez), sin publicar nada'
+        description: 'Encontrar el grupo de Telegram y crear el de WhatsApp (una sola vez), sin publicar nada'
         type: boolean
         default: false
 permissions:

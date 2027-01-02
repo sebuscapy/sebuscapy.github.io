@@ -11,7 +11,7 @@ import { avisarEquipe } from './avisa-equipe.mjs';
 
 const cfg = await readFile(process.env.CONFIG_JS || new URL('../src/assets/js/config.js', import.meta.url), 'utf8');
 const pick = (k) => (cfg.match(new RegExp(`${k}:\\s*'([^']*)'`)) || [])[1] || '';
-const SITE = pick('SITE_URL'), WA = pick('WHATSAPP_CANAL'), TG = pick('TELEGRAM_CANAL'), TG_GRUPO = pick('TELEGRAM_GRUPO');
+const SITE = pick('SITE_URL'), WA = pick('WHATSAPP_CANAL'), TG = pick('TELEGRAM_CANAL');
 const TOKEN = (process.env.TELEGRAM_TOKEN || '').trim(), ENSAIO = process.env.CANAIS_ENSAIO === 'true';
 const IMAGEM = `${SITE}/assets/img/og-resumo.png`;
 const url = process.env.SUPABASE_DB_URL || '';
@@ -31,6 +31,27 @@ function whatsapp(pedido, aoChegar) {
 }
 const sessao = async (campos) => { const k = Object.keys(campos); await q(`update agendador.canal_sessao set ${k.map((c, i) => `${c} = $${i + 1}`).join(', ')}, mudou_em = now() where id = 1`, k.map((c) => (c === 'arquivos' && campos[c] ? JSON.stringify(campos[c]) : campos[c]))); };
 
+const tg = (metodo, corpo = {}) => fetch(`${process.env.TELEGRAM_API || 'https://api.telegram.org'}/bot${TOKEN}/${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(30000) }).then((x) => x.json()).catch(() => ({ description: 'sem resposta' }));
+const canalTg = '@' + TG.replace(/\/$/, '').split('/').pop();
+// Busca el grupo donde agregaron al robô. Solo vale si lo creó la misma persona del canal: cualquiera puede agregar el robô a un grupo suyo.
+async function buscaGrupoTelegram() {
+  const donos = async (chat) => ((await tg('getChatAdministrators', { chat_id: chat })).result || []).filter((a) => a.status === 'creator').map((a) => a.user.id);
+  const dono = (await donos(canalTg))[0], eu = (await tg('getMe')).result?.id;
+  const u = await tg('getUpdates', { limit: 100, allowed_updates: ['message', 'my_chat_member'] });
+  const ids = [...new Set((u.result || []).map((x) => (x.my_chat_member || x.message)).flatMap((m) => [m?.message?.migrate_to_chat_id, m?.migrate_to_chat_id, /group/.test(m?.chat?.type || '') && m.chat.id]).filter(Boolean))].reverse();
+  console.log(`Telegram: ${ids.length} grupo(s) con novedades${u.ok ? '' : ', lectura rechazada'}.`);
+  for (const id of ids) {
+    if (!dono || !(await donos(id)).includes(dono)) continue;
+    const m = (await tg('getChatMember', { chat_id: id, user_id: eu })).result?.status;
+    if (m !== 'administrator') { console.log('Telegram: el robô está en el grupo, pero no es administrador.'); continue; }
+    const p = await tg('setChatPermissions', { chat_id: id, permissions: { can_send_messages: false, can_invite_users: true } });
+    await q('update agendador.canal_sessao set grupo_telegram = $1 where id = 1', [String(id)]);
+    console.log(`Telegram: grupo encontrado y guardado; solo escribe el robô: ${p.ok ? 'sí' : 'no se pudo'}.`);
+    return true;
+  }
+  console.log('Telegram: no encontré el grupo.');
+}
+
 const [s] = await q('select * from agendador.canal_sessao where id = 1');
 if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 10 * 60e3) {
   const r = await whatsapp({ telefone: s.telefone }, async (m) => { if (m.codigo) await sessao({ estado: 'codigo', codigo: m.codigo, codigo_em: new Date() }); });
@@ -38,7 +59,8 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
   await sessao({ estado: ok ? 'ligado' : 'desligado', telefone: null, codigo: null, ...(ok ? { arquivos: r.arquivos } : {}) });
   console.log(ok ? 'WhatsApp conectado.' : 'WhatsApp no se conectó.');
 } else if (process.env.CANAIS_GRUPO === 'true') {
-  if (s.estado !== 'ligado') console.log('WhatsApp: sin conectar.');
+  if (TG && TOKEN && !s.grupo_telegram) await buscaGrupoTelegram();
+  else if (s.estado !== 'ligado') console.log('WhatsApp: sin conectar.');
   else if (s.grupo) {
     console.log(`El grupo ya existe: https://chat.whatsapp.com/${s.grupo.convite}`);
     const r = await whatsapp({ arquivos: s.arquivos, grupoAberto: s.grupo.mae });
@@ -68,15 +90,18 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     if (erro) falhas.push(erro);
     console.log(`${canal === 'telegram' ? 'Telegram' : 'WhatsApp'} (${destino}, ${tipo}): ${erro ? 'falló' : `publicado, ${vagas.length}`}.`);
   };
-  const noTelegram = TG && TOKEN ? [['canal', TG], ...(TG_GRUPO ? [['grupo', TG_GRUPO]] : [])] : [];
+  const noTelegram = TG && TOKEN ? [['canal', canalTg], ...(s.grupo_telegram ? [['grupo', s.grupo_telegram]] : [])] : [];
   const noWhatsapp = WA && s.estado === 'ligado' ? [{ destino: 'canal', convite: WA.split('/').pop() }, ...(s.grupo ? [{ destino: 'grupo', id: s.grupo.id }] : [])] : [];
   let arquivos = s.arquivos, caiu = false;
 
   async function telegram(tipo, { texto, vagas }, imagem, botao) {
     if (ENSAIO) return console.log(`--- Telegram, ${tipo} (${vagas.length}) ---\n${texto}\n`);
-    for (const [destino, link] of noTelegram) {
+    for (const [destino, chat] of noTelegram) {
       const teclado = [...(botao ? [[botao]] : []), ...(WA ? [[{ text: 'También en WhatsApp', url: WA }]] : [])];
-      const r = await fetch(`${process.env.TELEGRAM_API || 'https://api.telegram.org'}/bot${TOKEN}/sendPhoto`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: '@' + link.replace(/\/$/, '').split('/').pop(), photo: imagem, caption: texto, parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado } }), signal: AbortSignal.timeout(30000) }).then((x) => x.json()).catch(() => ({ description: 'sem resposta' }));
+      const envia = (para) => tg('sendPhoto', { chat_id: para, photo: imagem, caption: texto, parse_mode: 'HTML', reply_markup: { inline_keyboard: teclado } });
+      let r = await envia(chat);
+      const novo = destino === 'grupo' && r.parameters?.migrate_to_chat_id;   // Telegram cambia el número al ampliar el grupo
+      if (novo) { await q('update agendador.canal_sessao set grupo_telegram = $1 where id = 1', [String(novo)]); r = await envia(novo); }
       await registra('telegram', destino, tipo, vagas, r.ok ? null : `Telegram (${destino}): ${String(r.description || 'erro').slice(0, 120)}`);
     }
   }
