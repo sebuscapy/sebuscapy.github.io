@@ -73,3 +73,6 @@ end;
 $$;
 revoke execute on function admin_push_ativar(text, text, text), admin_push_teste(text), admin_push_sair(text), admin_push_ativo(text) from public, anon;
 grant execute on function admin_push_ativar(text, text, text), admin_push_teste(text), admin_push_sair(text), admin_push_ativo(text) to authenticated;
+
+-- Mega (Ciudad del Este) y El Productor publican sus avisos como imagen: desde ahora los lee el robô con Gemini.
+update empresas_sitios set lectura = 'ia', solo_paraguay = true, sede = case empresa when 'Mega Eletrônicos' then 'Ciudad del Este' else 'Asunción' end, nota = 'Avisos en imagen: los lee Gemini' where empresa in ('Mega Eletrônicos', 'El Productor Seguros');

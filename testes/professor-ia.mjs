@@ -1,6 +1,6 @@
 // Reglas del profesor del robô, con una IA de mentira (no gasta cupo ni toca la base real). Uso: node testes/professor-ia.mjs
-import { escribirFaq, leerPagina, revisar, revisarChat, revisarTextos, ubicar } from '../supabase/functions/professor-ia/nucleo.ts';
-import { enlaceEmpleo, huella, recorte, textoConEnlaces } from '../scripts/pagina-empresa.mjs';
+import { escribirFaq, leerImagenes, leerPagina, revisar, revisarChat, revisarTextos, ubicar } from '../supabase/functions/professor-ia/nucleo.ts';
+import { enlaceEmpleo, huella, imagenesDeAviso, recorte, textoConEnlaces } from '../scripts/pagina-empresa.mjs';
 import { profesor } from '../scripts/professor-pedir.mjs';
 let falhas = 0;
 const ok = (nome, c, d = '') => { if (!c) falhas++; console.log(`  ${c ? 'OK   ' : 'FALHA'} ${nome}${c ? '' : ` ${JSON.stringify(d)}`}`); };
@@ -10,6 +10,8 @@ const p = textoConEnlaces(html, 'https://x.com.py/empleos');
 ok('Numera los enlaces y deja afuera menú y WhatsApp', /\[1\]\s+Cajero/.test(p.texto) && p.enlaces[2] === 'https://x.com.py/v/2?x=1&y=2' && p.enlaces.length === 3 && !/Inicio/.test(p.texto), p);
 ok('La huella no cambia por los números de enlace', huella('[1] Cajero hace 3 días') === huella('[7] Cajero hace 4 días') && huella('Cajero') !== huella('Chofer'));
 ok('Encuentra «Trabajá con nosotros»', enlaceEmpleo('<a href="/quienes">Quiénes somos</a><a href="/rrhh"><b>Trabajá con nosotros</b></a>', 'https://x.com.py') === 'https://x.com.py/rrhh');
+const im = imagenesDeAviso('<img src="/img/logo.png" alt="Empresa"><img src="/img/rrhh/gestor de cobranzas.png" alt="Búsqueda activa"><img data-src="/up/Advertisement/1.webp" src="data:x" alt="Comprador"><img src="/Currency/1.png" alt="Real"><footer><img src="/rrhh/x.png"></footer>', 'https://x.com.py/a');
+ok('Encuentra las imágenes de avisos y deja afuera logos y pie', im.length === 2 && im[0].url.endsWith('gestor%20de%20cobranzas.png') && im[1].alt === 'Comprador', im);
 ok('Recorta la parte de una sola vacancia', recorte('Intro\nCajero\nLuque', 'cajero') === 'Intro\nCajero\nLuque');
 const v = (x) => ({ cargo: 'Cajero', enlace: 1, ciudad: 'Luque', pais: '', publicada: '', cierre: '', ...x });
 const leer = (vs, sacar, solo = true) => leerPagina({ empresa: 'X', texto: p.texto, hoy: '2027-01-02', solo_paraguay: solo }, cola({ vacancias: vs }, { sacar: sacar.map((numero) => ({ numero, motivo: 'cerrada' })) }));
@@ -28,6 +30,12 @@ r = await R([{ campo: 'area', valor: 'Ventas' }, { campo: 'area', valor: 'Market
 ok('Revisión: solo pasan los cambios posibles', r.cambios.map((c) => c.valor).join() === 'Ventas,Cajero,Luque,cobra', r);
 ok('Revisión: el motivo para el equipo sale en portugués', /parece cobrar dinheiro/.test(r.cambios[3].motivo));
 ok('Revisión: la segunda lectura puede frenar', (await R([{ campo: 'area', valor: 'Ventas' }], [])).cambios.length === 0);
+const vi = (x = {}) => ({ imagen: 1, texto: 'BUSCAMOS Gestor de Cobranzas en Asunción. Experiencia mínima de 1 año', cargo: 'Gestor de Cobranzas', ciudad: 'Asunción', pais: '', cierre: '', ...x });
+const I = (a, b, fecha = '') => leerImagenes({ empresa: 'X', hoy: '2027-01-02', solo_paraguay: true, imagenes: [{ mime: 'image/png', datos: 'AA', alt: '', fecha }] }, cola({ vacancias: a }, { vacancias: b }));
+ok('Imagen: vale lo que ven las dos lecturas', (await I([vi()], [vi()])).vacancias.length === 1);
+ok('Imagen: lo que ve una sola no vale', (await I([vi()], [vi({ cargo: 'Chofer', texto: 'Chofer' })])).vacancias.length === 0);
+ok('Imagen: un cargo que no está escrito o un aviso viejo no entran', (await I([vi({ cargo: 'Gerente' })], [vi({ cargo: 'Gerente' })])).vacancias.length === 0 && (await I([vi()], [vi()], '2026-10-01')).vacancias.length === 0);
+ok('Imagen: una ciudad que no se ve dos veces se borra', (await I([vi()], [vi({ texto: 'Gestor de Cobranzas' })])).vacancias[0]?.ciudad === '');
 const ficha = { id: 'f', cargo: 'Cajero', empresa: 'Tienda X', ciudad: 'Luque', descripcion: 'Tienda X suma una persona a su equipo en Luque. Atendera al público, mantendrá los productos en orden y hará el cierre de caja. Trabaja de 8:00 a 17:00.', requisitos: '2 años de experiencia' };
 const T = (x) => revisarTextos({ fichas: [ficha] }, cola({ fichas: [{ id: 'f', dudosa: false, problema: '', requisitos: ['2 años de experiencia'], ...x }] }));
 ok('Textos: arregla una tilde', (await T({ descripcion: ficha.descripcion.replace('Atendera', 'Atenderá') })).corregidas.length === 1);

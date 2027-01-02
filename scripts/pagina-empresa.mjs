@@ -6,6 +6,18 @@ import { permitido, UA } from './robots.mjs';
 import { aTexto } from './texto-anuncio.mjs';
 
 export const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Imágenes que pueden ser avisos de vacantes: lo dice el texto alternativo o la carpeta. Logos, banderas e íconos no.
+const AVISO = /vacan|b[uú]squeda|empleo|rrhh|recursos.?humanos|postul|convocat|selecci[oó]n|trabaj|contrata|advertis|vaga/i, ADORNO = /logo|icon|flag|bandera|banner|brand|currency|region\/|favicon|\.svg/i;
+export function imagenesDeAviso(html, base, max = 8) {
+  const l = new Map();
+  for (const m of String(html).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ').matchAll(/<img\b[^>]*>/gi)) {
+    const at = (k) => (m[0].match(new RegExp(`\\s${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')) || []).slice(1).find((x) => x != null) || '';
+    const src = [at('data-src'), at('src')].find((x) => x && !x.startsWith('data:')); let u;
+    try { u = new URL(src.replace(/&amp;/g, '&'), base); } catch { continue; }
+    if (/^https?:$/.test(u.protocol) && AVISO.test(`${at('alt')} ${u.pathname}`) && !ADORNO.test(`${at('alt')} ${u.pathname}`) && l.size < max) l.set(u.href, aTexto(at('alt')).slice(0, 120));
+  }
+  return [...l].map(([url, alt]) => ({ url, alt }));
+}
 export function textoConEnlaces(html, base, max = 24000) {
   const enlaces = [null], n = new Map();
   const limpio = String(html).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|template|select|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')
@@ -16,7 +28,7 @@ export function textoConEnlaces(html, base, max = 24000) {
       if (!n.has(u.href)) { n.set(u.href, enlaces.length); enlaces.push(u.href); }
       return ` [${n.get(u.href)}] `;
     });
-  return { texto: aTexto(limpio).slice(0, max), enlaces };
+  return { texto: aTexto(limpio).slice(0, max), enlaces, imagenes: imagenesDeAviso(html, base) };
 }
 // Cambia solo si cambia lo que se lee: los números de enlace, las fechas relativas y los contadores no cuentan.
 export const huella = (texto) => createHash('sha256').update(norm(texto.replace(/\[\d+\]/g, ' ').replace(/hace \d+ \S+/gi, ' '))).digest('hex').slice(0, 32);

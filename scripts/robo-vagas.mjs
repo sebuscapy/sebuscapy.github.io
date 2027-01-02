@@ -236,17 +236,37 @@ async function* sitioEmpresa(fonte) {
 // Si la página no cambió desde la última vez, vale lo que ya se leyó y no se gasta cupo.
 const HOY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' });
 const esParaguay = (s) => s.solo_paraguay ?? (/\.py$/.test(new URL(s.vacancias).hostname) || /paraguay/i.test(s.vacancias));
+// Avisos publicados como imagen: se bajan (con robots.txt y el ritmo de siempre) y los lee Gemini.
+async function bajarImagen({ url, alt }) {
+  if (!(await permitido(url))) return null;
+  await sleep(PAUSA_MS);
+  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+  const mime = (r.headers.get('content-type') || '').split(';')[0];
+  if (!r.ok || !/^image\/(png|jpeg|webp)$/.test(mime)) return null;
+  const b = Buffer.from(await r.arrayBuffer()), m = Date.parse(r.headers.get('last-modified') || '');
+  return b.length < 8000 || b.length > 4e6 ? null : { mime, datos: b.toString('base64'), alt, fecha: m ? new Date(m).toISOString().slice(0, 10) : '' };
+}
+async function leerImagenes(s, imagenes) {
+  const ims = (await Promise.all(imagenes.map((x) => bajarImagen(x).catch(() => null)))).filter(Boolean), l = [], descartadas = [];
+  for (let i = 0; i < ims.length; i += 4) {
+    const r = await ia.preguntar('imagenes', { empresa: s.empresa, hoy: HOY, solo_paraguay: esParaguay(s), imagenes: ims.slice(i, i + 4) });
+    if (!r) throw new Error(`la IA no respondió (${ia.uso.ultima || 'cupo de la corrida'})`);
+    l.push(...r.vacancias); descartadas.push(...r.descartadas);
+  }
+  return { vacancias: l, descartadas };
+}
 const ranura = (t) => norm(t).replace(/ /g, '-').slice(0, 80);
 async function leerConIA(s) {
-  const pag = await leerSitio(s.vacancias, baixar), h = huella(pag.texto);
+  const pag = await leerSitio(s.vacancias, baixar), h = huella(pag.texto + (pag.imagenes || []).map((x) => ` ${x.url}`).join(''));
   if (s.huella === h && s.leidas) return { pag, vacancias: s.leidas.filter((v) => !v.cierre || v.cierre >= HOY), igual: true };
   if (ia.parada('pagina')) return { pag, vacancias: s.leidas || [], sinCupo: true };
   const r = await ia.preguntar('pagina', { empresa: s.empresa, texto: pag.texto, hoy: HOY, solo_paraguay: esParaguay(s) });
   if (!r) throw new Error(`la IA no respondió (${ia.uso.ultima || 'cupo de la corrida'})`);
+  if (!r.vacancias.length && pag.imagenes?.length) { const x = await leerImagenes(s, pag.imagenes); r.vacancias = x.vacancias.map((v) => ({ ...v, enlace: 0 })); r.descartadas = [...(r.descartadas || []), ...x.descartadas]; }
   const veces = new Map(); for (const v of r.vacancias) veces.set(v.enlace, (veces.get(v.enlace) || 0) + 1);
   const vacancias = r.vacancias.map((v) => {
     const u = v.enlace && pag.enlaces[v.enlace], propio = u && veces.get(v.enlace) === 1 && u.replace(/[#?].*$/, '') !== s.vacancias.replace(/[#?].*$/, '');
-    return { cargo: v.cargo, ciudad: v.ciudad, pais: v.pais, cierre: v.cierre, url: propio ? u : `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`, propio: !!propio };
+    return { cargo: v.cargo, ciudad: v.ciudad, pais: v.pais, cierre: v.cierre, url: propio ? u : `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`, propio: !!propio, ...(v.texto ? { texto: v.texto } : {}) };
   });
   if (!ENSAIO) await q(`update empresas_sitios set huella = $2, leidas = $3, leido_em = now() where id = $1`, [s.id, h, JSON.stringify(vacancias)]);
   return { pag, vacancias, descartadas: r.descartadas };
@@ -283,7 +303,7 @@ async function* sitioConIA(fonte) {
       if (pais && !/^(py|pry)$|paraguay/.test(pais)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }
     }
     if (!esParaguay(s) && !/paraguay|^py$/i.test(v.pais) && !/paraguay/i.test(`${jp ? JSON.stringify(jp.jobLocation ?? '') : ''} ${texto}`)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }   // portal mundial: tiene que decir Paraguay
-    texto ||= recorte(lec.pag.texto, v.cargo);
+    texto ||= v.texto || recorte(lec.pag.texto, v.cargo);
     const loc = [jp?.jobLocation].flat()[0]?.address || {};
     const { titulo, ciudad: delCargo } = ciudadEntreParentesis(v.cargo);
     yield { url, titulo, empresa: s.empresa, cidade: delCargo || v.ciudad || [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', ') || s.sede || '', modalidade: '', dias: 0, validThrough: v.cierre || jp?.validThrough, apply, propia: true, texto };
@@ -398,6 +418,7 @@ function procesar(fonte, v, ciudadIA) {
   inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
   return true;
 }
+if (process.env.ROBO_SOLO) FONTES.splice(0, FONTES.length, ...FONTES.filter((f) => process.env.ROBO_SOLO.split(',').includes(f.id)));   // pruebas: solo algunas fuentes
 avance.total = SOLO_TEXTOS ? 0 : FONTES.filter((f) => !FONTES_OFF.has(f.id)).length;
 const REAL = !ENSAIO && !SOLO_TEXTOS;
 // Si alguien pidió esta búsqueda en el panel, le avisa al celular que empezó; las del horario avisan solo el resultado.
@@ -505,6 +526,7 @@ async function resumirAnuncios() {
       where status = 'published' and source = 'daily' and expires_at > now() and source_url is not null and source_url !~ 'linkedin\.com' and description ~ 'postulación están en el anuncio original'
         and coalesce(ingest_meta->'texto'->>'estado', '') not in ('sin_datos', 'otro_pais', 'alerta') and coalesce((ingest_meta->'texto'->>'intentos')::int, 0) < 3) j
     order by ${ENSAIO ? "title <> 'Operador de Robot', case when source_name = 'Busco Trabajo Paraguay' then rn / 8 else rn end, source_name" : `(source_name = 'Busco Trabajo Paraguay'), created_at desc`} limit $1`, [limite]);
+  const DE_IMAGEN = new Map((await q(`select v->>'url' u, v->>'texto' t from empresas_sitios, jsonb_array_elements(case when jsonb_typeof(leidas) = 'array' then leidas else '[]' end) v where v ? 'texto'`).catch(() => [])).map((x) => [x.u, x.t]));
   let seguidos = 0, feitos = 0;
   for (const v of filas) {
     await avisa({ textos: { feitos: feitos++, total: filas.length } });
@@ -515,6 +537,7 @@ async function resumirAnuncios() {
         hi = await baixar(urlHimalayas(v.titulo_bruto, v.source_company)).then((t) => deHimalayas(t, v.titulo_bruto, v.source_company)).catch((err) => { conta('textos', 'himalayas_sin_respuesta'); erros.push(`himalayas: ${err.message}`); return null; });
       }
       if (hi) { texto = hi.texto; jornada = jornadaDe(hi.jornada); }
+      else if (DE_IMAGEN.has(v.source_url)) texto = DE_IMAGEN.get(v.source_url);
       else { const h = await baixar(v.source_url), jp = jobPosting(h); texto = textoAnuncio(h, jp); if (v.source_url.includes('#')) texto = recorte(texto, v.titulo_bruto); jornada = jornadaDe(jp?.employmentType); }
       if (hi?.fuera) r = { estado: 'otro_pais', motivo: 'Himalayas no acepta postulantes de Paraguay' };
       else if (texto.length < 80) r = { estado: 'sin_datos', motivo: 'página sin texto' };

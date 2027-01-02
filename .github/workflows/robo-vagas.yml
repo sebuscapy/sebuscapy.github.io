@@ -27,6 +27,10 @@ on:
         description: 'En un ensayo: probar también los sitios de empresas que hoy lee Claude'
         type: boolean
         default: false
+      solo:
+        description: 'Solo estas fuentes, separadas por coma (por ejemplo sitio-197)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -50,6 +54,7 @@ jobs:
           ROBO_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
           ROBO_TEXTOS: ${{ inputs.textos }}
           ROBO_SITIOS_CLAUDE: ${{ inputs.sitios_claude && 'true' || 'false' }}
+          ROBO_SOLO: ${{ inputs.solo }}
           ROBO_SO_TEXTOS: ${{ inputs.so_textos && 'true' || 'false' }}
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
@@ -60,7 +65,7 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node scripts/avisa-equipe.mjs parou
       - name: El profesor (Gemini) revisa y le enseña al robô
-        if: ${{ !cancelled() && !inputs.so_cv && !inputs.so_textos }}
+        if: ${{ !cancelled() && !inputs.so_cv && !inputs.so_textos && !(inputs.ensaio && inputs.solo) }}
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           ROBO_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}

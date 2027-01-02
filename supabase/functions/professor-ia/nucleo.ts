@@ -4,7 +4,7 @@
 import { conferir, escolher, type Fonte } from '../chat-ia/nucleo.ts';
 import { controlar } from '../texto-vaga/nucleo.ts';
 
-export type Modelo = (nivel: 'fuerte' | 'liviano', formato: object, sistema: string, usuario: string) => Promise<any>;
+export type Modelo = (nivel: 'fuerte' | 'liviano', formato: object, sistema: string, usuario: string | object[]) => Promise<any>;
 const obj = (p: Record<string, object>) => ({ type: 'object', properties: p, required: Object.keys(p) });
 const lista = (items: object) => ({ type: 'array', items });
 const S = { type: 'string' }, N = { type: 'integer' }, B = { type: 'boolean' };
@@ -51,6 +51,29 @@ export async function leerPagina(d: { empresa: string; texto: string; hoy: strin
   if (!Array.isArray(ver?.sacar)) throw new Error('la segunda lectura no respondió');
   const no = new Map(ver.sacar.map((x: any) => [Number(x.numero), x.motivo]));
   return { vacancias: vs.filter((v, i) => !no.has(i + 1) || (descartadas.push(`${v.cargo}: segunda lectura, ${no.get(i + 1)}`), false)), descartadas };
+}
+
+// ---------------------------------------------------------------- avisos publicados como imagen
+export type Imagen = { mime: string; datos: string; alt: string; fecha: string };
+const IMAGENES = `Recibís imágenes de la página de empleo de una empresa y anotás las vacancias de trabajo que anuncian. ${DATO}
+Para cada imagen que anuncia un puesto concreto: "imagen": su número; "texto": todo lo que está escrito en ella, tal cual, sin agregar ni resumir nada; "cargo": el puesto, con las mismas palabras de la imagen; "ciudad" y "pais": solo si están escritos como lugar de trabajo, o vacío; "cierre": la fecha límite AAAA-MM-DD si está escrita, o vacío. Si una imagen anuncia varios puestos, uno por elemento.
+No anotes logos, publicidad de productos, fotos ni invitaciones generales a dejar el currículum. Lo que no se lee bien, no lo adivines.`;
+const FI = obj({ vacancias: lista(obj({ imagen: N, texto: S, cargo: S, ciudad: S, pais: S, cierre: S })) });
+// Dos lecturas por separado: solo vale el puesto que las dos ven en la misma imagen.
+export async function leerImagenes(d: { empresa: string; hoy: string; solo_paraguay: boolean; imagenes: Imagen[] }, ia: Modelo) {
+  const ims = d.imagenes.slice(0, 4), partes = [{ text: `HOY: ${d.hoy}\nEMPRESA: ${JSON.stringify(d.empresa)}` }, ...ims.flatMap((m, i) => [{ text: `IMAGEN ${i + 1}:` }, { inlineData: { mimeType: m.mime, data: m.datos } }])];
+  const leer = async (nivel: 'fuerte' | 'liviano') => { const r = await ia(nivel, FI, IMAGENES, partes); if (!Array.isArray(r?.vacancias)) throw new Error('lectura de imágenes sin respuesta'); return r.vacancias as any[]; };
+  const a = await leer('liviano'), descartadas: string[] = [];
+  if (!a.length) return { vacancias: [], descartadas };
+  const b = await leer('fuerte');
+  const vacancias = a.slice(0, 20).map((v) => ({ imagen: Number(v.imagen), texto: String(v.texto || '').slice(0, 3000), cargo: limpio(v.cargo, 200), ciudad: limpio(v.ciudad, 80), pais: limpio(v.pais, 40), cierre: limpio(v.cierre, 10) })).filter((v) => {
+    const otra = b.find((x) => Number(x.imagen) === v.imagen && (norm(x.cargo) === norm(v.cargo) || contiene(x.texto, v.cargo)));
+    const no = !ims[v.imagen - 1] ? 'imagen inexistente' : !otra ? 'la segunda lectura no lo ve' : aceptar({ ...v, enlace: 0, publicada: ims[v.imagen - 1].fecha }, v.texto, d.hoy, d.solo_paraguay);
+    if (no) { descartadas.push(`${v.cargo}: ${no}`); return false; }
+    if (v.ciudad && !(contiene(v.texto, v.ciudad) && contiene(otra.texto, v.ciudad))) v.ciudad = '';
+    return true;
+  });
+  return { vacancias, descartadas };
 }
 
 // ---------------------------------------------------------------- ciudad que el robô no entendió
@@ -156,4 +179,4 @@ export async function escribirFaq(d: { pregunta: string; consulta: string; orien
   return v?.aprobada === true ? f : { error: limpio(v?.motivo, 200) || 'no pasó la segunda lectura' };
 }
 
-export const TAREAS: Record<string, (d: any, ia: Modelo) => Promise<any>> = { pagina: leerPagina, ubicar, revisar, textos: revisarTextos, chat: revisarChat, faq: escribirFaq };
+export const TAREAS: Record<string, (d: any, ia: Modelo) => Promise<any>> = { pagina: leerPagina, imagenes: leerImagenes, ubicar, revisar, textos: revisarTextos, chat: revisarChat, faq: escribirFaq };
