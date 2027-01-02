@@ -1224,6 +1224,66 @@
       "em": "2027-01-02T12:05:09.966Z",
       "urn": "make-2027-01-02T12:05:09.966Z",
       "slug": "1221-fullstack-developer-net-angular-asuncion-db604f"
+    },
+    "b1275362-2c2b-445f-a4d9-f9f9fad934a2": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "gerente-administrativo-financiero-encarnacion-b12753",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "f76ed552-16c2-47ff-a68e-d37f26ed5134": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "agente-de-promocion-medica-ciudad-del-este-f76ed5",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "efdfad8a-6b8a-4763-a001-d00c73b91dfe": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "vendedor-a-de-motos-ciudad-del-este-efdfad",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "97083dc3-28d3-440b-a906-071f1e34e93c": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "vendedor-a-de-vehiculos-villarrica-97083d",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "fa1cf9f7-50bf-4e78-89a6-3889389e1d44": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "vendedor-a-de-vehiculos-cde-ciudad-del-este-fa1cf9",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "f1359379-990c-4777-9497-3e9be27b24db": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "tecnico-junior-de-servicio-ciudad-del-este-f13593",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "eaeebf32-13f9-4a47-aa54-4d47782e7084": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "brand-manager-junior-asuncion-eaeebf",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "08440d63-64f5-45b8-b4d3-3cced43d1104": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "jefe-de-comercio-exterior-au-villeta-08440d",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "51720a8c-251b-4367-812b-cbf990aa4ec4": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "vendedor-a-de-redes-sociales-asuncion-51720a",
+      "resumo": "2027-01-01-resumo-noite"
+    },
+    "2ec8e94f-fa1a-4f5c-87ee-9c825d2d38ce": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "slug": "auxiliar-mecanico-asuncion-2ec8e9",
+      "resumo": "2027-01-01-resumo-noite"
     }
   },
   "resumos": {
@@ -1326,6 +1386,11 @@
       "em": "2027-01-01T22:45:53.727Z",
       "urn": "make-2027-01-01T22:45:53.727Z",
       "vagas": 5
+    },
+    "2027-01-01-resumo-noite": {
+      "em": "2027-01-02T13:00:27.137Z",
+      "urn": "make-2027-01-02T13:00:27.137Z",
+      "vagas": 10
     }
   }
 }
