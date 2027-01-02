@@ -127,8 +127,9 @@ async function lote() {
 }
 
 async function individual() {
-  // Conta só os posts individuais das últimas 24 horas (as vagas que saíram em resumo não contam).
-  const hoje = Object.values(estado.publicadas).filter((p) => !p.resumo && p.em && agora - new Date(p.em).getTime() < 24 * 3600e3).length;
+  // Conta só os posts individuais do dia no Paraguai (as vagas que saíram em resumo não contam).
+  // Contar 24 horas corridas fazia um horário ser pulado quando o post de ontem tinha saído uns segundos mais tarde.
+  const hoje = Object.values(estado.publicadas).filter((p) => !p.resumo && p.em && local(p.em).slice(0, 10) === HOJE).length;
   const devidas = todas.filter((j) => agora - new Date(j.published_at).getTime() >= ESPERA_MIN * 60e3 && agora - new Date(j.published_at).getTime() <= JANELA_H * 3600e3);
   const cota = Math.max(0, Math.min(MAX_EXECUCAO, MAX_DIA - hoje));
   const vez = ENSAIO ? devidas.slice(0, cota) : devidas.slice(0, cota ? cota + 5 : 0);   // folga para pular vagas sem imagem

@@ -7,7 +7,7 @@
   --orange:#F76707; --orange-btn:#C2410C; --orange-dark:#9A3412; --orange-soft:#FFE8D6;
   --magenta:#C2255C; --teal:#0C8599; --teal-dark:#0C6B7A; --teal-soft:#E3F4F6; --sun:#F59F00; --violet:#5F3DC4;
   --ok:#166534; --ok-soft:#DCFCE7; --warn:#92400E; --warn-soft:#FEF3C7;
-  --display:'Bricolage Grotesque', system-ui, sans-serif; --body:'Instrument Sans', system-ui, sans-serif;
+  --display:'Bricolage Grotesque', Arial, system-ui, sans-serif; --body:'Instrument Sans', Arial, system-ui, sans-serif; /* Arial ocupa casi lo mismo: la página no salta cuando llega la letra propia */
   --r:16px;
 }
 *{box-sizing:border-box}

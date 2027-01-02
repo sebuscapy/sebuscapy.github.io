@@ -11,7 +11,7 @@ import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, isSuspended } from './lib.js';
-import { mantenerSesion } from './cookies.js';
+import { mantenerSesion, LLAVE_SESION } from './cookies.js';
 import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
 import { iniciarApp } from './admin-app.js';
@@ -251,6 +251,7 @@ if (!(await session())) {
     return true;
   };
   if (q.get('conta') === 'outra') erro('Esta conta não é da equipe do site.');
+  if (q.get('sessao') === 'fim') erro('A sua sessão terminou. Entre de novo para continuar.');
   else if (novaSenha || /error_code=/.test(chegada)) erro('O link venceu ou já foi usado. Digite o seu e-mail e toque em “Esqueci a senha” para receber outro.');
   let convite = false;
   $('#b-convite').addEventListener('click', () => {
@@ -340,7 +341,17 @@ if (!(await session())) {
   carregarAvisos();
   tab(abaDoEndereco(), { historico: false });
   iniciarApp((aba) => { if (ABAS.includes(aba)) { tab(aba); mostra(); } });
+  vigiaSessao();
   await loadAll();
+}
+
+// Painel aberto em outra aba depois de sair: em vez de mostrar erros, volta ao login.
+function vigiaSessao() {
+  let tem; try { tem = !!localStorage.getItem(LLAVE_SESION); } catch { return; }
+  if (!tem) return; // demonstração ou navegador sem armazenamento
+  const confere = () => { if (!document.hidden && !localStorage.getItem(LLAVE_SESION)) location.replace('./?sessao=fim'); };
+  document.addEventListener('visibilitychange', confere);
+  addEventListener('storage', confere);
 }
 
 // ---------- Avisos por e-mail (cada pessoa liga ou desliga os seus) ----------

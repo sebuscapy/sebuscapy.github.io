@@ -673,7 +673,9 @@ const med = await paginas();
   [e, s] = await entrada('equipe', { falha: true, aal2: true, guardar: { [K_ADM]: 'sessao' } }); await e.goto(`${BASE}/admin/`); await e.waitForTimeout(1500);
   ok('Falha da base não expulsa quem é da equipe', await s.tem(K_ADM) && /Recarregue/.test(await e.textContent('#contenido'))); await e.context().close();
   [e, s] = await entrada('equipe', { aal2: true, guardar: { [K_EMP]: 'sessao', 'sebuscapy-admin': '1' } }); await e.goto(`${BASE}/admin/`); await e.waitForTimeout(1500);
-  ok('Quem já estava no painel continua, na sessão separada', await e.locator('#inicio-filas').isVisible() && await s.tem(K_ADM) && !(await s.tem(K_EMP))); await e.context().close();
+  ok('Quem já estava no painel continua, na sessão separada', await e.locator('#inicio-filas').isVisible() && await s.tem(K_ADM) && !(await s.tem(K_EMP)));
+  await e.evaluate((k) => { localStorage.removeItem(k); document.dispatchEvent(new Event('visibilitychange')); }, K_ADM); await e.waitForTimeout(1200);
+  ok('Quem saiu em outra aba volta ao login, com aviso', await e.locator('#f-login').isVisible() && /sessão terminou/.test(await e.textContent('#m-login'))); await e.context().close();
   }
 
   await b.close();

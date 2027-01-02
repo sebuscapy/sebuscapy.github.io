@@ -44,7 +44,7 @@ export function iniciarAviso() {
   aviso = document.createElement('section');
   aviso.className = 'cookies-aviso';
   aviso.setAttribute('aria-label', 'Aviso de cookies'); aviso.setAttribute('data-i18n-aria', '');
-  aviso.innerHTML = `<p><span data-i18n>¿Podemos usar cookies para recordar tu idioma y tu ciudad y contar cuántas personas vuelven y desde qué ciudad aproximada? Sin publicidad y sin saber quién sos.</span> <a href="${base()}legal.html#cookies" data-i18n>Más información</a></p>
+  aviso.innerHTML = `<p><span data-i18n>¿Podemos usar cookies para recordar tu idioma y tu ciudad y contar cuántas personas vuelven y desde qué ciudad aproximada? Sin publicidad y sin saber quién sos.</span> <a href="${base()}legal.html#cookies" data-i18n>Sobre las cookies</a></p>
     <div class="cookies-botones"><button type="button" class="btn btn-dark btn-sm" data-c="si" data-i18n>Aceptar</button><button type="button" class="btn btn-dark btn-sm" data-c="no" data-i18n>Solo las necesarias</button><button type="button" class="btn btn-line btn-sm" data-cookies data-i18n>Elegir</button></div>`;
   aviso.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (c) decidir({ preferencias: c === 'si', visitas: c === 'si' }); });
   document.body.appendChild(aviso);
