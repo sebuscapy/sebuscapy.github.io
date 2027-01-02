@@ -13,20 +13,20 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'método' }, 405);
   const limite = Date.now() + 130000, usados: string[] = [];
   const ia = async (nivel: 'fuerte' | 'liviano', formato: object, sistema: string, usuario: string) => {
-    let falla = 'sin tiempo';
+    const fallas: string[] = [];
     for (const modelo of MODELOS[nivel]) {
       const resta = limite - Date.now(); if (resta < 5000) break;
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-          method: 'POST', signal: AbortSignal.timeout(Math.min(resta, 50000)), headers: { 'x-goog-api-key': env('GEMINI_API_KEY'), 'Content-Type': 'application/json' },
+          method: 'POST', signal: AbortSignal.timeout(Math.min(resta, nivel === 'fuerte' ? 70000 : 50000)), headers: { 'x-goog-api-key': env('GEMINI_API_KEY'), 'Content-Type': 'application/json' },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: usuario }] }], generationConfig: { responseMimeType: 'application/json', responseJsonSchema: formato, maxOutputTokens: 12000, thinkingConfig: { thinkingLevel: 'low' } } }),
         });
         const b = await r.json().catch(() => null);
-        if (!r.ok) { falla = `${modelo}: ${r.status} ${String(b?.error?.message || '').slice(0, 120)}`; if ([404, 429, 500, 503].includes(r.status)) continue; break; }
+        if (!r.ok) { fallas.push(`${modelo.replace('gemini-', '')} ${r.status} ${r.status === 429 ? (/PerDay/.test(JSON.stringify(b)) ? 'sin cupo hasta mañana' : 'demasiado seguido') : String(b?.error?.message || '').slice(0, 60)}`); if ([404, 429, 500, 503].includes(r.status)) continue; break; }
         const x = lerGemini(b); usados.push(modelo); return x;
-      } catch (e) { falla = `${modelo}: ${e instanceof Error ? e.message.slice(0, 120) : 'error'}`; }
+      } catch (e) { fallas.push(`${modelo.replace('gemini-', '')} ${e instanceof Error ? e.message.slice(0, 60) : 'error'}`); }
     }
-    throw new Error(`IA: ${falla}`);
+    throw new Error(`IA: ${fallas.join('; ') || 'sin tiempo'}`);
   };
   try {
     const { pase } = await req.json();
