@@ -4,7 +4,7 @@
 import { conferir, escolher, type Fonte } from '../chat-ia/nucleo.ts';
 import { controlar } from '../texto-vaga/nucleo.ts';
 
-export type Modelo = (nivel: 'fuerte' | 'liviano', formato: object, sistema: string, usuario: string | object[]) => Promise<any>;
+export type Modelo = (nivel: 'fuerte' | 'liviano' | 'otro', formato: object, sistema: string, usuario: string | object[]) => Promise<any>;
 const obj = (p: Record<string, object>) => ({ type: 'object', properties: p, required: Object.keys(p) });
 const lista = (items: object) => ({ type: 'array', items });
 const S = { type: 'string' }, N = { type: 'integer' }, B = { type: 'boolean' };
@@ -62,10 +62,10 @@ const FI = obj({ vacancias: lista(obj({ imagen: N, texto: S, cargo: S, ciudad: S
 // Dos lecturas por separado: solo vale el puesto que las dos ven en la misma imagen.
 export async function leerImagenes(d: { empresa: string; hoy: string; solo_paraguay: boolean; imagenes: Imagen[] }, ia: Modelo) {
   const ims = d.imagenes.slice(0, 4), partes = [{ text: `HOY: ${d.hoy}\nEMPRESA: ${JSON.stringify(d.empresa)}` }, ...ims.flatMap((m, i) => [{ text: `IMAGEN ${i + 1}:` }, { inlineData: { mimeType: m.mime, data: m.datos } }])];
-  const leer = async (nivel: 'fuerte' | 'liviano') => { const r = await ia(nivel, FI, IMAGENES, partes); if (!Array.isArray(r?.vacancias)) throw new Error('lectura de imágenes sin respuesta'); return r.vacancias as any[]; };
+  const leer = async (nivel: 'otro' | 'liviano') => { const r = await ia(nivel, FI, IMAGENES, partes); if (!Array.isArray(r?.vacancias)) throw new Error('lectura de imágenes sin respuesta'); return r.vacancias as any[]; };
   const a = await leer('liviano'), descartadas: string[] = [];
   if (!a.length) return { vacancias: [], descartadas };
-  const b = await leer('fuerte');
+  const b = await leer('otro');
   const vacancias = a.slice(0, 20).map((v) => ({ imagen: Number(v.imagen), texto: String(v.texto || '').slice(0, 3000), cargo: limpio(v.cargo, 200), ciudad: limpio(v.ciudad, 80), pais: limpio(v.pais, 40), cierre: limpio(v.cierre, 10) })).filter((v) => {
     const otra = b.find((x) => Number(x.imagen) === v.imagen && (norm(x.cargo) === norm(v.cargo) || contiene(x.texto, v.cargo)));
     const no = !ims[v.imagen - 1] ? 'imagen inexistente' : !otra ? 'la segunda lectura no lo ve' : aceptar({ ...v, enlace: 0, publicada: ims[v.imagen - 1].fecha }, v.texto, d.hoy, d.solo_paraguay);

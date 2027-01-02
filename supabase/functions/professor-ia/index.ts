@@ -6,13 +6,14 @@ import { TAREAS } from './nucleo.ts';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const LITE = [env('CHAT_IA_REDATOR') || 'gemini-3.5-flash-lite', env('CHAT_IA_RESERVA') || 'gemini-3.1-flash-lite'];
-const MODELOS = { liviano: [...LITE, 'gemini-3.6-flash'], fuerte: [...(env('PROFESSOR_IA_MODELOS') || 'gemini-3.8-flash,gemini-3.6-flash').split(','), ...LITE] };
+const MODELOS = { liviano: [...LITE, 'gemini-3.6-flash'], otro: [LITE[1], LITE[0], 'gemini-3.6-flash'],   // «otro»: segunda lectura rápida con un modelo distinto
+   fuerte: [...(env('PROFESSOR_IA_MODELOS') || 'gemini-3.8-flash,gemini-3.6-flash').split(','), ...LITE] };
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'método' }, 405);
   const limite = Date.now() + 130000, usados: string[] = [];
-  const ia = async (nivel: 'fuerte' | 'liviano', formato: object, sistema: string, usuario: string | object[]) => {
+  const ia = async (nivel: 'fuerte' | 'liviano' | 'otro', formato: object, sistema: string, usuario: string | object[]) => {
     const fallas: string[] = [];
     for (const modelo of MODELOS[nivel]) {
       const resta = limite - Date.now(); if (resta < 5000) break;
