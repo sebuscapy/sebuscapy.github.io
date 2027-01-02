@@ -1304,6 +1304,66 @@
       "em": "2027-01-02T18:35:10.024Z",
       "urn": "make-2027-01-02T18:35:10.024Z",
       "slug": "recepcionista-de-gimnasio-encarnacion-cbec95"
+    },
+    "d05ef74c-52e6-4bb7-b19e-195fdd23ef6c": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "head-of-paid-media-100-remote-asuncion-d05ef7",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "caaa9042-a8f2-4053-8e26-3b92b31c403c": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "qa-analyst-origination-asuncion-caaa90",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "3889735d-bc70-40ab-a251-c062b9de76e8": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "product-manager-core-banking-global-asuncion-388973",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "23affcd7-12e2-4ba4-a102-c9284dae160b": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "sr-security-operations-manager-asuncion-23affc",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "eb9db50e-6b58-4d81-8107-8ecd956a0490": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "product-design-lead-asuncion-eb9db5",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "356abac3-de12-41f4-b1f1-f3dfcaf9dc8f": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "latam-senior-member-of-technical-staff-asuncion-356aba",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "fc40a938-10fd-4dff-9906-c85bd90f778d": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "consultor-senior-de-ventas-educativas-asuncion-fc40a9",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "03f54c5a-3ae2-4e9f-8a34-6e053b5f69a5": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "sales-account-specialist-asuncion-03f54c",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "ab05743c-e20d-4a0b-838e-1bd44df3abf1": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "executive-virtual-assistant-remote-latam-only-asuncion-ab0574",
+      "resumo": "2027-01-02-resumo-manha"
+    },
+    "f9ce9b39-d4f0-45ea-ab7b-83c4c3784aef": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "slug": "accounts-payable-team-lead-asuncion-f9ce9b",
+      "resumo": "2027-01-02-resumo-manha"
     }
   },
   "resumos": {
@@ -1421,6 +1481,11 @@
       "em": "2027-01-02T15:08:20.601Z",
       "urn": "make-2027-01-02T15:08:20.600Z",
       "vagas": 0
+    },
+    "2027-01-02-resumo-manha": {
+      "em": "2027-01-02T19:30:11.161Z",
+      "urn": "make-2027-01-02T19:30:11.161Z",
+      "vagas": 10
     }
   }
 }
