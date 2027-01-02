@@ -68,6 +68,13 @@ if (s) {
       if (!avisos || !convite) throw new Error('o grupo ficou incompleto');
       di({ grupo: { id: avisos, mae, convite } });
     }
+    // Entrar por el enlace no debe esperar la aprobación de nadie: no hay una persona mirando los pedidos.
+    if (p.grupoAberto) {
+      const m = await s.communityMetadata(p.grupoAberto);
+      di({ passo: m?.joinApprovalMode ? 'grupo con aprobacion' : 'grupo abierto' });
+      if (m?.joinApprovalMode) { await s.groupJoinApprovalMode(p.grupoAberto, 'off'); di({ passo: 'aprobacion apagada' }); }
+      di({ passo: `miembros ${Number(m?.size || m?.participants?.length) || 0}` });
+    }
     // Un destino que falla no impide los otros.
     for (const d of p.envios || []) {
       try {

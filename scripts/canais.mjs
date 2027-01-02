@@ -39,7 +39,12 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
   console.log(ok ? 'WhatsApp conectado.' : 'WhatsApp no se conectó.');
 } else if (process.env.CANAIS_GRUPO === 'true') {
   if (s.estado !== 'ligado') console.log('WhatsApp: sin conectar.');
-  else if (s.grupo) console.log(`El grupo ya existe: https://chat.whatsapp.com/${s.grupo.convite}`);
+  else if (s.grupo) {
+    console.log(`El grupo ya existe: https://chat.whatsapp.com/${s.grupo.convite}`);
+    const r = await whatsapp({ arquivos: s.arquivos, grupoAberto: s.grupo.mae });
+    if (r.arquivos) await sessao({ arquivos: r.arquivos });
+    if (r.erro) console.log('No se pudo revisar el grupo.');
+  }
   else {
     const r = await whatsapp({ arquivos: s.arquivos, criarGrupo: { nome: 'Se Busca PY · Vacancias', descricao: `Vacancias de trabajo de todo el Paraguay, todos los días y gratis. Solo publica Se Busca PY. Nunca pagues por conseguir un empleo. ${SITE}` } });
     if (r.arquivos) await sessao({ arquivos: r.arquivos });

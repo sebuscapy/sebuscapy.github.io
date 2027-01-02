@@ -492,7 +492,7 @@ const titulo = (t) => { secao = t; };
   p = await nova({ viewport: { width: 320, height: 800 } }); await p.goto(`${BASE}/?demo&lang=es`); await p.waitForTimeout(800);
   ok('Página inicial convida para os dois canais, em dois lugares', (await p.locator('main a[href*="whatsapp.com/channel/"]:visible').count()) === 2 && (await p.locator('main a[href="https://t.me/sebuscapy"]:visible').count()) === 2 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.locator('#recientes a').first().click(); await p.waitForTimeout(900);
-  ok('Toda vaga tem os botões dos canais', (await p.locator('#canales a:visible').count()) === 2 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  ok('Toda vaga tem os botões dos canais', (await p.locator('#canales .btn-canal:visible').count()) === 2 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.goto(`${BASE}/?demo&lang=pt`); await p.waitForTimeout(800);
   ok('Convite também em português', /Deixe a próxima vaga chegar[^]*Seguir no WhatsApp[^]*Seguir no Telegram/.test(await p.textContent('#canales')));
   await p.context().close();

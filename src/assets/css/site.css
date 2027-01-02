@@ -98,6 +98,7 @@ a.btn-li,.btn-li{background:#0A66C2;color:#fff}.btn-li:hover{background:#004182;
 .canales-botones{display:flex;flex-wrap:wrap;gap:10px}
 .canales-box{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-top:22px;padding:18px;border-radius:16px;background:#EDF9F2;border:1px solid #BFE6CF}
 .canales-box>span{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.5;color:var(--ink-2)}.canales-box strong{font-size:17px;color:var(--ink)}
+.canales-box>.canales-grupos{flex:1 1 100%;display:block;font-size:14px}.canales-grupos a{display:inline-block;padding:8px 8px 8px 0;font-weight:700}
 .canales-grande{padding:clamp(20px,3vw,28px)}.canales-grande strong{font-family:var(--display);font-weight:800;font-size:24px;line-height:1.15}
 .canales-portada{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:20px;font-size:15px;font-weight:600}
 @media(max-width:480px){.canales-box .btn-canal{flex:1 1 100%}.canales-portada .btn-canal{flex:1 1 130px}}

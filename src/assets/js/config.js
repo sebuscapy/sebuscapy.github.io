@@ -8,6 +8,7 @@ export const CONFIG = {
   SITE_URL: 'https://sebuscapy.github.io',
   WHATSAPP_CANAL: 'https://whatsapp.com/channel/0029Vb9Mf9BIt5ru6PkgfJ3d',   // enlace del canal (https://whatsapp.com/channel/...); vacío = el botón no aparece
   TELEGRAM_CANAL: 'https://t.me/sebuscapy',   // enlace del canal (https://t.me/...)
+  WHATSAPP_GRUPO: 'https://chat.whatsapp.com/HUziJ5RFz2N0AOTfqhHYcx',   // enlace para entrar al grupo; vacío = sin enlace en el sitio
   TELEGRAM_GRUPO: '',   // enlace del grupo público; vacío = el robô publica solo en el canal
 };
 // ?demo=1 en la dirección fuerza el modo demostración (para pruebas sin tocar la base real)
