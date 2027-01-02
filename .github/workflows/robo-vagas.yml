@@ -1,6 +1,7 @@
 # Robô de vacancias: lee fuentes públicas (respetando robots.txt), carga vacancias nuevas con texto propio
 # y aprende de las correcciones (tablas robo_regras, robo_correcoes y robo_execucoes). Gratis: GitHub Actions + Supabase.
-# Quien decide la hora es la base (pg_cron «github-robo», 10h47 y 17h47 de Paraguay), antes de las búsquedas de Claude.
+# Quien decide la hora es la base (pg_cron «github-robo», 10h47 y 17h47 de Paraguay); también corre cuando el equipo toca
+# «Buscar vagas agora» en el panel. No depende de Claude: las páginas difíciles las lee Gemini, que además revisa y enseña.
 # Necesita el secreto SUPABASE_DB_URL (el mismo de la copia de seguridad).
 name: Robô de vacancias
 on:
@@ -53,6 +54,12 @@ jobs:
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
           node scripts/robo-vagas.mjs
+      - name: El profesor (Gemini) revisa y le enseña al robô
+        if: ${{ !cancelled() && !inputs.so_cv && !inputs.so_textos }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ROBO_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+        run: node scripts/professor.mjs
       - name: Estudiar las vacancias para «Armá tu currículum»
         if: ${{ !cancelled() && !inputs.ensaio && !inputs.so_textos }}
         env:

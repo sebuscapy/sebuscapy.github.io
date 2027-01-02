@@ -4,7 +4,7 @@ name: Testes do banco
 on:
   push:
     branches: [main]
-    paths: ['supabase/migrations/**', 'testes/banco/**', '.github/workflows/testes-banco.yml', 'testes/busca.mjs', 'src/assets/js/busca.js', 'testes/cv.mjs', 'testes/cv-ia.mjs', 'supabase/functions/cv-ia/**', 'src/assets/js/cv-*.js']
+    paths: ['supabase/migrations/**', 'testes/banco/**', '.github/workflows/testes-banco.yml', 'testes/busca.mjs', 'src/assets/js/busca.js', 'testes/cv.mjs', 'testes/cv-ia.mjs', 'supabase/functions/cv-ia/**', 'supabase/functions/professor-ia/**', 'testes/professor-ia.mjs', 'src/assets/js/cv-*.js']
   pull_request:
     paths: ['supabase/migrations/**', 'testes/banco/**']
   workflow_dispatch:
@@ -36,4 +36,5 @@ jobs:
       - run: node testes/cv.mjs
       - run: node testes/relatorios.mjs
       - run: node testes/cv-ia.mjs
+      - run: node testes/professor-ia.mjs
       - run: node testes/banco/cenarios.mjs

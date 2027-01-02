@@ -1,7 +1,7 @@
 // Painel da equipe (em português)
 import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import './noframe.js';
-import { updatePassword, mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
+import { updatePassword, mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboBuscar, adminRoboEstado, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -567,13 +567,43 @@ $('#form-bloqueio')?.addEventListener('submit', async (e) => {
 
 // ---------- Robô de vagas ----------
 const TIPO_REGRA = { area_titulo: 'Área por cargo', area: 'Área por palavra', cidade: 'Cidade', titulo: 'Cargo corrigido', ignorar_titulo: 'Ignorar cargo', ignorar_empresa: 'Ignorar empresa', fonte: 'Fonte nova', fonte_off: 'Fonte desligada', licao: 'Lição' };
-const ORIGEM = { auto: 'aprendeu sozinho', claude: 'ensinada pelo Claude', equipe: 'da equipe' };
+const ORIGEM = { auto: 'aprendeu sozinho', claude: 'ensinada pelo Claude', gemini: 'ensinada pelo Gemini', equipe: 'da equipe' };
+function soma(r, k) { return Object.values(r || {}).reduce((s, v) => s + (Number(v?.[k]) || 0), 0); }
+function frases(l) { return l.filter(([n]) => n).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`).join(', '); }
+function doProfessor(p) { return p && (frases([[p.vagas_revisadas, 'vaga revisada', 'vagas revisadas'], [p.corrigidas, 'correção', 'correções'], [p.retidas, 'retida para você ver', 'retidas para você ver'], [p.textos_lidos, 'texto lido', 'textos lidos'], [p.textos_corrigidos, 'texto corrigido', 'textos corrigidos'], [p.chat_revisado, 'resposta do chat revisada', 'respostas do chat revisadas'], [p.respostas_novas, 'resposta nova', 'respostas novas'], [p.perguntas_para_equipe, 'pergunta para você', 'perguntas para você']]) || 'nada novo para revisar'); }
+var vigia = null;   // «var» y funciones: la pestaña puede abrirse antes de que termine de cargar el archivo
+// Situação da busca pedida no painel: atualiza sozinha enquanto a aba do robô estiver aberta.
+function mostraBusca(s) {
+  const r = s.execucao?.resumo || {}, hora = (x) => new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), n = soma(r, 'cargadas');
+  const vagas = n === 1 ? '1 vaga nova entrou' : `${n} vagas novas entraram`;
+  const textos = {
+    livre: 'Procura em todas as fontes do robô e nos sites das empresas. Leva de 10 a 40 minutos. O LinkedIn fica de fora: para ele, peça NOVAS VAGAS ao Claude.',
+    na_fila: 'Pedido enviado. A busca começa em um ou dois minutos.',
+    buscando: Object.keys(r).length ? `${vagas}. Agora a IA está escrevendo as descrições.` : `Buscando desde as ${s.execucao ? hora(s.execucao.inicio) : ''}. Pode fechar esta página: a busca continua.`,
+    pronta: s.execucao?.fim ? `Pronto às ${hora(s.execucao.fim)}: ${n ? vagas : 'nenhuma vaga nova desta vez'}.${soma(r, 'a_revision') ? ' Parte delas espera a sua revisão.' : ''}` : '',
+    nao_comecou: 'A busca pedida não começou. Tente de novo.',
+  };
+  $('#robo-busca-estado').textContent = textos[s.estado] || '';
+  const ocupado = ['na_fila', 'buscando'].includes(s.estado), b = $('#b-buscar');
+  b.disabled = ocupado; b.textContent = ocupado ? 'Buscando…' : 'Buscar vagas agora';
+  clearTimeout(vigia);
+  if (ocupado) vigia = setTimeout(async () => {
+    if (document.querySelector('[data-panel="robo"]').hidden) return;
+    try { const x = await adminRoboEstado(); mostraBusca(x); if (x.estado === 'pronta') await loadRobo(); } catch { /* tenta ao abrir a aba de novo */ }
+  }, 20000);
+}
+$('#b-buscar')?.addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  try { mostraBusca(await adminRoboBuscar()); toast('Busca pedida'); }
+  catch (err) { await adminRoboEstado().then(mostraBusca).catch(() => { $('#b-buscar').disabled = false; }); $('#robo-busca-estado').textContent = err.message || 'Não foi possível pedir a busca. Tente de novo.'; }
+});
 async function loadRobo() {
+  adminRoboEstado().then(mostraBusca).catch(() => { $('#robo-busca-estado').textContent = 'Não foi possível ler a situação da busca.'; });
   const d = await adminRobo();
   $('#robo-resumo').innerHTML = `<div class="card">Nos últimos 7 dias o robô carregou <strong>${d.cargadas_7d}</strong> vagas e recebeu <strong>${d.corregidas_7d}</strong> correções. Memória: <strong>${d.regras.filter((r) => r.ativo).length}</strong> regras ativas.</div>`;
   $('#robo-execucoes').innerHTML = d.execucoes.length ? d.execucoes.map((e) => {
-    const fontes = Object.entries(e.resumo || {}).map(([f, v]) => `${esc(f)}: ${v.cargadas || v.cargaria || 0} ${e.modo === 'ensaio' ? 'carregaria' : 'carregadas'} de ${v.leidas || 0} lidas`).join(' · ');
-    return `<div class="card" style="padding:10px 14px;font-size:14px"><strong>${new Date(e.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>${e.modo === 'ensaio' ? ' (ensaio)' : ''} · ${fontes || 'sem fontes'}${e.pendentes ? ` · <span class="muted">${e.pendentes} coisas que não entendeu</span>` : ''}${e.erros?.length ? `<br><span style="color:#B42318">${e.erros.map(esc).join('<br>')}</span>` : ''}</div>`;
+    const fontes = Object.entries(e.resumo || {}).filter(([f, v]) => v && typeof v === 'object' && !['textos', 'professor', 'professor_ensaio', 'sitios_revistos', 'muestras', 'sitios'].includes(f) && (!/^(emp|sitio)-/.test(f) || v.cargadas || v.cargaria)).map(([f, v]) => `${esc(f)}: ${v.cargadas || v.cargaria || 0} ${e.modo === 'ensaio' ? 'carregaria' : 'carregadas'} de ${v.leidas || 0} lidas`).join(' · ');
+    return `<div class="card" style="padding:10px 14px;font-size:14px"><strong>${new Date(e.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>${e.modo === 'ensaio' ? ' (ensaio)' : ''} · ${fontes || 'sem vagas novas'}${e.resumo?.professor ? `<br><strong>Gemini:</strong> ${esc(doProfessor(e.resumo.professor))}` : ''}${e.pendentes ? ` · <span class="muted">${e.pendentes} coisas que não entendeu</span>` : ''}${e.erros?.length ? `<br><span style="color:#B42318">${e.erros.map(esc).join('<br>')}</span>` : ''}</div>`;
   }).join('') : '<p class="muted">O robô ainda não rodou.</p>';
   $('#robo-regras').innerHTML = d.regras.length ? d.regras.map((r) => `<div class="card row" data-regra="${r.id}" style="padding:8px 14px;font-size:14px;${r.ativo ? '' : 'opacity:.55'}">
       <span style="flex:1 1 320px"><strong>${esc(TIPO_REGRA[r.tipo] || r.tipo)}:</strong> ${esc(r.padrao)}${r.valor ? ` → ${esc(r.valor.length > 120 ? r.valor.slice(0, 120) + '…' : r.valor)}` : ''} <span class="muted">· ${esc(ORIGEM[r.origem] || r.origem)}${r.usos ? ` · usada ${r.usos}×` : ''}${r.nota ? ` · ${esc(r.nota)}` : ''}</span></span>
@@ -593,7 +623,7 @@ async function loadChatIA() {
   $('#ia-estado').innerHTML = `<span style="flex:1 1 300px">A IA está <strong>${d.ativo ? 'ligada' : 'desligada'}</strong> · ${d.hoje} de ${d.limite_dia} perguntas nas últimas 24 horas</span><button type="button" class="btn btn-line btn-sm" data-ia-ativar="${d.ativo ? '0' : '1'}">${d.ativo ? 'Desligar a IA' : 'Ligar a IA'}</button>`;
   $('#ia-respostas').innerHTML = d.respostas.length ? d.respostas.map((x) => `<div class="card row" data-ia="${esc(x.id)}" style="padding:10px 14px;font-size:14px;border-left:5px solid ${x.util === false ? '#F76707' : x.revisao === 'pendente' ? '#F59F00' : '#CBD5E1'}">
       <span style="flex:1 1 100%;display:flex;flex-direction:column;gap:4px"><strong>«${esc(x.pergunta)}»</strong><span>${esc(x.resposta || '')}</span>${x.correcao ? `<span><strong>Correção:</strong> ${esc(x.correcao)}</span>` : ''}
-      <span class="muted">${x.estado === 'mostrada' ? 'mostrada ao visitante' : `barrada antes de aparecer (${esc(x.motivo || '')})`}${x.util === true ? ' · o visitante disse que ajudou' : x.util === false ? ' · o visitante disse que não ajudou' : ''} · ${IA_REV[x.revisao]}${x.revisado_por ? ` (${x.revisado_por === 'claude' ? 'Claude' : 'equipe'})` : ''}</span></span>
+      <span class="muted">${x.estado === 'mostrada' ? 'mostrada ao visitante' : `barrada antes de aparecer (${esc(x.motivo || '')})`}${x.util === true ? ' · o visitante disse que ajudou' : x.util === false ? ' · o visitante disse que não ajudou' : ''} · ${IA_REV[x.revisao]}${x.revisado_por ? ` (${{ claude: 'Claude', gemini: 'Gemini' }[x.revisado_por] || 'equipe'})` : ''}</span></span>
       <span class="row" style="gap:8px">${x.revisao === 'pendente' && x.estado === 'mostrada' ? '<button type="button" class="btn btn-line btn-sm" data-ia-rev="correta">Está correta</button>' : ''}<button type="button" class="btn btn-line btn-sm" data-ia-corrigir>Corrigir</button>${x.revisao === 'pendente' ? '<button type="button" class="btn btn-line btn-sm" data-ia-rev="descartada">Descartar</button>' : ''}</span>
       <form data-ia-form hidden style="flex:1 1 100%;display:flex;flex-direction:column;gap:8px"><label class="f">Resposta certa<textarea class="input" name="texto" rows="3" required minlength="5" maxlength="1000">${esc(x.correcao || x.resposta || '')}</textarea></label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Salvar correção</button></form></div>`).join('') : '<p class="muted">Nenhuma resposta da IA ainda.</p>';
 }
@@ -625,11 +655,11 @@ async function loadChat() {
       <span style="font-size:14px;white-space:pre-line">${esc(m.mensagem)}</span></span>
       <span class="row" style="gap:8px"><a class="btn btn-dark btn-sm" href="mailto:${esc(m.email)}?subject=${encodeURIComponent('Se Busca PY')}">Responder por e-mail</a>
       ${m.status === 'novo' ? '<button type="button" class="btn btn-line btn-sm" data-ct-st="respondido">Marcar como respondida</button>' : ''}<button type="button" class="btn btn-line btn-sm" data-ct-st="arquivado">Arquivar</button></span></div>`).join('') : '<p class="muted">Nenhuma mensagem.</p>';
-  // Primeiro as que esperam uma orientação da equipe; as outras o Claude avalia nas rotinas diárias.
+  // Primeiro as que esperam uma orientação da equipe; as outras o Gemini avalia depois de cada busca.
   const espera = (x) => x.consulta && !x.orientacao;
   $('#duvidas').innerHTML = d.duvidas.length ? [...d.duvidas].sort((a, b) => !!espera(b) - !!espera(a)).map((x) => `<div class="card row" data-dv="${x.id}" style="padding:10px 14px;font-size:14px${espera(x) ? ';border-left:5px solid #F76707' : ''}"><span style="flex:1 1 300px">«${esc(x.pergunta)}» <span class="muted">· ${x.lang === 'pt' ? 'pt' : 'es'} · ${new Date(x.criado_em).toLocaleDateString('pt-BR')}${x.orientacao ? ' · orientação recebida: a resposta entra na próxima rotina' : x.consulta ? '' : ' · será avaliada na próxima rotina'}</span></span><button type="button" class="btn btn-line btn-sm" data-dv-ok>${espera(x) ? 'Ignorar' : 'Resolvida'}</button>
-      ${espera(x) ? `<form data-dv-form style="flex:1 1 100%;display:flex;flex-direction:column;gap:8px"><label class="f"><strong>O Claude pergunta: ${esc(x.consulta)}</strong><textarea class="input" name="texto" rows="2" required minlength="2" maxlength="1000" placeholder="Escreva com suas palavras; o Claude redige a resposta em espanhol e português."></textarea></label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Enviar orientação</button></form>` : ''}</div>`).join('') : '<p class="muted">Nenhuma pergunta pendente.</p>';
-  $('#faq-lista').innerHTML = d.faq.map((f) => `<div class="card" style="padding:8px 14px;font-size:14px;${f.ativo ? '' : 'opacity:.55'}"><strong>${esc(f.pergunta_es)}</strong> <span class="muted">· ${f.origem === 'claude' ? 'ensinada pelo Claude' : 'da equipe'}${f.usos ? ` · usada ${f.usos}×` : ''}</span></div>`).join('');
+      ${espera(x) ? `<form data-dv-form style="flex:1 1 100%;display:flex;flex-direction:column;gap:8px"><label class="f"><strong>Preciso da sua resposta: ${esc(x.consulta)}</strong><textarea class="input" name="texto" rows="2" required minlength="2" maxlength="1000" placeholder="Escreva com suas palavras; a resposta é redigida em espanhol e português."></textarea></label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Enviar orientação</button></form>` : ''}</div>`).join('') : '<p class="muted">Nenhuma pergunta pendente.</p>';
+  $('#faq-lista').innerHTML = d.faq.map((f) => `<div class="card" style="padding:8px 14px;font-size:14px;${f.ativo ? '' : 'opacity:.55'}"><strong>${esc(f.pergunta_es)}</strong> <span class="muted">· ${ORIGEM[f.origem] || 'da equipe'}${f.usos ? ` · usada ${f.usos}×` : ''}</span></div>`).join('');
 }
 $('#contatos')?.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-ct-st]'); if (!b) return;

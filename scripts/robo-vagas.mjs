@@ -8,6 +8,7 @@
 // Uso: SUPABASE_DB_URL=... node scripts/robo-vagas.mjs        (ROBO_ENSAIO=true: no escribe vacancias)
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { MINIMO } from '../src/assets/js/calculo.js';
 import { permitido, UA } from './robots.mjs';
 import { cerrarNavegador, enlaceEmpleo, huella, leerSitio, recorte } from './pagina-empresa.mjs';
 import { profesor } from './professor-pedir.mjs';
@@ -135,6 +136,11 @@ function jobPosting(h) {
   }
   return null;
 }
+// Jornada completa por menos que el salario mínimo (el mismo valor de la calculadora del sitio).
+function pagaMenos(jp) {
+  const s = jp.baseSalary, v = s?.value ?? {}, n = Number(v.maxValue ?? v.value ?? v.minValue ?? (typeof v === 'object' ? NaN : v));
+  return /^(PYG|GS)/i.test(s?.currency || v.currency || '') && /^(MONTH|)$/i.test(v.unitText || '') && n > 100000 && n < MINIMO && !/PART/i.test([jp.employmentType].flat().join());
+}
 async function* jsonld(fonte) {
   const vistos = new Set();
   for (const lista of fonte.listas || [fonte.sitemap]) {
@@ -163,6 +169,7 @@ async function* jsonld(fonte) {
       const aberta = jp.validThrough && Date.parse(jp.validThrough) > Date.now();
       if (dias != null && dias > DIAS && !(aberta && dias <= 45)) { conta(fonte.id, 'vieja'); continue; }   // más de 20 días solo si el aviso sigue abierto (hasta 45)
       if (jp.validThrough && !aberta) { conta(fonte.id, 'vencida'); continue; }
+      if (fonte.minimo && pagaMenos(jp)) { conta(fonte.id, 'menos_que_el_minimo'); continue; }
       yield {
         url: jp.url || url, titulo: txt(jp.title), empresa: txt(jp.hiringOrganization?.name), cidade: loc.addressLocality || loc.addressRegion || '',
         modalidade: jp.jobLocationType === 'TELECOMMUTE' ? 'remoto' : '', dias, validThrough: jp.validThrough, apply: jp.url || url,
@@ -281,6 +288,7 @@ const FONTES = [
   { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
   { id: 'emple', nome: 'emple.app', tipo: 'jsonld', sitemap: 'https://emple.app/sitemap.xml', enlace: '^/vacante/[^/?#]+-\\d+$', max: 80, max_novas: 25 },
   { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
+  { id: 'mipleo', nome: 'Mipleo', tipo: 'jsonld', listas: ['https://py.mipleo.com/ofertas-de-trabajo/', ...[2, 3, 4].map((n) => `https://py.mipleo.com/ofertas-de-trabajo?pag=${n}`)], enlace: '^(https://py\\.mipleo\\.com)?/ofertas-de-trabajo/oferta-de-trabajo-en-[^/]+/[^/]+-\\d+\\.html$', max: 20, max_novas: 15, minimo: true },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
   // sitio de una empresa: {"tipo":"empresa","empresa":"Nombre","listas":["URL de la lista"],"enlace":"regex del camino","max_novas":12,"solo_paraguay":true si la empresa publica solo de Paraguay,"ciudad":"si el sitio no la dice","sede":"ciudad de la casa central"}
@@ -452,6 +460,8 @@ for (const x of inserir) {
     cargadas++; conta(x.fonte.id, 'cargadas');
   } catch (err) { erros.push(`${x.fonte.id} «${x.titulo}»: ${err.message}`); conta(x.fonte.id, 'error_al_cargar'); }
 }
+
+if (!ENSAIO) await q(`update robo_execucoes set resumo = $2 where id = $1`, [exec, JSON.stringify(resumo)]);   // el panel ya puede decir cuántas entraron
 
 // ---------------------------------------------------------------- resumen de cada vacancia
 // Jornada según los datos del propio anuncio (si trae dos distintas, ninguna). Si no viene, la base la busca en el texto.

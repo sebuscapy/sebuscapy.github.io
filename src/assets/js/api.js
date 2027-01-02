@@ -723,6 +723,9 @@ export async function adminBlockDelete(id) { const c = await sb(); must(await c.
 
 // ---------- robô de vagas ----------
 export async function adminRobo() { if (DEMO) return { execucoes: [], regras: [], cargadas_7d: 0, corregidas_7d: 0 }; const c = await sb(); return must(await c.rpc('admin_robo')); }
+let demoBusca = null;   // en la demostración, la búsqueda pedida avanza sola
+export async function adminRoboEstado() { if (DEMO) { const t = demoBusca && Date.now() - demoBusca; return !t ? { estado: 'livre' } : t < 15000 ? { estado: 'na_fila' } : { estado: t < 50000 ? 'buscando' : 'pronta', execucao: { inicio: demoBusca, fim: t < 50000 ? null : demoBusca + 50000, resumo: t < 30000 ? {} : { buscotrabajo: { cargadas: 4 }, 'sitio-206': { cargadas: 1 } } } }; } const c = await sb(); return must(await c.rpc('admin_robo_estado')); }
+export async function adminRoboBuscar() { if (DEMO) { demoBusca = Date.now() - 1; return adminRoboEstado(); } const c = await sb(); const { data, error } = await c.rpc('admin_robo_buscar'); if (error) throw new Error(error.code === 'P0001' ? error.message : ''); return data; }
 export async function adminRoboRegra(id, ativo) { const c = await sb(); must(await c.rpc('admin_robo_regra', { p_id: id, p_ativo: ativo })); }
 
 // ---------- asistente (chat) y contacto ----------

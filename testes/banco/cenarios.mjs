@@ -737,6 +737,40 @@ r = await como(ADMIN, 'select admin_robo() x');
 ok('Equipe vê as corridas e as regras do robô', !r.erro && Array.isArray(r.rows?.[0]?.x?.regras), r.erro);
 ok('Empresa comum não vê o painel do robô', !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo()')).erro);
 
+// O professor (Gemini) corrige com a mesma memória, sem passar por cima do que uma pessoa ou o Claude ensinou.
+const vp = async (slug, titulo) => (await sys(`insert into jobs (slug, title, area, city, description, source, status, source_name, source_company, apply_url, ingest, ingest_meta) values ($1, $2, 'Otros', 'Asunción', 'Vaga carregada pelo robô para o professor revisar.', 'daily', 'published', 'Teste', 'Empresa Z', 'https://exemplo.test/' || $1, 'robo', jsonb_build_object('titulo', $2::text, 'cidade', 'sucursal 9')) returning id`, [slug, titulo])).rows[0].id;
+const gemini = async (sql, p) => { await c.query('begin'); try { await c.query(`select set_config('robo.professor', 'gemini', true)`); await c.query(sql, p); await c.query('commit'); } catch (e) { await c.query('rollback'); return e.message; } };
+const p1 = await vp('pr-1', 'Gestor de Flota'), p2 = await vp('pr-2', 'Content Editor'), p3 = await vp('pr-3', 'Gestor de Flota');
+await gemini(`update jobs set area = 'Compras y logística' where id = $1`, [p1]);
+r = await um(null, `select valor, origem from robo_regras where tipo = 'area_titulo' and padrao = 'gestor de flota'`);
+ok('Correção do Gemini vira regra com o nome dele', r?.valor === 'Compras y logística' && r.origem === 'gemini', JSON.stringify(r));
+await sys(`update robo_regras set origem = 'equipe' where tipo = 'area_titulo' and padrao = 'content editor'`);
+await gemini(`update jobs set area = 'Tecnología' where id = $1`, [p2]);
+r = await um(null, `select valor, origem from robo_regras where tipo = 'area_titulo' and padrao = 'content editor'`);
+ok('O Gemini não muda uma regra da equipe', r?.valor === 'Ventas' && r.origem === 'equipe', JSON.stringify(r));
+await sys(`update jobs set area = 'Administración' where id = $1`, [p3]);
+r = await um(null, `select valor, origem from robo_regras where tipo = 'area_titulo' and padrao = 'gestor de flota'`);
+ok('A correção de uma pessoa vale mais que a do Gemini', r?.valor === 'Administración' && r.origem === 'auto', JSON.stringify(r));
+await gemini(`update jobs set city = 'Luque' where id = $1`, [p1]);
+ok('O Gemini corrige a cidade sem criar regra geral', !(await sys(`select 1 from robo_regras where tipo = 'cidade' and padrao = 'sucursal 9'`)).count);
+ok('O Gemini consegue reter uma vaga com o motivo', !(await gemini(`update jobs set status = 'review', admin_note = 'robô: o Gemini reteve, parece cobrar dinheiro do candidato' where id = $1`, [p1])));
+
+await sys(`update robo_execucoes set fim = now() where fim is null`);
+ok('Visitante não pede busca de vagas', !!(await como(anon, 'select admin_robo_buscar()')).erro);
+ok('Empresa comum não pede busca de vagas', !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo_buscar()')).erro && !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo_estado()')).erro);
+r = await como(SUPER, 'select admin_robo_buscar() x');
+ok('Equipe pede uma busca no painel', !r.erro && r.rows[0].x.estado === 'na_fila', r.erro);
+r = await como(SUPER, 'select admin_robo_buscar() x');
+ok('Não aceita dois pedidos ao mesmo tempo', /em andamento/.test(r.erro || ''), r.erro);
+const ex = (await sys(`insert into robo_execucoes (modo) values ('real') returning id`)).rows[0].id;
+ok('Painel mostra que está buscando', (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x.estado === 'buscando');
+await sys(`update robo_execucoes set fim = now(), resumo = '{"buscotrabajo":{"cargadas":3}}' where id = $1`, [ex]);
+r = (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x;
+ok('Painel mostra o resultado da busca', r.estado === 'pronta' && r.execucao.resumo.buscotrabajo.cargadas === 3, JSON.stringify(r));
+ok('Espera 20 minutos entre uma busca e outra', /20 minutos/.test((await como(SUPER, 'select admin_robo_buscar()')).erro || ''));
+await sys(`update robo_pedidos set pedido_em = now() - interval '30 minutes'`);
+ok('Depois disso aceita outro pedido', !(await como(SUPER, 'select admin_robo_buscar()')).erro);
+
 titulo('20. Assistente do site (chat) e contato');
 r = await como(anon, 'select chave, resposta_es from chat_faq order by ordem');
 ok('Visitante lê as respostas do assistente', !r.erro && r.rows.length >= 10, r.erro);

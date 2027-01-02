@@ -24,7 +24,9 @@ const util = (t) => t.replace(/\[\d+\]/g, '').length;
 
 let nav = null;
 export async function cerrarNavegador() { await nav?.close().catch(() => {}); nav = null; }
-export async function conNavegador(url) {
+const plazo = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('el navegador tardó demasiado')), ms); })]).finally(() => clearTimeout(t)); };
+export const conNavegador = (url) => plazo(abrirEnNavegador(url), 75000);
+async function abrirEnNavegador(url) {
   const { chromium } = await import('playwright-core');
   nav ||= await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' });
   const ctx = await nav.newContext({ userAgent: UA, locale: 'es-PY', extraHTTPHeaders: { 'Accept-Language': 'es-PY,es;q=0.9' } });
