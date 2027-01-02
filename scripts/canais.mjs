@@ -1,5 +1,5 @@
 // Publica en los canales (y grupos) de Telegram y WhatsApp, o conecta WhatsApp si alguien lo pidió en el panel.
-// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes y cinco vacancias sueltas por día. Sin nada pendiente, no publica.
+// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes y trece vacancias sueltas por día, una publicación por hora. Sin nada pendiente, no publica.
 // El registro del GitHub es público: aquí no se escriben números, códigos ni textos de error de terceros.
 // Ensayo: CANAIS_ENSAIO=true muestra los textos y no envía nada.
 import { readFile } from 'node:fs/promises';

@@ -1,5 +1,5 @@
 # Vacancias en los canales de Telegram y WhatsApp, y conexión de WhatsApp pedida en el panel.
-# Lo dispara la base (agendador.canal_tick): resúmenes a las 9h50, 14h50 y 17h50, y cinco vacancias sueltas en horarios sorteados entre las 6h y las 22h de Paraguay.
+# Lo dispara la base (agendador.canal_tick): resúmenes a las 9h50, 14h50 y 17h50, y una vacancia suelta en cada una de las otras horas, entre las 6h y las 22h de Paraguay.
 name: Canales
 on:
   workflow_dispatch:
