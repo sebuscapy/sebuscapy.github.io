@@ -6,7 +6,7 @@ import { TAREAS } from './nucleo.ts';
 
 const env = (k: string) => Deno.env.get(k) || '';
 const LITE = [env('CHAT_IA_REDATOR') || 'gemini-3.5-flash-lite', env('CHAT_IA_RESERVA') || 'gemini-3.1-flash-lite'];
-const MODELOS = { liviano: LITE, fuerte: [...(env('PROFESSOR_IA_MODELOS') || 'gemini-3.8-flash,gemini-3.6-flash').split(','), ...LITE] };
+const MODELOS = { liviano: [...LITE, 'gemini-3.6-flash'], fuerte: [...(env('PROFESSOR_IA_MODELOS') || 'gemini-3.8-flash,gemini-3.6-flash').split(','), ...LITE] };
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req: Request) => {

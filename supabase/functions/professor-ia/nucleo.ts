@@ -152,7 +152,7 @@ export async function escribirFaq(d: { pregunta: string; consulta: string; orien
   const fuente: Fonte[] = [{ chave: 'equipo', titulo: d.pregunta, texto: `${d.orientacion} ${d.consulta}` }];
   const no = conferir(f.respuesta_es, ['equipo'], fuente) || conferir(f.respuesta_pt, ['equipo'], fuente) || (f.pregunta_es.length < 5 || f.pregunta_pt.length < 5 || f.palabras.length < 3 ? 'faltan datos' : null);
   if (no) return { error: no };
-  const v = await ia('liviano', obj({ aprobada: B, motivo: S }), `Sos un verificador estricto. ${DATO} Aprobá solo si las dos respuestas dicen lo mismo que la orientación del equipo, sin agregar ni cambiar nada.`, JSON.stringify({ orientacion: d.orientacion, es: f.respuesta_es, pt: f.respuesta_pt }));
+  const v = await ia('fuerte', obj({ aprobada: B, motivo: S }), `Sos un verificador estricto. ${DATO} Aprobá solo si las dos respuestas dicen lo mismo que la orientación del equipo, sin agregar ni cambiar nada.`, JSON.stringify({ orientacion: d.orientacion, es: f.respuesta_es, pt: f.respuesta_pt }));
   return v?.aprobada === true ? f : { error: limpio(v?.motivo, 200) || 'no pasó la segunda lectura' };
 }
 

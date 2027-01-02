@@ -103,3 +103,14 @@ end;
 $$;
 revoke execute on function admin_robo_buscar(), admin_robo_estado() from public, anon;
 grant execute on function admin_robo_buscar(), admin_robo_estado() to authenticated;
+
+-- Sitios que el robô pasa a leer con Gemini (probados el 02/01/2027). Quedan para lectura a mano los que bloquean robots
+-- (BCP, LDC, Deloitte, Prosegur, Citi, Unilever), los que no cargan completos (Itaú, Bayer) y los que publican en imágenes (Mega, El Productor).
+update empresas_sitios set lectura = 'ia' where lectura = 'claude' and empresa not in ('Banco Central del Paraguay (BCP)', 'Louis Dreyfus Company Paraguay', 'Deloitte Paraguay', 'Prosegur Paraguay',
+  'Citibank Paraguay', 'Unilever Paraguay', 'Banco Itaú Paraguay', 'Bayer Paraguay', 'Mega Eletrônicos', 'El Productor Seguros');
+update empresas_sitios set sede = case empresa when 'Cooperativa Fernheim' then 'Filadelfia' else 'Asunción' end where empresa in ('Cooperativa Fernheim', 'Interfisa Banco', 'Roshka');
+update empresas_sitios set solo_paraguay = true where empresa = 'Roshka';
+update empresas_sitios set vacancias = 'https://apply.corteva.com/careers?location=Paraguay' where empresa = 'Corteva Agriscience Paraguay';
+-- Reglas que nunca trajeron vacancias; esos sitios ahora se leen con Gemini o no dejan leer. Quedan apagadas, no borradas.
+update robo_regras set ativo = false, atualizado_em = now(), nota = 'Apagada el 02/01/2027: la reemplaza la lectura con Gemini o el sitio no deja leer'
+  where tipo = 'fonte' and padrao in ('emp-rieder', 'emp-agrotec', 'emp-ferrere', 'emp-paracel', 'emp-terport', 'emp-prosegur');
