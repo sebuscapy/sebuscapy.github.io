@@ -17,11 +17,11 @@ import { deHimalayas, textoAnuncio, urlHimalayas } from './texto-anuncio.mjs';
 
 const ENSAIO = process.env.ROBO_ENSAIO === 'true';
 const DIAS = Number(process.env.ROBO_DIAS ?? 20);          // antigüedad máxima de la vacancia
-const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 80);      // vacancias nuevas por corrida
-const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 60);  // ídem, para los sitios propios de las empresas (cuenta aparte)
+const MAX_TOTAL = Number(process.env.ROBO_MAX ?? 150);      // vacancias nuevas por corrida
+const MAX_EMPRESAS = Number(process.env.ROBO_MAX_EMPRESAS ?? 100);  // ídem, para los sitios propios de las empresas (cuenta aparte)
 const DIAS_EMPRESA = 90;                                    // en el sitio de la empresa, lo que sigue en la lista sigue abierto
 const SOLO_TEXTOS = process.env.ROBO_SO_TEXTOS === 'true';    // no busca vacancias nuevas: solo mejora los textos
-const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 150));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
+const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 200));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
 const PAUSA_IA_MS = 9000;                                   // el cupo gratis permite 15 pedidos por minuto
 const SITIOS_IA = process.env.ROBO_SITIOS_IA !== 'false';      // páginas de empresas sin datos ordenados: las lee el profesor (Gemini)
 const MAX_REVISTOS = Number(process.env.ROBO_REVISTOS ?? 10);   // sitios sin página de empleo que se vuelven a mirar por corrida
@@ -313,10 +313,10 @@ const sitiosVistos = [];
 const GENERICO = /banco de (talento|dato|cv|curr)|base de datos general|(postulaci[oó]n|candidatura) espont[aá]nea|talent (pool|community)|cv a base|no encontraste/i;   // no es una vacancia
 
 const FONTES = [
-  { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 10, max_novas: 60 },
+  { id: 'buscotrabajo', nome: 'Busco Trabajo Paraguay', tipo: 'buscotrabajo', paginas: 15, max_novas: 120 },
   { id: 'emple', nome: 'emple.app', tipo: 'jsonld', sitemap: 'https://emple.app/sitemap.xml', enlace: '^/vacante/[^/?#]+-\\d+$', max: 80, max_novas: 25 },
   { id: 'toptrabajos', nome: 'TopTrabajos', tipo: 'jsonld', listas: ['https://www.toptrabajos.com/py/empleos'], enlace: '^/py/empleos/[^/?#]+-[A-Za-z0-9]{6,}$', max: 40, max_novas: 20 },
-  { id: 'mipleo', nome: 'Mipleo', tipo: 'jsonld', listas: ['https://py.mipleo.com/ofertas-de-trabajo/', ...[2, 3, 4].map((n) => `https://py.mipleo.com/ofertas-de-trabajo?pag=${n}`)], enlace: '^(https://py\\.mipleo\\.com)?/ofertas-de-trabajo/oferta-de-trabajo-en-(?!extranjero)[^/]+/[^/]+-\\d+\\.html$', max: 20, max_novas: 15, minimo: true },
+  { id: 'mipleo', nome: 'Mipleo', tipo: 'jsonld', listas: ['https://py.mipleo.com/ofertas-de-trabajo/', ...[2, 3, 4].map((n) => `https://py.mipleo.com/ofertas-de-trabajo?pag=${n}`)], enlace: '^(https://py\\.mipleo\\.com)?/ofertas-de-trabajo/oferta-de-trabajo-en-(?!extranjero)[^/]+/[^/]+-\\d+\\.html$', max: 30, max_novas: 25, minimo: true },
 ];
 for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: valor = {"nome","tipo":"jsonld","listas":[...],"enlace":"regex"}
   // sitio de una empresa: {"tipo":"empresa","empresa":"Nombre","listas":["URL de la lista"],"enlace":"regex del camino","max_novas":12,"solo_paraguay":true si la empresa publica solo de Paraguay,"ciudad":"si el sitio no la dice","sede":"ciudad de la casa central"}
@@ -326,7 +326,7 @@ for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: val
 
 if (SITIOS_IA && !SOLO_TEXTOS) {
   const filas = await q(`select * from empresas_sitios where lectura = any($1) and vacancias is not null order by revisado_em nulls first, id`, [ENSAIO && process.env.ROBO_SITIOS_CLAUDE === 'true' ? ['ia', 'claude'] : ['ia']]);
-  for (const s of filas) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
+  for (const s of filas) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 30 });
 }
 
 // ---------------------------------------------------------------- interpretar
