@@ -44,8 +44,11 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
   const noAr = async (l) => { const r = []; for (const v of l) { if (r.length >= 8) break; if (process.env.SEM_REDE === 'true' || (await fetch(`${SITE}/vacancia/${encodeURIComponent(v.slug)}/`, { method: 'HEAD' }).catch(() => null))?.ok) r.push(v); } return r; };
   const registra = (canal, vagas, erro) => q('insert into canal_posts (canal, vagas, erro) values ($1, $2, $3)', [canal, vagas.map((v) => v.id), erro || null]);
   const falhas = [];
+  // Nunca dos resúmenes seguidos en el mismo canal, aunque la tarea corra dos veces.
+  const recentes = new Set((await q(`select canal from canal_posts where erro is null and em > now() - interval '2 hours'`)).map((x) => x.canal));
 
-  if (TG && TOKEN || ENSAIO) {
+  if (!ENSAIO && recentes.has('telegram')) console.log('Telegram: ya publicó hace poco.');
+  else if (TG && TOKEN || ENSAIO) {
     const { texto, vagas } = textoTelegram(await noAr(elegir(await novas('telegram'), 20)), SITE);
     if (!vagas.length) console.log('Telegram: nada nuevo.');
     else if (ENSAIO) console.log(`--- Telegram (${vagas.length}) ---\n${texto}\n`);
@@ -58,7 +61,8 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     }
   } else console.log('Telegram: sin configurar.');
 
-  if (WA && s.estado === 'ligado' || ENSAIO) {
+  if (!ENSAIO && recentes.has('whatsapp')) console.log('WhatsApp: ya publicó hace poco.');
+  else if (WA && s.estado === 'ligado' || ENSAIO) {
     const vagas = await noAr(elegir(await novas('whatsapp'), 20));
     const texto = textoWhatsapp(vagas, SITE);
     if (!vagas.length) console.log('WhatsApp: nada nuevo.');
