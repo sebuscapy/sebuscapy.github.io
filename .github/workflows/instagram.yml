@@ -1,4 +1,4 @@
-# Carrusel con vacancias nuevas en Instagram, por la API oficial. Lo dispara la base (pg_cron «github-instagram»): 10h20, 15h20 y 18h20 de Paraguay.
+# Instagram, por la API oficial: cada día 8 vacancias sueltas, 3 generales y 6 historias. Lo dispara la base (pg_cron «github-instagram»).
 name: Instagram
 on:
   workflow_dispatch:

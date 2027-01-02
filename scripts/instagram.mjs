@@ -1,13 +1,16 @@
-// Publica en Instagram un carrusel con hasta 5 vacancias nuevas, por la API oficial. El de GitHub (INSTAGRAM_TOKEN) es el primer token; el vigente queda en agendador.instagram.
+// Publica en Instagram, por la API oficial: cada día 8 vacancias sueltas, 3 generales (carrusel con hasta 5) y 6 historias. El de GitHub (INSTAGRAM_TOKEN) es el primer token; el vigente queda en agendador.instagram.
 // Las apps nuevas usan el login unificado: token «EA…», graph.facebook.com y el plazo elegido en el panel de Meta (aquí solo se avisa antes de que venza).
 // El token antiguo «IG…» usa graph.instagram.com, dura 60 días y se renueva solo cada semana.
 // El registro del GitHub es público: aquí no se escriben el token ni textos de error completos.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
-import { elegir } from '../src/assets/js/canal-post.js';
-import { textoInstagram } from '../src/assets/js/instagram-post.js';
+import { elegir, sortear } from '../src/assets/js/canal-post.js';
+import { textoInstagram, textoInstagramSuelta } from '../src/assets/js/instagram-post.js';
 import { avisarEquipe } from './avisa-equipe.mjs';
+
+// Horas de Paraguay de los generales y las historias; lo que falla sale en la vuelta siguiente.
+const GENERALES = [10, 15, 18], HISTORIAS = [7, 9, 11, 13, 17, 20], SUELTAS = 8;
 
 const cfg = await readFile(new URL('../src/assets/js/config.js', import.meta.url), 'utf8');
 const SITE = cfg.match(/SITE_URL:\s*'([^']*)'/)[1].replace(/\/$/, '');
@@ -42,31 +45,53 @@ try {
       if (r.access_token) { token = r.access_token; await q('update agendador.instagram set token = $1, renovado_em = now() where id = 1', [token]); console.log('Instagram: permiso renovado.'); }
       else if (Date.now() - new Date(s.renovado_em) > 40 * 86400e3) await avisarEquipe(q, { titulo: 'O Instagram vai desconectar', texto: 'O robô não conseguiu renovar a autorização. Gere outro token.', aba: 'canal', grupo: 'instagram' });
     }
-    const [rec] = await q(`select 1 from instagram_posts where erro is null and em > now() - interval '2 hours'`);
-    const novas = await q(`select id, slug, title, city, modality, company_name, confidential, source, salary from public_jobs j
-      where published_at between now() - interval '28 hours' and now() - interval '20 minutes' and not exists (select 1 from instagram_posts p where p.erro is null and j.id = any (p.vagas)) order by published_at desc limit 300`);
+    const [rec] = await q(`select 1 from instagram_posts where erro is null and em > now() - interval '40 minutes'`);
+    const [hoy] = await q(`select extract(hour from l)::int hora, (select count(*) from instagram_posts where erro is null and tipo = 'general' and em >= d)::int generales,
+      (select count(*) from instagram_posts where erro is null and tipo = 'suelta' and em >= d)::int sueltas, (select count(*) from instagram_posts where erro is null and tipo = 'historia' and em >= d)::int historias
+      from (select l, (date_trunc('day', l) + interval '3 hours') at time zone 'UTC' d from (select (now() at time zone 'UTC') - interval '3 hours' l) a) b`);
+    const faltan = (horas, hechas) => hechas < horas.filter((h) => h <= hoy.hora).length;
     const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;
-    const img = (v) => `${SITE}/assets/img/ig/${encodeURIComponent(v.slug)}.jpg`, vagas = [];
-    for (const v of elegir(novas, 40)) { if (vagas.length >= 5) break; if (await existe(img(v))) vagas.push(v); }
-    const texto = textoInstagram(vagas);
-    if (rec && !ENSAIO) console.log('Instagram: ya publicó hace poco.');
-    else if (vagas.length < 2) console.log('Instagram: no hay suficientes vacancias nuevas.');
-    else if (ENSAIO) console.log(`--- Instagram (${vagas.length}) ---\n${texto}\n${vagas.map(img).join('\n')}`);
-    else {
+    const img = (v) => `${SITE}/assets/img/ig/${encodeURIComponent(v.slug)}.jpg`, vertical = (v) => img(v).replace(/\.jpg$/, '-historia.jpg');
+    // Vacancias con imagen en el sitio que todavía no salieron como historia o como publicación
+    const nuevas = (historia) => q(`select id, slug, title, city, modality, company_name, confidential, source, salary, wants_portuguese from public_jobs j
+      where published_at between now() - interval '72 hours' and now() - interval '20 minutes' and not exists (select 1 from instagram_posts p where p.erro is null and (p.tipo = 'historia') = $1 and j.id = any (p.vagas)) order by published_at desc limit 300`, [historia]);
+    const una = async (tipo, menos) => {
+      const ultimas = await q(`select j.company_name, j.confidential, j.city, j.modality from public_jobs j join (select vagas[1] v, em from instagram_posts where erro is null and tipo = $1 order by em desc limit 4) u on u.v = j.id`, [tipo]);
+      let lista = elegir((await nuevas(tipo === 'historia')).filter((v) => !menos.includes(v.id)), 300);
+      for (let i = 0; i < 40 && lista.length; i++) { const v = sortear(lista, ultimas); if (await existe(img(v))) return [v]; lista = lista.filter((x) => x !== v); }
+      return [];
+    };
+    const cuenta = async () => {
+      const eu = unificado()
+        ? (await ig('me/assigned_instagram_accounts', { metodo: 'GET', campos: 'id,username' })).data?.find((c) => c.username === CONTA)?.id
+        : (await ig('me', { metodo: 'GET', campos: 'user_id,username' })).user_id;
+      if (!eu) throw new Error(`o token não dá acesso à conta ${CONTA}`);
+      return eu;
+    };
+    async function publicar(tipo, vagas) {
+      const texto = tipo === 'general' ? textoInstagram(vagas) : tipo === 'suelta' ? textoInstagramSuelta(vagas[0]) : '';
+      if (ENSAIO) return console.log(`--- Instagram: ${tipo} (${vagas.length}) ---\n${texto}\n${vagas.map(img).join('\n')}`);
       let erro = null;
       try {
-        const eu = unificado()
-          ? (await ig('me/assigned_instagram_accounts', { metodo: 'GET', campos: 'id,username' })).data?.find((c) => c.username === CONTA)?.id
-          : (await ig('me', { metodo: 'GET', campos: 'user_id,username' })).user_id, filhos = [];
-        if (!eu) throw new Error(`o token não dá acesso à conta ${CONTA}`);
-        for (const u of [`${SITE}/assets/img/ig/portada.jpg`, ...vagas.map(img)]) filhos.push((await ig(`${eu}/media`, { image_url: u, is_carousel_item: 'true' })).id);
-        const pai = (await ig(`${eu}/media`, { media_type: 'CAROUSEL', children: filhos.join(','), caption: texto })).id;
+        const eu = await cuenta(), filhos = [];
+        if (tipo === 'general') for (const u of [`${SITE}/assets/img/ig/portada.jpg`, ...vagas.map(img)]) filhos.push((await ig(`${eu}/media`, { image_url: u, is_carousel_item: 'true' })).id);
+        const pai = (await ig(`${eu}/media`, tipo === 'general' ? { media_type: 'CAROUSEL', children: filhos.join(','), caption: texto }
+          : tipo === 'suelta' ? { image_url: img(vagas[0]), caption: texto }
+            : { media_type: 'STORIES', image_url: (await existe(vertical(vagas[0]))) ? vertical(vagas[0]) : img(vagas[0]) })).id;
         for (let i = 0; i < 12; i++) { const c = (await ig(pai, { metodo: 'GET', campos: 'status_code' })).status_code; if (c === 'FINISHED') break; if (c === 'ERROR' || i === 11) throw new Error('as imagens não foram aceitas'); await espera(10000); }
         await ig(`${eu}/media_publish`, { creation_id: pai });
       } catch (e) { erro = `Instagram: ${e.code === 190 ? 'a autorização venceu, é preciso gerar outro token' : e.message}`; }
-      await q('insert into instagram_posts (vagas, erro) values ($1, $2)', [vagas.map((v) => v.id), erro]);
+      await q('insert into instagram_posts (vagas, erro, tipo) values ($1, $2, $3)', [vagas.map((v) => v.id), erro, tipo]);
       if (erro) await avisarEquipe(q, { titulo: 'O Instagram não publicou', texto: erro, aba: 'canal', grupo: 'instagram' });
-      console.log(erro ? 'Instagram: falló.' : `Instagram: publicado con ${vagas.length} vacancias.`);
+      console.log(erro ? `Instagram: falló (${tipo}).` : `Instagram: publicado, ${tipo}, ${vagas.length} vacancias.`);
+    }
+    if (rec && !ENSAIO) console.log('Instagram: ya publicó hace poco.');
+    else {
+      const tipo = faltan(GENERALES, hoy.generales) ? 'general' : 'suelta', vagas = [];
+      if (tipo === 'general') for (const v of elegir(await nuevas(false), 100)) { if (vagas.length >= 5) break; if (await existe(img(v))) vagas.push(v); }
+      else if (hoy.sueltas < SUELTAS) vagas.push(...await una(tipo, []));
+      if (vagas.length >= (tipo === 'general' ? 2 : 1)) await publicar(tipo, vagas); else console.log(`Instagram: nada para publicar (${tipo}).`);
+      if (faltan(HISTORIAS, hoy.historias)) { const h = await una('historia', vagas.map((v) => v.id)); if (h.length) await publicar('historia', h); }
     }
   }
 } finally { await db.end(); }
