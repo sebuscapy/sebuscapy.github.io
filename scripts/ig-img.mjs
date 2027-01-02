@@ -45,7 +45,7 @@ export const portada = (rosette) => marco(rosette, `
   <text x="72" y="1224" ${S} font-size="34" fill="#FFFFFF">Postularte es gratis</text>
   <text x="72" y="1276" ${S} font-size="29" fill="#C5CDE2">Enlace en el perfil: sebuscapy.github.io</text>`);
 
-export async function imagenesInstagram(jobs, OUT, max = 40) {
+export async function imagenesInstagram(jobs, OUT, max = 100) {
   const { Resvg } = await import('@resvg/resvg-js');
   const rosette = await readFile(join(HERE, '../src/partials/rosette.svg.txt'), 'utf8');
   const font = { fontFiles: [join(HERE, 'fonts/Bricolage-ExtraBold.ttf'), join(HERE, 'fonts/InstrumentSans-SemiBold.ttf')], loadSystemFonts: false };
@@ -53,7 +53,7 @@ export async function imagenesInstagram(jobs, OUT, max = 40) {
   const pasta = join(OUT, 'assets/img/ig');
   await mkdir(pasta, { recursive: true });
   await writeFile(join(pasta, 'portada.jpg'), jpg(portada(rosette)));
-  const nuevas = jobs.filter((j) => Date.now() - new Date(j.published_at) < 30 * 3600e3).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
+  const nuevas = jobs.filter((j) => Date.now() - new Date(j.published_at) < 72 * 3600e3).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
   const lista = elegir(nuevas, max);
   for (const j of lista) await writeFile(join(pasta, `${j.slug}.jpg`), jpg(slideVacancia(j, rosette)));
   return lista.length;

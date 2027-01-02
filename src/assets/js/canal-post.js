@@ -49,12 +49,12 @@ export function sortear(vagas, ultimas = [], azar = Math.random) {
   for (const f of filtros) { const l = vagas.filter(f); if (l.length) return l[Math.min(l.length - 1, Math.floor(azar() * l.length))]; }
   return null;
 }
-const datos = (v) => [
+export const datos = (v) => [
   v.confidential || !v.company_name ? '' : `🏢 ${v.company_name}`,
   `📍 ${[lugar(v), soloRemota(v) ? '' : MODALITY[v.modality]].filter(Boolean).join(' · ')}`,
   v.salary ? `💰 ${salaryLabel(v.salary, (x) => x)}` : '',
   v.wants_portuguese ? '🗣 Se valora hablar portugués' : '',
 ].filter(Boolean);
-const GRATIS = 'Postularte es gratis. Nunca pagues por conseguir un empleo.';
+export const GRATIS = 'Postularte es gratis. Nunca pagues por conseguir un empleo.';
 export const avulsaWhatsapp = (v, site, outro) => [`💼 *${wa(v.title)}*`, '', ...datos(v).map(wa), '', `👉 Detalles y cómo postularte: ${enlace(v, site.replace(/\/$/, ''), 'whatsapp')}`, '', GRATIS, ...(outro ? [`También en Telegram: ${outro}`] : [])].join('\n');
 export const avulsaTelegram = (v, site) => [`💼 <b><a href="${enlace(v, site.replace(/\/$/, ''), 'telegram')}">${html(v.title)}</a></b>`, '', ...datos(v).map(html), '', GRATIS].join('\n');
