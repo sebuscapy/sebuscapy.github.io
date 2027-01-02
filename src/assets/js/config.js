@@ -9,7 +9,7 @@ export const CONFIG = {
   WHATSAPP_CANAL: 'https://whatsapp.com/channel/0029Vb9Mf9BIt5ru6PkgfJ3d',   // enlace del canal (https://whatsapp.com/channel/...); vacío = el botón no aparece
   TELEGRAM_CANAL: 'https://t.me/sebuscapy',   // enlace del canal (https://t.me/...)
   WHATSAPP_GRUPO: 'https://chat.whatsapp.com/HUziJ5RFz2N0AOTfqhHYcx',   // enlace para entrar al grupo; vacío = sin enlace en el sitio
-  TELEGRAM_GRUPO: '',   // enlace para entrar al grupo; vacío = sin enlace en el sitio
+  TELEGRAM_GRUPO: 'https://t.me/+wklkaeN97VE0NDYx',   // enlace para entrar al grupo; vacío = sin enlace en el sitio
 };
 // ?demo=1 en la dirección fuerza el modo demostración (para pruebas sin tocar la base real)
 export const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || (/^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname) && new URLSearchParams(location.search).has('demo'));
