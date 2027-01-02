@@ -104,6 +104,7 @@ export default {
 "Demasiados pedidos. Probá de nuevo en una hora.": "Pedidos demais. Tente de novo em uma hora.",
 "Ciudad no informada": "Cidade não informada",
 "consultá la ubicación en el anuncio original": "confira o local no anúncio original",
+"Seguinos en Instagram": "Siga-nos no Instagram",
 "Seguinos en LinkedIn": "Siga-nos no LinkedIn",
 "Recibí las vacancias nuevas todos los días en LinkedIn": "Receba as vagas novas todos os dias no LinkedIn",
 "Seguir en LinkedIn": "Seguir no LinkedIn",

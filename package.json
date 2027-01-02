@@ -13,6 +13,7 @@
     "@tesseract.js-data/por": "1.0.0",
     "@tesseract.js-data/spa": "1.0.0",
     "fflate": "0.8.4",
+    "jpeg-js": "^0.4.4",
     "pdfjs-dist": "6.5.438",
     "tesseract.js": "7.0.0",
     "web-push": "^4.0.0"

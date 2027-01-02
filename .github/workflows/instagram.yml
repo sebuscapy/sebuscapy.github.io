@@ -1,0 +1,33 @@
+# Carrusel con vacancias nuevas en Instagram, por la API oficial. Lo dispara la base (pg_cron «github-instagram»): 10h20, 15h20 y 18h20 de Paraguay.
+name: Instagram
+on:
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: 'Ensayo: muestra el texto en el registro, sin enviar nada'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Publicar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          INSTAGRAM_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+        run: node scripts/instagram.mjs

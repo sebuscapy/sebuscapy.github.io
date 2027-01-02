@@ -763,6 +763,7 @@ await sys(`select agendador.canal_sortear('2027-02-01'); `); await sys(`select a
 r = await um(null, `select count(*) filter (where tipo = 'avulsa')::int a, count(*) filter (where tipo = 'avulsa' and whatsapp)::int w, count(*) filter (where tipo = 'resumo' and whatsapp)::int z, count(*) filter (where tipo = 'resumo')::int b, min((em at time zone 'UTC' - interval '3 hours')::time) >= '06:00' and max((em at time zone 'UTC' - interval '3 hours')::time) <= '21:45' c,
   (select min(d) from (select em - lag(em) over (order by em) d from agendador.canal_agenda where dia = '2027-02-01') x) >= interval '20 minutes' d from agendador.canal_agenda where dia = '2027-02-01'`);
 ok('Cada dia tem 1 post por hora, 13 vagas avulsas (6 no WhatsApp) e 3 resumos, entre 6h e 22h', r.a === 13 && r.b === 3 && r.w === 6 && r.z === 3 && r.c && r.d, JSON.stringify(r));
+ok('Token do Instagram fora do alcance de todos', !!(await como(SUPER, 'select * from agendador.instagram')).erro && !!(await como(SUPER, 'select * from instagram_posts')).erro && (await como(SUPER, 'select admin_canais() x')).rows[0].x.instagram.ligado === false);
 ok('Ninguém de fora mexe na agenda dos canais', !!(await como(SUPER, 'select agendador.canal_tick()')).erro && !!(await como(anon, 'select * from agendador.canal_agenda')).erro);
 ok('Não pede duas vezes seguidas', !!(await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`)).erro);
 

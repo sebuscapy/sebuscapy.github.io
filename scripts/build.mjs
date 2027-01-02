@@ -12,6 +12,7 @@ import { canalesPortada, canalesInvitacion, canalesPie } from '../src/assets/js/
 import { mercadoBody } from '../src/assets/js/mercado-view.js';
 import { paginasTrabajo, tituloTrabajo, descripcionTrabajo, trabajoBody, indiceTrabajoBody, migasLd } from '../src/assets/js/trabajo-view.js';
 import { renderOgImages } from './og.mjs';
+import { imagenesInstagram } from './ig-img.mjs';
 import { revisar, curriculumCards, rubroChips } from '../src/assets/js/curriculum-view.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -188,6 +189,7 @@ for (const [slug, e] of publicas) {
 }
 const tpl = withCsp(fill(await readFile(join(SRC, '_vacancia.html'), 'utf8'), '../../'));
 const og = await renderOgImages(jobs, OUT).catch((e) => { console.warn('Imágenes para compartir: ' + e.message); return {}; });
+const ig = await imagenesInstagram(jobs, OUT).catch((e) => { console.warn('Imágenes para Instagram: ' + e.message); return 0; });
 // Duas vagas com o mesmo cargo e a mesma cidade teriam o mesmo título no Google: nesses casos o título leva a empresa.
 const tituloBase = (j) => titleWithPlace(j).toLowerCase();
 const repetidos = jobs.reduce((m, j) => m.set(tituloBase(j), (m.get(tituloBase(j)) || 0) + 1), new Map());
@@ -278,4 +280,4 @@ for (const p of publicadas) { if (!p.slug) continue; const k = p.resumo || p.slu
 await writeFile(join(OUT, 'admin/linkedin.json'), JSON.stringify([...posts.values()]));
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /empresa/panel.html\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(join(OUT, '.nojekyll'), '');
-console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size + publicas.size} páginas de empresa, ${paginas.length} páginas por ciudad y área, ${Object.keys(og).length} imágenes para compartir.`);
+console.log(`Listo: ${pages.length} páginas, ${jobs.length} vacancias, ${porEmpresa.size + publicas.size} páginas de empresa, ${paginas.length} páginas por ciudad y área, ${Object.keys(og).length} imágenes para compartir, ${ig} para Instagram.`);
