@@ -91,13 +91,15 @@ const agora = Date.now();
 const estado = await lerEstado();
 estado.publicadas ||= {};
 estado.resumos ||= {};
+// Lo que salió por un pedido del panel (scripts/pedidos.mjs) tiene su propio registro y no se repite.
+const PEDIDAS = (await readFile('data/linkedin-pedidos.json', 'utf8').then(JSON.parse).catch(() => ({}))).publicadas || {};
 const base = CONFIG.SITE_URL.replace(/\/$/, '');
 const LOTE = await readFile(process.env.LOTE_JSON || 'data/linkedin-lote.json', 'utf8').then(JSON.parse).catch(() => ({ posts: [] }));
 const lotePendente = (LOTE.posts || []).filter((p) => !estado.resumos[p.chave]);
 const reservadas = new Set(lotePendente.flatMap((p) => p.vagas));
 const noAr = await vagas();
 const todas = noAr.map((j) => ({ ...j, status: 'published' }))   // public_jobs só mostra vagas publicadas e não vencidas
-  .filter((j) => canPost(j) && !estado.publicadas[j.id] && !reservadas.has(j.id) && j.published_at)
+  .filter((j) => canPost(j) && !estado.publicadas[j.id] && !PEDIDAS[j.id] && !reservadas.has(j.id) && j.published_at)
   .sort((a, b) => new Date(a.published_at) - new Date(b.published_at));
 
 if (MODO === 'individual') await individual(); else if (MODO === 'lote') await lote(); else if (MODO === 'resumo-agora') await resumoAgora(); else await resumo();

@@ -579,6 +579,26 @@ export async function adminCanalConectar(telefone) {
   if (error) throw new Error(error.code === 'P0001' ? error.message : '');
   return data;
 }
+// ---------- pedidos ao robô ----------
+let demoPedidos = null;
+const demoItem = (ordem, rede, destino, estado, minutos) => ({ ordem, rede, destino, titulo: DEMO_JOBS[ordem - 1].title, texto: `💼 ${DEMO_JOBS[ordem - 1].title}\n\n📍 ${DEMO_JOBS[ordem - 1].city}\n\nPostularte es gratis. Nunca pagues por conseguir un empleo.`, vagas: 1, imagem: new URL('assets/img/og-resumo.png', document.baseURI.replace(/admin\/.*$/, '')).href, foto: null, em: null, minutos, estado, erro: estado === 'falhou' ? 'Telegram: sem resposta' : null, feito_em: new Date().toISOString() });
+export async function adminPedidos() {
+  if (DEMO) {
+    demoPedidos ||= [{ id: 2, texto: '2 posts extras nos canais e nos grupos', mostrar: true, estado: 'aguarda', resposta: 'Vou publicar 2 vagas que ainda não saíram, no Telegram e no WhatsApp, em canais e grupos.', criado_em: new Date().toISOString(), itens: [1, 2].flatMap((o) => ['telegram', 'whatsapp'].flatMap((r) => ['canal', 'grupo'].map((d) => demoItem(o, r, d, 'espera', (o - 1) * 10)))) },
+      { id: 1, texto: '1 vaga de Luque no Telegram', mostrar: false, estado: 'pronto', resposta: 'Vou publicar 1 vaga no Telegram.', criado_em: new Date(Date.now() - 864e5).toISOString(), itens: [demoItem(3, 'telegram', 'canal', 'pronto', 0), demoItem(3, 'telegram', 'grupo', 'falhou', 0)] }];
+    return demoPedidos;
+  }
+  const c = await sb(); return must(await c.rpc('admin_pedidos'));
+}
+const dePedido = ({ data, error }) => { if (error) throw new Error(error.code === 'P0001' ? error.message : ''); return data; };
+export async function adminPedidoCriar(texto, mostrar) {
+  if (DEMO) { demoPedidos.unshift({ id: demoPedidos.length + 1, texto, mostrar, estado: 'novo', resposta: null, criado_em: new Date().toISOString(), itens: [] }); return 1; }
+  const c = await sb(); return dePedido(await c.rpc('admin_pedido_criar', { p_texto: texto, p_mostrar: mostrar }));
+}
+export async function adminPedidoAcao(id, acao, { ordem = null, texto = null } = {}) {
+  if (DEMO) { const p = demoPedidos.find((x) => x.id === id); if (acao === 'tirar') p.itens = p.itens.filter((i) => i.ordem !== ordem); else p.estado = { publicar: 'aprovado', cancelar: 'cancelado', ajustar: 'novo', repetir: 'aprovado' }[acao]; return 'ok'; }
+  const c = await sb(); return dePedido(await c.rpc('admin_pedido_acao', { p_id: id, p_acao: acao, p_ordem: ordem, p_texto: texto }));
+}
 // O registro dos posts sai do repositório e vai junto com o site (scripts/build.mjs).
 export async function linkedinPosts() {
   if (DEMO) return [{ em: new Date().toISOString(), slugs: [DEMO_JOBS[0].slug] }, { em: new Date(Date.now() - 86400000).toISOString(), resumo: 'x', slugs: [DEMO_JOBS[1].slug, DEMO_JOBS[2].slug] }];

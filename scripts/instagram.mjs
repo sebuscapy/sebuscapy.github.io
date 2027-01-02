@@ -46,9 +46,9 @@ try {
       if (r.access_token) { token = r.access_token; await q('update agendador.instagram set token = $1, renovado_em = now() where id = 1', [token]); console.log('Instagram: permiso renovado.'); }
       else if (Date.now() - new Date(s.renovado_em) > 40 * 86400e3) await avisarEquipe(q, { titulo: 'O Instagram vai desconectar', texto: 'O robô não conseguiu renovar a autorização. Gere outro token.', aba: 'canal', grupo: 'instagram' });
     }
-    const [rec] = await q(`select 1 from instagram_posts where erro is null and em > now() - interval '40 minutes'`);
-    const [hoy] = await q(`select extract(hour from l)::int hora, (select count(*) from instagram_posts where erro is null and tipo = 'general' and em >= d)::int generales,
-      (select count(*) from instagram_posts where erro is null and tipo = 'suelta' and em >= d)::int sueltas, (select count(*) from instagram_posts where erro is null and tipo = 'historia' and em >= d)::int historias
+    const [rec] = await q(`select 1 from instagram_posts where erro is null and not extra and em > now() - interval '40 minutes'`);
+    const [hoy] = await q(`select extract(hour from l)::int hora, (select count(*) from instagram_posts where erro is null and not extra and tipo = 'general' and em >= d)::int generales,
+      (select count(*) from instagram_posts where erro is null and not extra and tipo = 'suelta' and em >= d)::int sueltas, (select count(*) from instagram_posts where erro is null and not extra and tipo = 'historia' and em >= d)::int historias
       from (select l, (date_trunc('day', l) + interval '3 hours') at time zone 'UTC' d from (select (now() at time zone 'UTC') - interval '3 hours' l) a) b`);
     const faltan = (horas, hechas) => hechas < horas.filter((h) => h <= hoy.hora).length;
     const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;

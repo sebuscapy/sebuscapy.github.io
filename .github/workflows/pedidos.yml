@@ -1,0 +1,36 @@
+# Atiende lo que el equipo pide en el panel («Pedidos ao robô»): arma las publicaciones y las publica.
+# Lo dispara la base al llegar un pedido y cada vez que toca una publicación aprobada (agendador.pedidos_tick).
+# Comparte el turno con «Canales»: la sesión de WhatsApp no admite dos trabajos a la vez. Si GitHub descarta una corrida en espera, la base vuelve a llamar.
+name: Pedidos al robô
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: canais
+  cancel-in-progress: false
+jobs:
+  pedidos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund baileys@7.4.0
+      - name: Atender
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          MAKE_CHAVE: ${{ secrets.MAKE_CHAVE }}
+          LINKEDIN_ATIVO: ${{ vars.LINKEDIN_ATIVO }}
+          LINKEDIN_PAUSA: ${{ vars.LINKEDIN_PAUSA }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/pedidos.mjs

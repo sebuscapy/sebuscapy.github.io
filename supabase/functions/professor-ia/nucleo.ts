@@ -179,4 +179,60 @@ export async function escribirFaq(d: { pregunta: string; consulta: string; orien
   return v?.aprobada === true ? f : { error: limpio(v?.motivo, 200) || 'no pasó la segunda lectura' };
 }
 
-export const TAREAS: Record<string, (d: any, ia: Modelo) => Promise<any>> = { pagina: leerPagina, imagenes: leerImagenes, ubicar, revisar, textos: revisarTextos, chat: revisarChat, faq: escribirFaq };
+// ---------------------------------------------------------------- pedidos del equipo desde el panel
+// El equipo pide publicaciones con sus palabras; Gemini devuelve un plan. Las vacancias, los enlaces y los límites los pone el robô (scripts/pedidos.mjs).
+export const REDES = ['linkedin', 'instagram', 'historia', 'telegram', 'whatsapp'];
+const DIBUJOS_AVISO = ['lupa', 'megafono', 'pais', 'maletin', 'terere', 'agenda', 'globos', 'tienda', 'portatil', 'libros', 'calculadora', 'carpeta', 'corazon', 'camion', 'casco'];
+const PEDIDO = `Sos el asistente que publica en los canales de Se Busca PY, un sitio gratuito de vacancias en Paraguay. El equipo te escribe en portugués qué quiere publicar y devolvés un plan. Las líneas «Ajuste:» cambian lo pedido antes: respetá la última.
+Podés hacer dos clases de publicación:
+- "vacancias": el robô elige vacancias del sitio que todavía no salieron en esas redes y arma los textos. Vos solo decís cuántas publicaciones y los filtros que pidieron.
+- "aviso": un texto propio, por ejemplo para presentar el Instagram, los canales o una herramienta del sitio.
+"redes": linkedin; instagram (publicación del perfil); historia (historia o story de Instagram); telegram; whatsapp. «Canais» o «grupos» sin nombrar la red son telegram y whatsapp. «Todas as redes» o «todos os lugares» son linkedin, instagram, telegram y whatsapp. Lo que se divulga no es el destino: «divulgar o Instagram no LinkedIn» va solo a linkedin.
+"onde": canal, grupo o todo (los dos; es lo normal si no aclaran). "cantidad": número de publicaciones. "por_post": vacancias dentro de cada publicación; 1 salvo que pidan un resumen o varias en un mismo post.
+"filtros": solo lo que pidieron, si no vacío. "cargo": palabras del cargo en español; "ciudad": nombre oficial; "area": una de la lista; "empresa"; "remoto": si, no o vacío; "portugues": true solo si piden vacancias con portugués; "enlace": la dirección de una vacancia puntual si la pegaron.
+"cuando": hora de Paraguay AAAA-MM-DDTHH:MM solo si pidieron un día u hora; si es ahora, vacío.
+"aviso" (solo en esa clase; si no, campos vacíos): "titulo": hasta 60 letras, va en la imagen; "sello": hasta 22 letras, va en una etiqueta de la imagen; "texto": de 150 a 550 letras, en español de Paraguay con voseo, cálido y claro, con párrafos cortos y uno o dos emojis, sin enlaces, sin etiquetas #, sin teléfonos ni correos; "llamado": hasta 50 letras, la invitación que va justo antes del enlace; "enlace": la clave del HECHO que se divulga; "dibujo": el que mejor acompaña.
+En los avisos usá SOLO lo que dicen los HECHOS y el pedido: nada de números, plazos, premios, sorteos ni promesas que no estén ahí. El sitio lo firma «Se Busca PY»: nunca nombres personas ni digas quién está detrás. Un mismo aviso para varias redes es una sola acción.
+"entendido": en portugués, una frase de lo que vas a publicar y dónde, sin decir que ya está hecho. "no_puedo": vacío si se puede; si falta un dato necesario (por ejemplo, en qué red) o piden otra cosa (cambiar el sitio, borrar, responder mensajes, grupos ajenos, buscar vacancias nuevas), explicalo en portugués en una o dos frases y dejá "acciones" vacía. Para buscar vacancias nuevas existe el botón «Buscar vagas agora» en el Início do painel.`;
+const ACCION = obj({ clase: { type: 'string', enum: ['vacancias', 'aviso'] }, redes: lista({ type: 'string', enum: REDES }), onde: { type: 'string', enum: ['todo', 'canal', 'grupo'] }, cantidad: N, por_post: N,
+  filtros: obj({ cargo: S, ciudad: S, area: S, empresa: S, remoto: { type: 'string', enum: ['', 'si', 'no'] }, portugues: B, enlace: S }), cuando: S,
+  aviso: obj({ titulo: S, sello: S, texto: S, llamado: S, enlace: S, dibujo: { type: 'string', enum: ['', ...DIBUJOS_AVISO] } }) });
+export type Hecho = { clave: string; titulo: string; texto: string };
+const parrafos = (s: unknown) => String(s ?? '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+export function controlAviso(a: { titulo: string; sello: string; texto: string; llamado: string; enlace: string }, hechos: Hecho[], pedido: string): string | null {
+  const todo = `${a.titulo}\n${a.sello}\n${a.texto}\n${a.llamado}`, sabido = `${pedido} ${hechos.map((h) => `${h.titulo} ${h.texto}`).join(' ')}`;
+  if (!a.titulo || a.titulo.length > 75 || a.sello.length > 28 || a.llamado.length > 70) return 'el título, el sello o el llamado no entran en la imagen';
+  if (a.texto.length < 80 || a.texto.length > 700) return 'el texto debe tener entre 150 y 550 letras';
+  if (!hechos.some((h) => h.clave === a.enlace)) return 'el enlace no es una clave de los HECHOS';
+  if (/https?:|www\.|\S@\S|#\w|[<>{}]|\b[\w-]+\.(com|net|org|py|br|io)\b/i.test(todo)) return 'no pongas enlaces, correos ni etiquetas';
+  const num = (s: string) => s.replace(/[.\s](?=\d{3}\b)/g, '').match(/\d+/g) || [], conocidos = new Set(num(sabido)), raro = num(todo).find((n) => !conocidos.has(n));
+  return raro ? `el número ${raro} no está en los hechos` : null;
+}
+export async function entenderPedido(d: { pedido: string; ahora: string; areas: string[]; hechos: Hecho[] }, ia: Modelo) {
+  const pedido = String(d.pedido || '').slice(0, 3000), hechos = d.hechos || [];
+  const base = `AHORA en Paraguay: ${d.ahora}\nÁREAS: ${d.areas.join(', ')}\nHECHOS:\n${hechos.map((h) => `[${h.clave}] ${h.titulo}: ${h.texto}`).join('\n')}\n\nPEDIDO DEL EQUIPO:\n${pedido}`;
+  const formato = obj({ entendido: S, no_puedo: S, acciones: lista(ACCION) });
+  let nota = '';
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    const r = await ia('fuerte', formato, PEDIDO, base + nota), no = limpio(r?.no_puedo, 400);
+    const acciones = (Array.isArray(r?.acciones) ? r.acciones : []).slice(0, 4).map((a: any) => ({
+      clase: a.clase === 'aviso' ? 'aviso' : 'vacancias', redes: [...new Set((Array.isArray(a.redes) ? a.redes : []).filter((x: string) => REDES.includes(x)))], onde: ['canal', 'grupo'].includes(a.onde) ? a.onde : 'todo',
+      cantidad: Math.max(1, Math.min(10, Number(a.cantidad) || 1)), por_post: Math.max(1, Math.min(8, Number(a.por_post) || 1)),
+      filtros: { cargo: limpio(a.filtros?.cargo, 80), ciudad: limpio(a.filtros?.ciudad, 60), area: d.areas.includes(a.filtros?.area) ? a.filtros.area : '', empresa: limpio(a.filtros?.empresa, 80), remoto: ['si', 'no'].includes(a.filtros?.remoto) ? a.filtros.remoto : '', portugues: a.filtros?.portugues === true, enlace: limpio(a.filtros?.enlace, 300) },
+      cuando: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(a.cuando || '') ? a.cuando : '',
+      aviso: a.clase === 'aviso' ? { titulo: limpio(a.aviso?.titulo, 200), sello: limpio(a.aviso?.sello, 60), texto: parrafos(a.aviso?.texto), llamado: limpio(a.aviso?.llamado, 120).replace(/[:.\s]+$/, ''), enlace: limpio(a.aviso?.enlace, 40).replace(/^\[|\]$/g, ''), dibujo: limpio(a.aviso?.dibujo, 20) } : null,
+    })).filter((a: any) => a.redes.length);
+    if (no || !acciones.length) return { entendido: '', no_puedo: no || 'Não entendi o que publicar e onde. Escreva, por exemplo: «5 posts extras nos canais e grupos».', acciones: [] };
+    const avisos = acciones.filter((a: any) => a.aviso);
+    let falla = avisos.map((a: any) => controlAviso(a.aviso, hechos, pedido)).find(Boolean) || '';
+    if (!falla && avisos.length) {
+      const v = await ia('fuerte', obj({ aprobada: B, motivo: S }), `Sos un verificador estricto de publicaciones de Se Busca PY. Aprobá solo si cada aviso está en español correcto, cumple lo que pidió el equipo y no afirma nada que no esté en los HECHOS o en el pedido, y si no nombra a personas.`, `${base}\n\nAVISOS:\n${JSON.stringify(avisos.map((a: any) => a.aviso))}`);
+      if (v?.aprobada !== true) falla = limpio(v?.motivo, 300) || 'no pasó la segunda lectura';
+    }
+    if (!falla) return { entendido: limpio(r.entendido, 400), no_puedo: '', acciones };
+    nota = `\n\nTu plan anterior no sirvió: ${falla}. Corregilo.`;
+  }
+  return { entendido: '', no_puedo: 'O texto que escrevi não passou na conferência. Explique com mais detalhes o que o post deve dizer.', acciones: [] };
+}
+
+export const TAREAS: Record<string, (d: any, ia: Modelo) => Promise<any>> = { pagina: leerPagina, imagenes: leerImagenes, ubicar, revisar, textos: revisarTextos, chat: revisarChat, faq: escribirFaq, pedido: entenderPedido };

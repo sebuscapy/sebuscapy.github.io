@@ -26,6 +26,7 @@
     <button type="button" data-tab="est">Relatórios estratégicos</button>
     <button type="button" data-tab="li">Posts do LinkedIn</button>
     <button type="button" data-tab="canal">Canais (WhatsApp e Telegram)</button>
+    <button type="button" data-tab="pedidos">Pedidos ao robô</button>
     <button type="button" data-tab="links">Links das vagas</button>
     <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
     <button type="button" data-tab="chat">Chat e contatos <span class="tag" id="b-chat" style="background:#F76707;color:#10204A">0</span></button>
@@ -146,6 +147,21 @@
       <h1 style="font-size:30px">Canais</h1>
       <p class="muted">Depois de cada busca (às 9h50, 14h50 e 17h50), o robô publica sozinho um resumo com até 8 vagas novas em cada canal.</p>
       <div id="canal-corpo" style="margin-top:16px"></div>
+    </section>
+    <section data-panel="pedidos" hidden>
+      <h1 style="font-size:30px">Pedidos ao robô</h1>
+      <p class="muted">Escreva o que você quer publicar, com as suas palavras. O robô escolhe as vagas ou escreve o texto, cria a imagem e publica no LinkedIn, Instagram, Telegram e WhatsApp.</p>
+      <form id="f-pedido" class="card form" style="margin-top:16px" data-so="gestor">
+        <label class="f">O que o robô deve publicar?<textarea class="input" name="texto" rows="3" minlength="5" maxlength="1500" required placeholder="Ex.: 5 posts extras nos canais e nos grupos"></textarea></label>
+        <div class="row" style="gap:8px" role="group" aria-label="Exemplos">
+          <button type="button" class="btn btn-line btn-sm" data-exemplo="5 posts extras nos canais e nos grupos">5 posts nos canais e grupos</button>
+          <button type="button" class="btn btn-line btn-sm" data-exemplo="Um post no LinkedIn divulgando o nosso Instagram">Divulgar o Instagram no LinkedIn</button>
+          <button type="button" class="btn btn-line btn-sm" data-exemplo="Um resumo com 5 vagas de Ciudad del Este no Telegram e no WhatsApp">Resumo de uma cidade</button>
+        </div>
+        <label class="check"><input type="checkbox" name="mostrar" checked> Me mostrar antes de publicar</label>
+        <div><button class="btn btn-dark">Enviar pedido</button></div>
+      </form>
+      <div id="pedidos-lista" style="margin-top:16px;display:flex;flex-direction:column;gap:14px"></div>
     </section>
     <section data-panel="links" hidden>
       <h1 style="font-size:30px">Links das vagas</h1>

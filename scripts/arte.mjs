@@ -236,3 +236,8 @@ export const vacanciaPost = (j) => vertical({ e: estilo(j), titulo: j.title, fil
 export const vacanciaHistoria = (j) => vertical({ e: estilo(j), titulo: j.title, filas: datosDe(j), pie: PIE, alto: 1920 });
 export const resumenApaisado = (n) => apaisada({ e: estiloResumen(n - 1), titulo: TITULOS[(n - 1) % TITULOS.length], sello: 'Todos los días', chips: ['Todo el país', 'Gratis'], pie: 'sebuscapy.github.io' });
 export const resumenPortada = (n) => vertical({ e: estiloResumen(n - 1), titulo: TITULOS[(n - 1) % TITULOS.length], sello: 'Todos los días', pie: ['Postularte es gratis', 'Enlace en el perfil: sebuscapy.github.io'], desliza: true });
+// Aviso propio (pedidos del panel): presentar el Instagram, los canales o una herramienta. La semilla decide la combinación.
+export function avisoArte({ titulo, sello, dibujo: d, semilla, pie }, alto = 1350) {
+  const n = (k, m) => numero(`${k} ${semilla}`) % m;
+  return vertical({ e: { tono: tonoDe(semilla), motivo: NM[n('motivo', NM.length)], dibujo: DIBUJOS[d] ? d : GENERALES[n('dibujo', GENERALES.length)], forma: n('forma', 4), semilla }, titulo, sello: sello || 'Se Busca PY', pie, alto });
+}

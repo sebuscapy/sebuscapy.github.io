@@ -767,6 +767,25 @@ ok('Token do Instagram fora do alcance de todos', !!(await como(SUPER, 'select *
 ok('Ninguém de fora mexe na agenda dos canais', !!(await como(SUPER, 'select agendador.canal_tick()')).erro && !!(await como(anon, 'select * from agendador.canal_agenda')).erro);
 ok('Não pede duas vezes seguidas', !!(await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`)).erro);
 
+// Pedidos ao robô
+const deFora = { ...a, aal: 'aal1' };
+ok('Visitante e empresa não pedem nada ao robô nem veem os pedidos', !!(await como(anon, `select admin_pedido_criar('5 posts nos canais', true)`)).erro && !!(await como(deFora, `select admin_pedido_criar('5 posts nos canais', true)`)).erro && !!(await como(deFora, 'select admin_pedidos()')).erro && !!(await como(SUPER, 'select * from pedidos_robo')).erro && !!(await como(SUPER, 'select agendador.pedidos_tick()')).erro);
+r = await como(SUPER, `select admin_pedido_criar('  5 posts nos canais ', true) x`); const ped = r.rows?.[0]?.x;
+ok('Equipe cria um pedido', !!ped && (await um(null, 'select texto, estado from pedidos_robo where id = $1', [ped])).estado === 'novo', r.erro);
+ok('Não publica antes de estar pronto', !!(await como(SUPER, `select admin_pedido_acao($1, 'publicar')`, [ped])).erro);
+await sys(`update pedidos_robo set estado = 'aguarda' where id = $1`, [ped]);
+await sys(`insert into pedidos_itens (pedido_id, ordem, rede, titulo, minutos) values ($1, 1, 'telegram', 'A', 0), ($1, 2, 'telegram', 'B', 10), ($1, 3, 'telegram', 'C', 20)`, [ped]);
+await como(SUPER, `select admin_pedido_acao($1, 'tirar', 2)`, [ped]);
+r = await como(SUPER, `select admin_pedido_acao($1, 'publicar')`, [ped]);
+let pi = (await sys(`select ordem, estado, round(extract(epoch from em - now()) / 60)::int m from pedidos_itens where pedido_id = $1 order by ordem`, [ped])).rows;
+ok('Ao aprovar, cada post ganha a sua hora e o retirado fica de fora', !r.erro && pi[0].m === 0 && pi[1].estado === 'cancelado' && pi[2].m === 20 && (await como(SUPER, 'select admin_pedidos() x')).rows[0].x[0].itens.length === 2, JSON.stringify([r.erro, pi]));
+await sys(`update pedidos_itens set estado = 'enviando' where pedido_id = $1 and ordem = 1`, [ped]); await sys(`update pedidos_robo set mudou_em = now() - interval '1 hour' where id = $1`, [ped]); await sys(`update pedidos_itens set estado = 'pronto' where pedido_id = $1 and ordem = 3`, [ped]);
+r = await sys('select agendador.pedidos_tick()');
+ok('Envio cortado não se repete sozinho: fica como falha e o pedido fecha', !r.erro && (await um(null, 'select estado from pedidos_itens where pedido_id = $1 and ordem = 1', [ped])).estado === 'falhou' && (await um(null, 'select estado from pedidos_robo where id = $1', [ped])).estado === 'pronto', r.erro);
+ok('A equipe pode repetir o que falhou', !(await como(SUPER, `select admin_pedido_acao($1, 'repetir')`, [ped])).erro && (await um(null, 'select estado from pedidos_itens where pedido_id = $1 and ordem = 1', [ped])).estado === 'espera');
+await como(SUPER, `select admin_pedido_acao($1, 'cancelar')`, [ped]);
+ok('Parar o que falta não desfaz o que já saiu', (await um(null, 'select estado from pedidos_robo where id = $1', [ped])).estado === 'pronto' && (await um(null, 'select estado from pedidos_itens where pedido_id = $1 and ordem = 1', [ped])).estado === 'cancelado');
+
 await sys(`update robo_execucoes set fim = now() where fim is null`);
 ok('Visitante não pede busca de vagas', !!(await como(anon, 'select admin_robo_buscar()')).erro);
 ok('Empresa comum não pede busca de vagas', !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo_buscar()')).erro && !!(await como({ ...a, aal: 'aal1' }, 'select admin_robo_estado()')).erro);

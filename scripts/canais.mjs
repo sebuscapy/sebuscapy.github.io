@@ -3,12 +3,11 @@
 // El registro del GitHub es público: aquí no se escriben números, códigos ni textos de error de terceros.
 // Ensayo: CANAIS_ENSAIO=true muestra los textos y no envía nada.
 import { readFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { elegir, textoWhatsapp, textoTelegram, sortear, avulsaWhatsapp, avulsaTelegram } from '../src/assets/js/canal-post.js';
 import { resumenDeTurno, tonoDe } from './arte.mjs';
 import { avisarEquipe } from './avisa-equipe.mjs';
+import { whatsapp } from './whatsapp.mjs';
 
 const cfg = await readFile(process.env.CONFIG_JS || new URL('../src/assets/js/config.js', import.meta.url), 'utf8');
 const pick = (k) => (cfg.match(new RegExp(`${k}:\\s*'([^']*)'`)) || [])[1] || '';
@@ -19,16 +18,6 @@ const db = new pg.Client({ connectionString: url, ssl: /localhost/.test(url) ? f
 await db.connect();
 const q = (s, a = []) => db.query(s, a).then((r) => r.rows);
 
-function whatsapp(pedido, aoChegar) {
-  return new Promise((fim) => {
-    const r = {}, f = spawn(process.execPath, [fileURLToPath(new URL('./canal-whatsapp.mjs', import.meta.url))], { env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(process.env.BAILEYS ? { BAILEYS: process.env.BAILEYS } : {}) }, stdio: ['pipe', 'pipe', 'ignore'] });
-    let resto = '', fila = Promise.resolve();
-    const mata = setTimeout(() => f.kill('SIGKILL'), 10 * 60e3);
-    f.stdout.on('data', (d) => { resto += d; const l = resto.split('\n'); resto = l.pop(); for (const x of l) { let m; try { m = JSON.parse(x); } catch { continue; } if (/^[a-zó ]+\d*$/.test(m.passo || '')) console.log(`WhatsApp: ${m.passo}`); Object.assign(r, m); fila = fila.then(() => aoChegar?.(m)).catch(() => {}); } });
-    f.on('close', async () => { clearTimeout(mata); await fila; fim(r); });
-    f.stdin.end(JSON.stringify(pedido));
-  });
-}
 const sessao = async (campos) => { const k = Object.keys(campos); await q(`update agendador.canal_sessao set ${k.map((c, i) => `${c} = $${i + 1}`).join(', ')}, mudou_em = now() where id = 1`, k.map((c) => (c === 'arquivos' && campos[c] ? JSON.stringify(campos[c]) : campos[c]))); };
 
 const tg = (metodo, corpo = {}) => fetch(`${process.env.TELEGRAM_API || 'https://api.telegram.org'}/bot${TOKEN}/${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(30000) }).then((x) => x.json()).catch(() => ({ description: 'sem resposta' }));
