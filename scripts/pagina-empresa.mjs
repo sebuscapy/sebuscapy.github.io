@@ -8,7 +8,7 @@ import { aTexto } from './texto-anuncio.mjs';
 export const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 // Imágenes que pueden ser avisos de vacantes: lo dice el texto alternativo o la carpeta. Logos, banderas e íconos no.
 const AVISO = /vacan|b[uú]squeda|empleo|rrhh|recursos.?humanos|postul|convocat|selecci[oó]n|trabaj|contrata|advertis|vaga/i, ADORNO = /logo|icon|flag|bandera|banner|brand|currency|region\/|favicon|\.svg/i;
-export function imagenesDeAviso(html, base, max = 8) {
+export function imagenesDeAviso(html, base, max = 12) {
   const l = new Map();
   for (const m of String(html).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ').matchAll(/<img\b[^>]*>/gi)) {
     const at = (k) => (m[0].match(new RegExp(`\\s${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')) || []).slice(1).find((x) => x != null) || '';

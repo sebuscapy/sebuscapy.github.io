@@ -361,6 +361,9 @@ function cidade(bruta, remoto) {
   return { cidade: null };
 }
 // Saca del cargo lo que no es cargo: «– Híbrido (Asunción, Paraguay)», «- Asunción, Paraguay (Presencial)», «- Curuguaty».
+// Un cargo escrito todo en mayúsculas pasa a «Cargo normal»; las siglas conocidas quedan como están.
+const SIGLAS = new Set('RRHH RMA IT TI BI QA SQL SAP ERP CRM UX UI PHP SEO PYMES CDE PY CEO CNC GPS TIC'.split(' '));
+const sinGritar = (t) => { if (t.length < 6 || /\p{Ll}/u.test(t) || SIGLAS.has(t)) return t; const m = t.split(/(?<=[\s/()-])/).map((w) => (SIGLAS.has(w.trim().replace(/[()/,-]/g, '')) ? w : w.toLowerCase())).join(''); return m[0].toUpperCase() + m.slice(1); };
 function limpaTitulo(t) {
   let s = t.replace(/^\([^)]{2,20}\)\s*[-–—]?\s*/, '').replace(/\s*[–—-]\s*(h[ií]brido|remoto|presencial)\b.*$/i, '').replace(/\s*\((presencial|remoto|h[ií]brido)\)\s*$/i, '')
     .replace(/\s*[-–—|]\s*[^-–—|]*,\s*paraguay\s*(\([^)]*\))?\s*$/i, '').trim();
@@ -398,7 +401,7 @@ function procesar(fonte, v, ciudadIA) {
   if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); return true; }
   if (!v.titulo || v.titulo.length < 3) { conta(fonte.id, 'sin_cargo'); return true; }
   const rt = TITULO.get(v.titulo); if (rt) usa(rt);
-  const titulo = (rt?.valor || (v.propia ? limpaSucursal(limpaTitulo(semEmpresa(v.titulo, v.empresa))) : limpaTitulo(v.titulo))).slice(0, 120);
+  const titulo = (rt?.valor || (v.propia ? sinGritar(limpaSucursal(limpaTitulo(semEmpresa(v.titulo, v.empresa)))) : sinGritar(limpaTitulo(v.titulo)))).slice(0, 120);
   const empresa = v.empresa?.slice(0, 120);
   if (!empresa) { conta(fonte.id, 'sin_empresa'); return true; }
   const ie = IGN_EMPRESA.get(norm(empresa).replace(/\b(s ?a ?e ?c ?a|s ?a|s ?r ?l|ltda)\b/g, '').trim()) || IGN_EMPRESA.get(norm(empresa));
