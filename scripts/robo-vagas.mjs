@@ -241,7 +241,7 @@ async function leerConIA(s) {
   const veces = new Map(); for (const v of r.vacancias) veces.set(v.enlace, (veces.get(v.enlace) || 0) + 1);
   const vacancias = r.vacancias.map((v) => {
     const u = v.enlace && pag.enlaces[v.enlace], propio = u && veces.get(v.enlace) === 1 && u.replace(/[#?].*$/, '') !== s.vacancias.replace(/[#?].*$/, '');
-    return { cargo: v.cargo, ciudad: v.ciudad, cierre: v.cierre, url: propio ? u : `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`, propio: !!propio };
+    return { cargo: v.cargo, ciudad: v.ciudad, pais: v.pais, cierre: v.cierre, url: propio ? u : `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`, propio: !!propio };
   });
   if (!ENSAIO) await q(`update empresas_sitios set huella = $2, leidas = $3, leido_em = now() where id = $1`, [s.id, h, JSON.stringify(vacancias)]);
   return { pag, vacancias, descartadas: r.descartadas };
@@ -275,10 +275,11 @@ async function* sitioConIA(fonte) {
       const pais = norm([jp?.jobLocation].flat()[0]?.address?.addressCountry?.name || [jp?.jobLocation].flat()[0]?.address?.addressCountry);
       if (pais && !/^(py|pry)$|paraguay/.test(pais)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }
     }
+    if (!esParaguay(s) && !/paraguay|^py$/i.test(v.pais) && !/paraguay/i.test(`${jp ? JSON.stringify(jp.jobLocation ?? '') : ''} ${texto}`)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }   // portal mundial: tiene que decir Paraguay
     texto ||= recorte(lec.pag.texto, v.cargo);
     const loc = [jp?.jobLocation].flat()[0]?.address || {};
     const { titulo, ciudad: delCargo } = ciudadEntreParentesis(v.cargo);
-    yield { url, titulo, empresa: s.empresa, cidade: delCargo || v.ciudad || [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', '), modalidade: '', dias: 0, validThrough: v.cierre || jp?.validThrough, apply, propia: true, texto };
+    yield { url, titulo, empresa: s.empresa, cidade: delCargo || v.ciudad || [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', ') || s.sede || '', modalidade: '', dias: 0, validThrough: v.cierre || jp?.validThrough, apply, propia: true, texto };
   }
 }
 const sitiosVistos = [];
@@ -297,8 +298,9 @@ for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: val
 }
 
 if (SITIOS_IA && !SOLO_TEXTOS) {
+  const ENSAYO = { 21: { sede: 'Filadelfia' }, 96: { sede: 'Asunción' }, 258: { sede: 'Asunción' }, 98: { vacancias: 'https://jobs.citi.com/search-jobs/Paraguay' }, 165: { vacancias: 'https://careers.unilever.com/search-jobs/Paraguay' }, 160: { vacancias: 'https://apply.corteva.com/careers?location=Paraguay' }, 162: { vacancias: 'https://jobs.bayer.com/careers?location=Paraguay' } };
   const filas = await q(`select * from empresas_sitios where lectura = any($1) and vacancias is not null order by revisado_em nulls first, id`, [ENSAIO && process.env.ROBO_SITIOS_CLAUDE === 'true' ? ['ia', 'claude'] : ['ia']]);
-  for (const s of filas) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
+  for (const s of filas.map((f) => ({ ...f, ...(f.huella === undefined ? ENSAYO[f.id] : {}) }))) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
 }
 
 // ---------------------------------------------------------------- interpretar
@@ -409,8 +411,12 @@ for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
 }
 
 // Ciudad que el robô no entendió: el profesor la busca en el anuncio. Solo vale si el texto la nombra y existe en la lista de ciudades.
-for (let i = 0; i < sinCiudad.length; i += 12) {
-  const lote = sinCiudad.slice(i, i + 12);
+// Lo que ya se buscó sin éxito en las últimas corridas no se pregunta de nuevo.
+const yaBuscadas = new Set((await q(`select distinct p->>'url' u from (select pendentes from robo_execucoes where modo = 'real' and fim is not null and resumo ? 'professor' order by id desc limit 6) e, jsonb_array_elements(pendentes) p where p->>'tipo' = 'cidade'`)).map((r) => r.u));
+for (const x of sinCiudad.filter((x) => yaBuscadas.has(x.v.url))) pendentes.push({ tipo: 'cidade', texto: x.v.cidade, titulo: x.titulo, url: x.v.url });
+const porUbicar = sinCiudad.filter((x) => !yaBuscadas.has(x.v.url));
+for (let i = 0; i < porUbicar.length; i += 12) {
+  const lote = porUbicar.slice(i, i + 12);
   const datos = lote.map(({ v, titulo }, n) => { const h = paginas.get(v.url); return { i: n, cargo: v.titulo || titulo, dato: v.cidade || '', texto: (v.texto || (h ? textoAnuncio(h, jobPosting(h)) : '')).slice(0, 1500) }; });
   const r = await ia.preguntar('ubicar', { vacancias: datos });
   for (const [n, { fonte, v, titulo }] of lote.entries()) {

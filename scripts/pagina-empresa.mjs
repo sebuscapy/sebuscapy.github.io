@@ -44,14 +44,14 @@ async function abrirEnNavegador(url) {
     return { html: await p.content(), final: p.url() };
   } finally { await ctx.close().catch(() => {}); }
 }
-const DESAFIO = /just a moment|verify you are human|verifica que eres humano|checking your browser|captcha-delivery|attention required/i;
+const DESAFIO = /just a moment|verify you are human|verifica que eres humano|checking your browser|captcha-delivery|attention required|access denied|(acceso|acci[oó]n)[^.]{0,80}bloquead/i;
 // Devuelve { texto, enlaces, modo }. Error con .bloqueado si el sitio no deja leer.
 export async function leerSitio(url, baixar) {
   let r = null, falla = null;
   try { r = textoConEnlaces(await baixar(url), url); } catch (err) { falla = err; if (err.robots || /HTTP (401|403|406|451)/.test(err.message)) throw Object.assign(err, { bloqueado: true }); if (/HTTP (404|410)/.test(err.message)) throw err; }
   let modo = 'simple';
-  if (!r || util(r.texto) < 900 || !/vacan|emple|puesto|cargo|convocatoria|postul|job|vaga|oportunidad/i.test(r.texto)) {
-    try { const b = await conNavegador(url), x = textoConEnlaces(b.html, b.final); if (!r || util(x.texto) > util(r.texto)) { r = x; modo = 'navegador'; } }
+  if (!r || util(r.texto) < 900 || /\{\s*"\w+"\s*:/.test(r.texto) || !/vacan|emple|puesto|cargo|convocatoria|postul|job|vaga|oportunidad/i.test(r.texto)) {
+    try { const b = await conNavegador(url), x = textoConEnlaces(b.html, b.final); if (!r || util(x.texto) > util(r.texto) || /\{\s*"\w+"\s*:/.test(r.texto)) { r = x; modo = 'navegador'; } }
     catch (err) { if (!r) throw /HTTP (401|403|406|451)/.test(err.message) ? Object.assign(err, { bloqueado: true }) : falla || err; }
   }
   if (util(r.texto) < 3000 && DESAFIO.test(r.texto)) throw Object.assign(new Error(`el sitio pide comprobar que no es un robot: ${url}`), { bloqueado: true });

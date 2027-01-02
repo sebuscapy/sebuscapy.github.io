@@ -12,13 +12,13 @@ ok('La huella no cambia por los números de enlace', huella('[1] Cajero hace 3 d
 ok('Encuentra «Trabajá con nosotros»', enlaceEmpleo('<a href="/quienes">Quiénes somos</a><a href="/rrhh"><b>Trabajá con nosotros</b></a>', 'https://x.com.py') === 'https://x.com.py/rrhh');
 ok('Recorta la parte de una sola vacancia', recorte('Intro\nCajero\nLuque', 'cajero') === 'Intro\nCajero\nLuque');
 const v = (x) => ({ cargo: 'Cajero', enlace: 1, ciudad: 'Luque', pais: '', publicada: '', cierre: '', ...x });
-const leer = (vs, validas, solo = true) => leerPagina({ empresa: 'X', texto: p.texto, hoy: '2027-01-02', solo_paraguay: solo }, cola({ vacancias: vs }, { validas }));
-let r = await leer([v(), v({ cargo: 'Gerente' }), v({ cargo: 'Chofer de reparto', enlace: 2, ciudad: 'Areguá' })], [1, 2]);
+const leer = (vs, sacar, solo = true) => leerPagina({ empresa: 'X', texto: p.texto, hoy: '2027-01-02', solo_paraguay: solo }, cola({ vacancias: vs }, { sacar: sacar.map((numero) => ({ numero, motivo: 'cerrada' })) }));
+let r = await leer([v(), v({ cargo: 'Gerente' }), v({ cargo: 'Chofer de reparto', enlace: 2, ciudad: 'Areguá' })], []);
 ok('Solo vale el cargo que está en la página', r.vacancias.length === 2 && /no está/.test(r.descartadas[0]), r);
 ok('Una ciudad que la página no dice se borra', r.vacancias[1].ciudad === '');
-ok('La segunda lectura puede descartar', (await leer([v()], [])).vacancias.length === 0);
-ok('Vencida, vieja o de otro país no entran', (await leer([v({ cierre: '2026-12-30' }), v({ publicada: '2026-08-01' }), v({ pais: 'Argentina' })], [1, 2, 3])).vacancias.length === 0);
-ok('Portal mundial: sin país ni ciudad no entra', (await leer([v({ ciudad: '' })], [1], false)).vacancias.length === 0);
+ok('La segunda lectura puede descartar', (await leer([v()], [1])).vacancias.length === 0);
+ok('Vencida, vieja o de otro país no entran', (await leer([v({ cierre: '2026-12-30' }), v({ publicada: '2026-08-01' }), v({ pais: 'Argentina' })], [])).vacancias.length === 0);
+ok('Portal mundial: sin país ni ciudad no entra', (await leer([v({ ciudad: '' })], [], false)).vacancias.length === 0);
 const U = (x) => ubicar({ vacancias: [{ i: 0, cargo: 'Vendedor de Motos Santa Rita', dato: '', texto: 'Casa central Asunción' }] }, cola({ ciudades: [x] }));
 ok('Ciudad: acepta la que el cargo nombra', (await U({ i: 0, ciudad: 'Santa Rita', cita: 'Motos Santa Rita' })).ciudades.length === 1);
 ok('Ciudad: no acepta una adivinada', (await U({ i: 0, ciudad: 'Encarnación', cita: 'Motos Santa Rita' })).ciudades.length === 0);

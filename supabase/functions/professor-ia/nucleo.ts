@@ -22,7 +22,7 @@ Una vacancia es un puesto concreto que la empresa busca cubrir ahora. NO son vac
 Para cada una: "cargo": tal como está escrito en la página; "enlace": el número del enlace propio de esa vacancia, o 0 si no tiene; "ciudad": tal como está escrita junto a la vacancia, o vacío; "pais": el país si la página lo dice, o vacío; "publicada" y "cierre": fecha AAAA-MM-DD si la página la dice, o vacío.
 Si no hay ninguna, lista vacía. Es mejor dejar una afuera que anotar algo que no es una vacancia abierta.`;
 const PAGINA_V = `Sos un verificador estricto. Recibís el texto de la página de empleo de una empresa y una lista de supuestas vacancias abiertas que anotó otra IA. ${DATO}
-Devolvé en "validas" solo los números de las que son un puesto concreto que la empresa busca cubrir HOY según la página. Dejá afuera opciones de formularios, áreas, bancos de talentos, procesos cerrados, internos o vencidos, y todo lo que no esté claro.`;
+Devolvé en "sacar" las que NO son un puesto que la empresa busca cubrir hoy, con el motivo: opcion_de_formulario, banco_de_talentos, area_o_sector, cerrada, interna, noticia. Un cargo publicado en la lista de vacancias de la empresa está bien aunque la página no diga la fecha, la ciudad ni los requisitos. Si ninguna hay que sacar, lista vacía.`;
 const FV = obj({ vacancias: lista(obj({ cargo: S, enlace: N, ciudad: S, pais: S, publicada: S, cierre: S })) });
 const fecha = (s: string) => (/^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) ? Date.parse(s) : NaN);
 export function aceptar(v: Vacancia, texto: string, hoy: string, soloParaguay: boolean): string | null {
@@ -47,9 +47,10 @@ export async function leerPagina(d: { empresa: string; texto: string; hoy: strin
     vistas.add(k); return true;
   });
   if (!vs.length) return { vacancias: [], descartadas };
-  const ver = await ia('liviano', obj({ validas: lista(N) }), PAGINA_V, `${pagina}\n\nLISTA:\n${vs.map((v, i) => `${i + 1}. ${v.cargo}${v.ciudad ? ` (${v.ciudad})` : ''}`).join('\n')}`);
-  const si = new Set((Array.isArray(ver?.validas) ? ver.validas : []).map(Number));
-  return { vacancias: vs.filter((v, i) => si.has(i + 1) || (descartadas.push(`${v.cargo}: no pasó la segunda lectura`), false)), descartadas };
+  const ver = await ia('liviano', obj({ sacar: lista(obj({ numero: N, motivo: { type: 'string', enum: ['opcion_de_formulario', 'banco_de_talentos', 'area_o_sector', 'cerrada', 'interna', 'noticia'] } })) }), PAGINA_V, `${pagina}\n\nLISTA:\n${vs.map((v, i) => `${i + 1}. ${v.cargo}${v.ciudad ? ` (${v.ciudad})` : ''}`).join('\n')}`);
+  if (!Array.isArray(ver?.sacar)) throw new Error('la segunda lectura no respondió');
+  const no = new Map(ver.sacar.map((x: any) => [Number(x.numero), x.motivo]));
+  return { vacancias: vs.filter((v, i) => !no.has(i + 1) || (descartadas.push(`${v.cargo}: segunda lectura, ${no.get(i + 1)}`), false)), descartadas };
 }
 
 // ---------------------------------------------------------------- ciudad que el robô no entendió

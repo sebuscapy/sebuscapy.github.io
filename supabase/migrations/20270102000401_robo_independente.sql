@@ -7,6 +7,8 @@ alter table empresas_sitios add column if not exists leidas jsonb;             -
 alter table empresas_sitios add column if not exists leido_em timestamptz;
 alter table empresas_sitios add column if not exists solo_paraguay boolean;    -- null: se decide por la dirección (.py o «paraguay»)
 
+alter table empresas_sitios add column if not exists sede text;                -- ciudad de la casa central, para las vacancias que no dicen la ciudad
+
 alter table robo_regras drop constraint if exists robo_regras_origem_check;
 alter table robo_regras add constraint robo_regras_origem_check check (origem in ('claude', 'auto', 'equipe', 'gemini'));
 alter table chat_ia_respostas drop constraint if exists chat_ia_respostas_revisado_por_check;
