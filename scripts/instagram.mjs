@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { elegir, sortear } from '../src/assets/js/canal-post.js';
 import { textoInstagram, textoInstagramSuelta } from '../src/assets/js/instagram-post.js';
+import { resumenDeTurno, tonoDe } from './arte.mjs';
 import { avisarEquipe } from './avisa-equipe.mjs';
 
 // Horas de Paraguay de los generales y las historias; lo que falla sale en la vuelta siguiente.
@@ -56,8 +57,10 @@ try {
     const nuevas = (historia) => q(`select id, slug, title, city, modality, company_name, confidential, source, salary, wants_portuguese from public_jobs j
       where published_at between now() - interval '72 hours' and now() - interval '20 minutes' and not exists (select 1 from instagram_posts p where p.erro is null and (p.tipo = 'historia') = $1 and j.id = any (p.vagas)) order by published_at desc limit 300`, [historia]);
     const una = async (tipo, menos) => {
-      const ultimas = await q(`select j.company_name, j.confidential, j.city, j.modality from public_jobs j join (select vagas[1] v, em from instagram_posts where erro is null and tipo = $1 order by em desc limit 4) u on u.v = j.id`, [tipo]);
+      const ultimas = await q(`select j.slug, j.company_name, j.confidential, j.city, j.modality from public_jobs j join (select vagas[1] v, em from instagram_posts where erro is null and tipo = $1 order by em desc limit 4) u on u.v = j.id`, [tipo]);
       let lista = elegir((await nuevas(tipo === 'historia')).filter((v) => !menos.includes(v.id)), 300);
+      const tonos = new Set(ultimas.map((v) => tonoDe(v.slug)));   // que no salgan seguidas del mismo color
+      if (lista.some((v) => !tonos.has(tonoDe(v.slug)))) lista = lista.filter((v) => !tonos.has(tonoDe(v.slug)));
       for (let i = 0; i < 40 && lista.length; i++) { const v = sortear(lista, ultimas); if (await existe(img(v))) return [v]; lista = lista.filter((x) => x !== v); }
       return [];
     };
@@ -74,7 +77,8 @@ try {
       let erro = null;
       try {
         const eu = await cuenta(), filhos = [];
-        if (tipo === 'general') for (const u of [`${SITE}/assets/img/ig/portada.jpg`, ...vagas.map(img)]) filhos.push((await ig(`${eu}/media`, { image_url: u, is_carousel_item: 'true' })).id);
+        const girada = `${SITE}/assets/img/ig/portada-${resumenDeTurno(6)}.jpg`, capa = tipo === 'general' && (await existe(girada)) ? girada : `${SITE}/assets/img/ig/portada.jpg`;   // cada general con otra portada
+        if (tipo === 'general') for (const u of [capa, ...vagas.map(img)]) filhos.push((await ig(`${eu}/media`, { image_url: u, is_carousel_item: 'true' })).id);
         const pai = (await ig(`${eu}/media`, tipo === 'general' ? { media_type: 'CAROUSEL', children: filhos.join(','), caption: texto }
           : tipo === 'suelta' ? { image_url: img(vagas[0]), caption: texto }
             : { media_type: 'STORIES', image_url: (await existe(vertical(vagas[0]))) ? vertical(vagas[0]) : img(vagas[0]) })).id;
