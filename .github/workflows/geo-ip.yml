@@ -1,0 +1,46 @@
+# Una vez por mes baja la lista gratuita de DB-IP (IP to City Lite, CC BY 4.0) y guarda en la base solo el Paraguay
+# y las ciudades vecinas. Sirve para estimar la ciudad de quien aceptó la medición, sin anotar su dirección IP.
+# Si falla, sigue valiendo la lista anterior y GitHub avisa por correo. Fuente: https://db-ip.com/db/download/ip-to-city-lite
+name: Ciudades por conexión (DB-IP)
+on:
+  schedule:
+    - cron: '23 11 4 * *'   # día 4 de cada mes
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']   # en una rama solo prueba la descarga: no toca la base
+    paths: ['.github/workflows/geo-ip.yml', 'scripts/geo-ip.mjs', 'scripts/geo-carga.sql']
+permissions:
+  contents: read
+concurrency:
+  group: geo-ip-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  cargar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bajar y reducir la lista
+        id: bajar
+        run: |
+          set -euo pipefail
+          F="$RUNNER_TEMP/lista.csv.gz"
+          for m in "$(date -u +%Y-%m)" "$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)"; do
+            if curl -fsSL --retry 3 --retry-delay 15 --max-time 300 -A 'SeBuscaPY/1.0 (+https://sebuscapy.github.io/)' -o "$F" "https://download.db-ip.com/free/dbip-city-lite-$m.csv.gz"; then L="$m"; break; fi
+          done
+          [ -n "${L:-}" ] || { echo "::error::No se pudo bajar la lista de DB-IP"; exit 1; }
+          echo "lista=$L" >> "$GITHUB_OUTPUT"; echo "Lista de DB-IP: $L"
+          zcat "$F" | node scripts/geo-ip.mjs "$RUNNER_TEMP/lugares.csv"
+      - name: Guardar en la base
+        if: github.ref == 'refs/heads/main'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          LISTA: ${{ steps.bajar.outputs.lista }}
+        run: |
+          set -euo pipefail
+          [ -n "$DB" ] || { echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; }
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql "$DB" -X -q -At -v lista="$LISTA" -v minimo=1000 -f scripts/geo-carga.sql < "$RUNNER_TEMP/lugares.csv"

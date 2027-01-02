@@ -586,8 +586,9 @@ export async function siteCountries() {
 // Relatórios estratégicos do painel (supabase/migrations/20270102000101).
 export async function adminEstrategico(de, ate) {   // sem datas: desde a primeira visita
   if (DEMO) { const d = structuredClone(globalThis.demoEstrategico || (await import('./demo-estrategico.js')).demoEstrategico(0, demoCasos, demoPremissas)); return de ? { ...d, desde: `${de}T03:00:00Z`, ate: `${ate}T23:59:59Z` } : d; }
-  const c = await sb();
-  return must(await c.rpc('admin_estrategico', { p_dias: 0, p_de: de || null, p_ate: ate || null }));
+  const c = await sb(), f = { p_de: de || null, p_ate: ate || null };
+  const [r, ciudades] = await Promise.all([c.rpc('admin_estrategico', { p_dias: 0, ...f }), c.rpc('admin_ciudades', f)]);
+  return { ...must(r), ciudades: ciudades.error ? null : ciudades.data };   // sin la parte de ciudades, los demás informes salen igual
 }
 const demoCasos = []; let demoPremissas = null;
 export async function adminPremissas(dados) { if (DEMO) { demoPremissas = dados; return; } const c = await sb(); must(await c.rpc('admin_relatorio_premissas', { p_dados: dados })); }

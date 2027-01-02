@@ -4,7 +4,7 @@
 //   sbpy_preferencias  con permiso idioma y ciudad
 //   sbpy_visitas       con permiso fecha de la primera y de la última visita; nunca un identificador
 // La llave de la sesión NO va en una cookie: viajaría con cada página al hospedaje del sitio. Queda en el navegador (api.js).
-const VERSION = '1', DIAS = 180;   // si cambia para qué se usan, subir VERSION: el aviso vuelve a preguntar
+const VERSION = '2', DIAS = 180;   // si cambia para qué se usan, subir VERSION: el aviso vuelve a preguntar
 
 export function leer(nombre) {
   try {

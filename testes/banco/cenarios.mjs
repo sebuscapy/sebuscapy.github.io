@@ -933,8 +933,29 @@ titulo('Cookies: medição com permissão');
   await P('/pagina?correo=ana@correo.com', 'es', 'celular', 5, true, null, null, null); await P('/', 'es', 'computadora', 5, false, null, null, null);
   const g = (await c.query('select * from paginas_dia')).rows;
   ok('Página: tempo com teto e velocidade só na primeira vez', g.length === 1 && g[0].n === 1 && Number(g[0].segundos) === 1830 && g[0].lcp_b === 1 && g[0].lcp_r === 0 && g[0].inp_m === 1 && g[0].cls_r === 0, JSON.stringify(g));
-  for (const t of ['visitantes_dia', 'paginas_dia']) ok(`Visitante e empresa não leem nem escrevem ${t}`, !!(await como(anon, `select * from ${t}`)).erro && !!(await como(a, `select * from ${t}`)).erro && !!(await como(anon, `insert into ${t} (dia) values (current_date)`)).erro);
-  ok('O chat explica os cookies', (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('Elegir cookies'));
+  // Cidade aproximada: endereços de documentação (RFC 5737), nunca reais.
+  await sys(`insert into geo.red (desde, hasta, pais, depto, ciudad) values ('192.0.2.0', '192.0.2.127', 'PY', 'Alto Paraná', 'Ciudad del Este'), ('192.0.2.128', '192.0.2.159', 'PY', 'Itapúa', 'Encarnación'), ('198.51.100.0', '198.51.100.255', 'BR', 'Paraná', 'Foz do Iguaçu'), ('2001:db8::', '2001:db8::ffff', 'PY', 'Central', 'Luque'), ('203.0.113.0', '203.0.113.9', 'PY', 'Caaguazú', '')`);
+  const antesCid = soma(() => true);
+  const desde = async (h, ciudad = true, pais = 'PY') => {
+    await c.query('begin'); await c.query("select set_config('request.headers', $1, true)", [typeof h === 'string' ? h : JSON.stringify(h)]); await c.query('set local role anon');
+    await c.query("select visita_registrar(null, null, 'es', $1, 'celular', 'google', 'persona', $2)", [pais, ciudad]); await c.query('commit');
+  };
+  for (const ip of ['192.0.2.1', '192.0.2.9', '192.0.2.127']) await desde({ 'cf-connecting-ip': ip, 'x-forwarded-for': '198.51.100.1' });
+  await desde({ 'x-forwarded-for': '198.51.100.7, 10.0.0.1' }); await desde({ 'cf-connecting-ip': '2001:db8::5' }); await desde({ 'cf-connecting-ip': '203.0.113.5' });
+  await desde({ 'cf-connecting-ip': '192.0.2.200' }); await desde({ 'cf-connecting-ip': '203.0.113.99' }, true, 'US');
+  const cidN = (await c.query('select pais, depto, ciudad, n from visitas_ciudad order by 1, 2, 3')).rows, qc = (ci, pa = 'PY', de) => cidN.filter((x) => x.ciudad === ci && x.pais === pa && (de === undefined || x.depto === de)).reduce((s, x) => s + x.n, 0);
+  ok('Cidade pela conexão, sem confiar no cabeçalho que o visitante pode inventar', qc('Ciudad del Este') === 3 && qc('Foz do Iguaçu', 'BR') === 1 && qc('Luque') === 1, JSON.stringify(cidN));
+  ok('Conexão fora da lista fica sem cidade; sem cidade exata, só o departamento', qc('', 'PY', '') === 1 && qc('', 'US', '') === 1 && qc('', 'PY', 'Caaguazú') === 1);
+  await desde({ 'cf-connecting-ip': '192.0.2.1' }, false); await desde({ 'cf-connecting-ip': 'x; drop' }); await desde('não é json'); await desde({});
+  const totCid = (await c.query('select sum(n)::int n from visitas_ciudad')).rows[0].n, totVis = (await c.query('select sum(n)::int n from visitantes_dia')).rows[0].n;
+  ok('Sem o aviso novo ou com endereço estranho, conta a visita e não a cidade', totVis === antesCid + 12 && totCid === 9, `${totVis - antesCid} ${totCid}`);
+  ok('Nenhuma tabela pública guarda o endereço', !(await c.query(`select 1 from information_schema.columns where table_schema = 'public' and (data_type = 'inet' or column_name ~ '(^|_)ip($|_)')`)).rows.length);
+  const ac = (await como(SUPER, 'select admin_ciudades() r')).rows[0].r;
+  ok('Painel: cidades com 3 visitas ou mais; as outras vão juntas', ac.ciudades.length === 1 && ac.ciudades[0].n === 3 && ac.pocas === 2 && ac.sin_ciudad === 1 && ac.eua === 1 && ac.total === 8, JSON.stringify(ac));
+  ok('Painel: fora do período não conta', (await como(SUPER, "select admin_ciudades('2026-01-01', '2026-01-31') r")).rows[0].r.total === 0);
+  ok('Só a equipe lê as cidades', !!(await como(anon, 'select admin_ciudades()')).erro && !!(await como(a, 'select admin_ciudades()')).erro && !!(await como(anon, 'select * from geo.red')).erro && !!(await como(a, 'select * from geo.red')).erro);
+  for (const t of ['visitantes_dia', 'paginas_dia', 'visitas_ciudad']) ok(`Visitante e empresa não leem nem escrevem ${t}`, !!(await como(anon, `select * from ${t}`)).erro && !!(await como(a, `select * from ${t}`)).erro && !!(await como(anon, `insert into ${t} (dia) values (current_date)`)).erro);
+  ok('O chat explica os cookies', (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('Elegir cookies') && (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('ciudad aproximada'));
 }
 
 titulo('Painel: buscas, alertas, metas, lote e resumo');

@@ -11,7 +11,7 @@ const titulo = (t) => { secao = t; };
   const erros = [];
   const nova = async (opts = {}) => {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, ...opts });
-    if (secao !== 'Cookies') await ctx.addCookies([{ name: 'sbpy_cookies', value: '1.', url: BASE }]);   // quem já respondeu ao aviso
+    if (secao !== 'Cookies') await ctx.addCookies([{ name: 'sbpy_cookies', value: '2.', url: BASE }]);   // quem já respondeu ao aviso
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
     const p = await ctx.newPage();
     p.on('pageerror', (e) => erros.push(`${secao}: ${e.message}`));
@@ -409,6 +409,7 @@ const titulo = (t) => { secao = t; };
     if (!/Gerado em/.test(t)) ruins.push(`${id}: sem capa`); await listaEst();
   }
   ok('Os 55 relatórios pedem condições e são gerados sem buraco', !ruins.length, ruins.join(' | '));
+  for (const [id, re] of [['4', /De que cidade vêm os acessos[\s\S]*Ciudad del Este[\s\S]*aproximada/], ['5', /Foz do Iguaçu/], ['21', /De que cidade/], ['28', /Visitas feitas de lá/i]]) { await abreEst(id); const t = await geraEst(); ok(`Relatório ${id}: cidade aproximada com a fonte`, re.test(t) && (await p.locator('.est-folha a[href="https://db-ip.com"]').count()) === 1); await listaEst(); }
   await p.fill('#est-busca', 'golpes'); ok('Procurar pelo nome filtra', (await p.locator('.est-linha:visible').count()) === 1);
   await p.fill('#est-busca', 'emp-11'); await p.press('#est-busca', 'Enter'); await p.waitForSelector('[data-cond]'); ok('Código e Enter abrem as condições', /EMP-11/.test(await corpoEst()));
   await p.fill('[data-cond] [name=de]', '2026-12-31'); await p.fill('[data-cond] [name=ate]', '2026-12-30'); await p.click('[data-gerar]'); ok('Datas trocadas avisam', /inicial é depois da final/.test(await p.locator('.est-erro').innerText()));
@@ -532,10 +533,10 @@ const titulo = (t) => { secao = t; };
   await p.goto(`${BASE}/?demo&lang=pt`); await p.waitForTimeout(400);
   ok('Pergunta antes e não grava nada', /Podemos usar cookies/.test(await avisoC().innerText()) && !Object.keys(await galletas()).length);
   await p.click('[data-c=no]'); let g = await galletas();
-  ok('Só os necessários: guarda apenas a escolha', JSON.stringify(g) === '{"sbpy_cookies":"1."}', JSON.stringify(g));
+  ok('Só os necessários: guarda apenas a escolha', JSON.stringify(g) === '{"sbpy_cookies":"2."}', JSON.stringify(g));
   await p.reload(); await p.waitForTimeout(300); ok('Não pergunta de novo', !(await avisoC().count()));
   await p.click('footer [data-cookies]'); await p.check('.cookies-ventana [name=preferencias]'); await p.click('.cookies-ventana button[value=guardar]');
-  await p.waitForTimeout(200); ok('Muda de ideia pelo rodapé', (await galletas()).sbpy_cookies === '1.p');
+  await p.waitForTimeout(200); ok('Muda de ideia pelo rodapé', (await galletas()).sbpy_cookies === '2.p');
   await p.click('.lang button[data-lang=pt]');
   await p.fill('#ciudad', 'Luque'); await p.waitForTimeout(200); await p.press('#ciudad', 'Enter'); await p.click('#buscar button[type=submit]'); await p.waitForURL(/vacancias/);
   ok('Lembra idioma e cidade', (await galletas()).sbpy_preferencias === 'idioma=pt&ciudad=Luque&tipo=city', JSON.stringify(await galletas()));
@@ -545,7 +546,7 @@ const titulo = (t) => { secao = t; };
   await p.click('footer [data-cookies]'); await p.uncheck('.cookies-ventana [name=preferencias]'); await p.click('.cookies-ventana button[value=guardar]');
   await p.waitForTimeout(200); ok('Retirar a permissão apaga o cookie', !('sbpy_preferencias' in await galletas()));
   await p.click('footer [data-cookies]'); await p.check('.cookies-ventana [name=visitas]'); await p.keyboard.press('Escape');
-  ok('Esc não muda nada', (await galletas()).sbpy_cookies === '1.');
+  ok('Esc não muda nada', (await galletas()).sbpy_cookies === '2.');
   await p.context().close();
   p = await nova(); await p.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
   await p.goto(`${BASE}/?demo`); await p.waitForTimeout(300); ok('Navegador que pede privacidade não recebe a pergunta', !(await avisoC().count()));
@@ -567,7 +568,7 @@ const titulo = (t) => { secao = t; };
 const med = await paginas();
   ok('Uma vez por dia; cada página leva tempo e velocidade', de('visita_registrar').length === 1 && med.length === 1 && med[0].p_pagina === '/legal.html' && med[0].p_segundos >= 1 && med[0].p_nueva === 'true' && med[0].p_cls === 'b', JSON.stringify(med));
   await p.context().addCookies([{ name: 'sbpy_visitas', value: '2026-12-01.2026-12-20', url: BASE }]); await p.goto(`${BASE}/legal.html`); await p.waitForTimeout(400);
-  const ult = de('visita_registrar').pop(); ok('Quem volta é reconhecido só pelas datas', ult.p_primera === '2026-12-01' && ult.p_anterior === '2026-12-20' && (await galletas()).sbpy_visitas === `2026-12-01.${dia}` && Object.keys(ult).join() === 'p_primera,p_anterior,p_idioma,p_pais,p_aparato,p_fuente,p_perfil', JSON.stringify(ult));
+  const ult = de('visita_registrar').pop(); ok('Quem volta é reconhecido só pelas datas', ult.p_primera === '2026-12-01' && ult.p_anterior === '2026-12-20' && (await galletas()).sbpy_visitas === `2026-12-01.${dia}` && Object.keys(ult).join() === 'p_primera,p_anterior,p_idioma,p_pais,p_aparato,p_fuente,p_perfil,p_ciudad', JSON.stringify(ult));
   // Sessão da empresa: «não manter» termina quando o cookie some (o navegador fechou).
   const llave = 'sb-zjmtwfiubzjkhaowovwp-auth-token', tiene = () => p.evaluate((k) => !!localStorage.getItem(k), llave);
   await p.evaluate((k) => localStorage.setItem(k, JSON.stringify({ access_token: 'x.y.z', refresh_token: 'x', token_type: 'bearer', expires_in: 9e5, expires_at: 9e9, user: { id: 'x' } })), llave); await p.reload(); await p.waitForTimeout(300); ok('Sessão mantida continua aberta', await tiene());

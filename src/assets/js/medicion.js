@@ -1,5 +1,6 @@
 // Medición de visitas, solo con permiso (cookies.js). Se mandan fechas y sumas, nunca un identificador:
-//   visita_registrar  una vez por día: cuándo fue la visita anterior y la primera (para saber si la gente vuelve)
+//   visita_registrar  una vez por día: cuándo fue la visita anterior y la primera (para saber si la gente vuelve).
+//                     La base estima ahí mismo la ciudad por la conexión y no anota la dirección IP.
 //   pagina_medir      por página: tiempo a la vista y velocidad, ya convertida en buena, mejorable o mala
 import { CONFIG, DEMO } from './config.js';
 import { leer, poner, permiso } from './cookies.js';
@@ -19,7 +20,7 @@ async function registrarVisita(fuente, perfil) {
   if (m && m[2] >= dia) return;
   poner('sbpy_visitas', `${m ? m[1] : dia}.${dia}`, 180);
   try {
-    const r = await rpc('visita_registrar', { p_primera: m ? m[1] : null, p_anterior: m ? m[2] : null, p_idioma: idioma(), p_pais: browserCountry(), p_aparato: aparato, p_fuente: fuente || 'directo', p_perfil: perfil });
+    const r = await rpc('visita_registrar', { p_primera: m ? m[1] : null, p_anterior: m ? m[2] : null, p_idioma: idioma(), p_pais: browserCountry(), p_aparato: aparato, p_fuente: fuente || 'directo', p_perfil: perfil, p_ciudad: true });
     if (!r.ok) throw new Error(r.status);
   } catch { if (permiso().visitas) poner('sbpy_visitas', antes || '', antes ? 180 : 0); }   // no se contó: se intenta en la próxima página
 }
