@@ -470,7 +470,7 @@ async function base() {
   return opcoes = { d, ini: new Date(d.primeira_visita || d.desde).toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' }), meses: d.meses.map((x) => x.mes), deptos: unicos(d.vagas.map((v) => v.depto)), cidades: unicos(d.vagas.map((v) => v.cidade)), areas: unicos(d.vagas.map((v) => v.area)), empresas: unicos(d.vagas.filter((v) => !v.conf).map((v) => v.emp)), paises: unicos(d.vaga_pais.map((x) => x.pais)), portais: d.textos.comparativo?.portais.map((x) => x.nome) || [], premissas: d.textos.premissas };
 }
 const roda = (r, d) => { try { return r.f(d); } catch (e) { console.error(r.id, e); return falta('Não foi possível montar', ['Este relatório deu erro. Avise a equipe técnica.']); } };
-const topo = (r, passo) => `<p class="muted nota">${esc(GRUPOS.find(([k]) => k === r.g)[1])} · ${cod(r)}${r.interno ? ' · uso interno' : ''}</p><h2 tabindex="-1">${esc(r.titulo)}</h2><p>${esc(r.sobre)}</p>${passo}`;
+const topo = (r, passo) => `<p class="muted nota">Se Busca PY · ${esc(GRUPOS.find(([k]) => k === r.g)[1])} · ${cod(r)}${r.interno ? ' · uso interno' : ''}</p><h2 tabindex="-1">${esc(r.titulo)}</h2><p>${esc(r.sobre)}</p>${passo}`;
 const foca = () => { window.scrollTo(0, 0); $('h2', alvo())?.focus({ preventScroll: true }); };
 
 function catalogo(q = '') {
