@@ -1,5 +1,5 @@
 // Publica en los canales (y grupos) de Telegram y WhatsApp, o conecta WhatsApp si alguien lo pidió en el panel.
-// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes y trece vacancias sueltas por día, una publicación por hora. Sin nada pendiente, no publica.
+// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes y trece vacancias sueltas por día, una publicación por hora (WhatsApp recibe solo seis de las sueltas). Sin nada pendiente, no publica.
 // El registro del GitHub es público: aquí no se escriben números, códigos ni textos de error de terceros.
 // Ensayo: CANAIS_ENSAIO=true muestra los textos y no envía nada.
 import { readFile } from 'node:fs/promises';
@@ -75,7 +75,8 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     if (!r.grupo) process.exitCode = 1;
   }
 } else {
-  const tipos = ENSAIO ? ['resumo', 'avulsa'] : [...new Set((await q(`update agendador.canal_agenda set feito_em = now() where feito_em is null and em between now() - interval '90 minutes' and now() returning tipo`)).map((x) => x.tipo))];
+  const agenda = ENSAIO ? [{ tipo: 'resumo', whatsapp: true }, { tipo: 'avulsa', whatsapp: true }] : await q(`update agendador.canal_agenda set feito_em = now() where feito_em is null and em between now() - interval '90 minutes' and now() returning tipo, whatsapp`);
+  const tipos = [...new Set(agenda.map((x) => x.tipo))], sueltaNoWa = agenda.some((x) => x.tipo === 'avulsa' && x.whatsapp);
   if (!tipos.length) console.log('No hay nada en la agenda para este horario.');
   const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;
   const noAr = (v) => existe(`${SITE}/vacancia/${encodeURIComponent(v.slug)}/`);   // el sitio se reconstruye cada 30 minutos
@@ -138,7 +139,7 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     else {
       const propia = `${SITE}/assets/img/og/${encodeURIComponent(v.slug)}.png`, imagem = (await existe(propia)) ? propia : IMAGEM;
       await telegram('avulsa', { texto: avulsaTelegram(v, SITE), vagas: [v] }, imagem, { text: 'Ver la vacancia', url: `${SITE}/vacancia/${encodeURIComponent(v.slug)}/?utm_source=telegram` });
-      await noWa('avulsa', avulsaWhatsapp(v, SITE, TG), [v], imagem);
+      if (sueltaNoWa) await noWa('avulsa', avulsaWhatsapp(v, SITE, TG), [v], imagem);
     }
   }
   if (falhas.length) await avisarEquipe(q, { titulo: 'Um canal não publicou', texto: falhas.join('\n'), aba: 'canal', grupo: 'canal' });
