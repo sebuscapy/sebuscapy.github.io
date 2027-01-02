@@ -18,6 +18,16 @@
     "lighthouse": { "rotulo": "Notas do Lighthouse", "unidade": "pontos", "sentido": "maior", "atencao": 90, "acao": 50, "min": 0, "max": 100, "origem": "faixas do Google" },
     "lcp": { "rotulo": "Tempo até o conteúdo principal", "unidade": "ms", "sentido": "menor", "atencao": 2500, "acao": 4000, "min": 100, "max": 30000, "origem": "faixas do Google" },
     "cls": { "rotulo": "Mudança de posição da página", "unidade": "", "sentido": "menor", "atencao": 0.1, "acao": 0.25, "min": 0, "max": 5, "origem": "faixas do Google" },
-    "links_quebrados": { "rotulo": "Links quebrados no site", "unidade": "links", "sentido": "menor", "atencao": 0, "acao": 5, "min": 0, "max": 1000, "origem": "valor de partida" }
+    "links_quebrados": { "rotulo": "Links quebrados no site", "unidade": "links", "sentido": "menor", "atencao": 0, "acao": 5, "min": 0, "max": 1000, "origem": "valor de partida" },
+    "buscas_vazias": { "rotulo": "Buscas que não acharam nenhuma vaga", "unidade": "%", "sentido": "menor", "atencao": 20, "acao": 40, "min": 0, "max": 100, "origem": "valor de partida" },
+    "queda": { "rotulo": "Queda de um período para o outro que pede alerta", "unidade": "%", "valor": 20, "min": 5, "max": 100, "origem": "valor de partida" },
+    "interesse": { "rotulo": "Interesse acima da média que indica oportunidade", "unidade": "%", "valor": 50, "min": 10, "max": 1000, "origem": "valor de partida" },
+    "concentracao": { "rotulo": "Parte num só item que indica concentração", "unidade": "%", "valor": 50, "min": 10, "max": 100, "origem": "valor de partida" },
+    "frescor": { "rotulo": "Vagas no ar há mais de 7 dias", "unidade": "%", "sentido": "menor", "atencao": 50, "acao": 75, "min": 0, "max": 100, "origem": "valor de partida" },
+    "sem_leitura": { "rotulo": "Vagas no ar sem nenhuma leitura", "unidade": "%", "sentido": "menor", "atencao": 60, "acao": 85, "min": 0, "max": 100, "origem": "valor de partida" },
+    "qualidade": { "rotulo": "Nota média dos anúncios", "unidade": "pontos", "sentido": "maior", "atencao": 80, "acao": 50, "min": 0, "max": 100, "origem": "valor de partida" },
+    "disponibilidade": { "rotulo": "Tempo do site no ar", "unidade": "%", "sentido": "maior", "atencao": 99.9, "acao": 99, "min": 0, "max": 100, "origem": "meta do relatório TEC-37" },
+    "automacoes": { "rotulo": "Automações que terminam sem falha", "unidade": "%", "sentido": "maior", "atencao": 98, "acao": 90, "min": 0, "max": 100, "origem": "valor de partida" },
+    "uso_limite": { "rotulo": "Uso do limite dos planos grátis", "unidade": "%", "sentido": "menor", "atencao": 70, "acao": 90, "min": 0, "max": 100, "origem": "valor de partida" }
   }
 }
