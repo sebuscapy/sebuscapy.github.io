@@ -407,7 +407,7 @@ const titulo = (t) => { secao = t; };
     await abreEst(id); if (await p.locator('.est-folha').count()) ruins.push(`${id}: gerou sem pedir`);
     if (id === '19') { const emp = await p.locator('#est-empresas option').first().getAttribute('value'); await p.click('[data-gerar]'); ok('Condição obrigatória vazia não gera', (await p.locator('.est-folha').count()) === 0 && /Escolha a empresa/.test(await p.locator('.est-erro').innerText())); await p.fill('[name=empresa]', emp); }
     const t = await geraEst(), m = t.match(/.{0,30}(undefined|NaN|\[object|Infinity|Não foi possível montar).{0,20}/); if (m) ruins.push(`${id}: ${m[0]}`);
-    if (!/Gerado em/.test(t)) ruins.push(`${id}: sem capa`); await listaEst();
+    if (!/Gerado em/.test(t)) ruins.push(`${id}: sem capa`); if ((await p.$$eval('.rel-bloco', (l) => l.map((x) => x.dataset.bloco).join(''))) !== '123456') ruins.push(`${id}: faltam blocos`); await listaEst();
   }
   await p.locator('#est-dados summary').click(); await p.waitForSelector('[data-limiares]');
   const dadosEst = () => p.locator('#est-dados-corpo').innerText();
@@ -432,6 +432,10 @@ const titulo = (t) => { secao = t; };
   await p.click('[data-est-acao=condicoes]'); await p.waitForSelector('[data-cond]'); ok('Mudar condições mantém o que foi escolhido', await p.inputValue('[data-cond] [name=area]') === areaEst);
   await p.click('[data-est-acao=limpar]'); await p.waitForSelector('[data-cond]'); ok('Limpar volta ao padrão', await p.inputValue('[data-cond] [name=area]') === '');
   await p.evaluate(() => { window.imprimiu = 0; window.print = () => { window.imprimiu++; }; }); await p.check('[value=pdf]'); await geraEst(); await p.waitForTimeout(200); ok('Entregar como PDF abre a impressão', await p.evaluate(() => window.imprimiu) === 1);
+  await listaEst(); await abreEst('30'); await p.check('[name=idioma][value=es]'); const tES = await geraEst();
+  ok('Relatório em espanhol sai inteiro em espanhol', /Veredicto ejecutivo[\s\S]*Anexo: tablas completas/.test(tES) && !/ção|ções|ã|õ|(?<!\p{L})(não|vagas?|leituras?|cliques|com|você)(?!\p{L})/iu.test(tES), (tES.match(/.{0,40}(ção|ã|õ|(?<!\p{L})(não|vagas?|leituras?|cliques|com)(?!\p{L})).{0,30}/iu) || [''])[0]);
+  const [mdEst] = await Promise.all([p.waitForEvent('download'), p.click('[data-est-acao=markdown]')]), mdTxt = require('fs').readFileSync(await mdEst.path(), 'utf8');
+  ok('Markdown leva os 6 blocos', /\.md$/.test(mdEst.suggestedFilename()) && (mdTxt.match(/^## \d\. /gm) || []).length === 6);
   await listaEst(); await abreEst('E2'); await geraEst();
   await p.selectOption('[data-caso] [name=tipo]', 'entrevista'); await p.fill('[data-caso] [name=relato]', 'Relato de teste <b>x</b>'); await p.click('[data-caso] button'); await p.waitForTimeout(500);
   ok('Anota um caso real, com o texto escapado', /Relato de teste <b>x<\/b>/.test(await corpoEst()));
