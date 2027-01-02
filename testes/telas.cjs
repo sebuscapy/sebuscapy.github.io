@@ -395,31 +395,37 @@ const titulo = (t) => { secao = t; };
   const [arq] = await Promise.all([p.waitForEvent('download'), p.click('[data-relatorio-acao=planilha]')]);
   ok('Baixa a planilha', /^relatorio-se-busca-py-.*\.csv$/.test(arq.suggestedFilename()));
   ok('Resultados mostram o que as pessoas buscam', /chofer camión/.test(await p.locator('#buscas').textContent()));
-  // relatórios estratégicos
-  await p.click('[data-tab=est]'); await p.waitForSelector('.est-linha');
-  const nEst = () => p.locator('.est-linha').count(), corpoEst = () => p.locator('#est-corpo').innerText();
-  ok('Os 55 relatórios estratégicos aparecem', (await nEst()) === 55, String(await nEst()));
-  await p.fill('#est-busca', 'golpes'); await p.waitForTimeout(200);
-  ok('Procurar relatório filtra a lista', (await nEst()) > 0 && (await nEst()) < 10); await p.fill('#est-busca', ''); await p.waitForTimeout(200);
-  for (const g of ['frentes', 'investidores', 'empresas', 'parceiros', 'candidatos', 'tecnica', 'gestao']) {
-    await p.click(`[data-est-grupo=${g}]`); await p.waitForSelector('.est-folha'); const t = await corpoEst();
-    ok(`Grupo «${g}» abre sem buraco nos textos`, !/undefined|NaN|\[object|Infinity|Não foi possível montar/.test(t), (t.match(/.{30}(undefined|NaN|\[object|Infinity|Não foi possível).{20}/) || [''])[0]);
-    await p.click('[data-est-acao=voltar]'); await p.waitForSelector('.est-linha');
+  // relatórios estratégicos: catálogo, condições, relatório
+  await p.click('[data-tab=est]'); await p.waitForSelector('.est-grupo details');
+  const corpoEst = () => p.locator('#est-corpo').innerText(), abreEst = async (id) => { await p.evaluate((x) => document.querySelector(`#est-corpo [data-est="${x}"]`).click(), id); await p.waitForSelector('[data-cond]'); };
+  const geraEst = async () => { await p.click('[data-gerar]'); await p.waitForSelector('.est-folha'); return corpoEst(); }, listaEst = () => p.click('[data-est-acao=voltar]:visible');
+  const idsEst = await p.$$eval('.est-linha', (l) => l.map((x) => x.dataset.est));
+  ok('O catálogo tem 55 relatórios em 7 módulos fechados', idsEst.length === 55 && (await p.locator('.est-grupo details').count()) === 7 && (await p.locator('.est-linha:visible').count()) === 0, String(idsEst.length));
+  const ruins = [];
+  for (const id of idsEst) {
+    await abreEst(id); if (await p.locator('.est-folha').count()) ruins.push(`${id}: gerou sem pedir`);
+    if (id === '19') { const emp = await p.locator('#est-empresas option').first().getAttribute('value'); await p.click('[data-gerar]'); ok('Condição obrigatória vazia não gera', (await p.locator('.est-folha').count()) === 0 && /Escolha a empresa/.test(await p.locator('.est-erro').innerText())); await p.fill('[name=empresa]', emp); }
+    const t = await geraEst(), m = t.match(/.{0,30}(undefined|NaN|\[object|Infinity|Não foi possível montar).{0,20}/); if (m) ruins.push(`${id}: ${m[0]}`);
+    if (!/Gerado em/.test(t)) ruins.push(`${id}: sem capa`); await listaEst();
   }
-  await p.click('[data-est="1"]'); await p.waitForSelector('.est-folha');
-  const [csvEst] = await Promise.all([p.waitForEvent('download'), p.click('[data-est-acao=planilha]')]);
-  ok('Relatório estratégico baixa a planilha', /\.csv$/.test(csvEst.suggestedFilename()) && /Resumo executivo mensal/.test(require('fs').readFileSync(await csvEst.path(), 'utf8')));
-  await p.evaluate(() => { window.imprimiu = 0; window.print = () => { window.imprimiu++; }; }); await p.click('[data-est-acao=imprimir]'); await p.waitForTimeout(200);
-  ok('Relatório estratégico abre a impressão', await p.evaluate(() => window.imprimiu) === 1);
-  await p.click('[data-est-dias="7"]'); await p.waitForTimeout(400); ok('Trocar o período mantém o relatório aberto', (await p.locator('.est-folha').count()) === 1 && await p.locator('[data-est-dias="7"]').getAttribute('aria-pressed') === 'true');
-  await p.click('[data-est-acao=voltar]'); await p.click('[data-est=E2]'); await p.waitForSelector('[data-caso]');
+  ok('Os 55 relatórios pedem condições e são gerados sem buraco', !ruins.length, ruins.join(' | '));
+  await p.fill('#est-busca', 'golpes'); ok('Procurar pelo nome filtra', (await p.locator('.est-linha:visible').count()) === 1);
+  await p.fill('#est-busca', 'emp-11'); await p.press('#est-busca', 'Enter'); await p.waitForSelector('[data-cond]'); ok('Código e Enter abrem as condições', /EMP-11/.test(await corpoEst()));
+  await p.fill('[data-cond] [name=de]', '2026-12-31'); await p.fill('[data-cond] [name=ate]', '2026-12-30'); await p.click('[data-gerar]'); ok('Datas trocadas avisam', /inicial é depois da final/.test(await p.locator('.est-erro').innerText()));
+  await p.click('[data-preset="7"]'); ok('Período pronto preenche as datas', await p.locator('[data-preset="7"]').getAttribute('aria-pressed') === 'true' && await p.inputValue('[data-cond] [name=ate]') > await p.inputValue('[data-cond] [name=de]'));
+  await p.selectOption('[data-cond] [name=area]', { index: 1 }); const areaEst = await p.inputValue('[data-cond] [name=area]'), capa = await geraEst();
+  ok('A capa mostra as condições usadas', capa.includes(areaEst) && /Período/.test(capa));
+  const [csvEst] = await Promise.all([p.waitForEvent('download'), p.click('[data-est-acao=planilha]')]), csvTxt = require('fs').readFileSync(await csvEst.path(), 'utf8');
+  ok('Planilha leva código, condições e dados', /^se-busca-py-emp-11-.*\.csv$/.test(csvEst.suggestedFilename()) && /EMP-11/.test(csvTxt) && csvTxt.includes(areaEst) && /Leituras/.test(csvTxt));
+  await p.click('[data-est-acao=condicoes]'); await p.waitForSelector('[data-cond]'); ok('Mudar condições mantém o que foi escolhido', await p.inputValue('[data-cond] [name=area]') === areaEst);
+  await p.click('[data-est-acao=limpar]'); await p.waitForSelector('[data-cond]'); ok('Limpar volta ao padrão', await p.inputValue('[data-cond] [name=area]') === '');
+  await p.evaluate(() => { window.imprimiu = 0; window.print = () => { window.imprimiu++; }; }); await p.check('[value=pdf]'); await geraEst(); await p.waitForTimeout(200); ok('Entregar como PDF abre a impressão', await p.evaluate(() => window.imprimiu) === 1);
+  await listaEst(); await abreEst('E2'); await geraEst();
   await p.selectOption('[data-caso] [name=tipo]', 'entrevista'); await p.fill('[data-caso] [name=relato]', 'Relato de teste <b>x</b>'); await p.click('[data-caso] button'); await p.waitForTimeout(500);
   ok('Anota um caso real, com o texto escapado', /Relato de teste <b>x<\/b>/.test(await corpoEst()));
   await p.locator('[data-caso-apagar]').first().click(); ok('Apagar pede confirmação', /Toque de novo/.test(await corpoEst())); await p.locator('[data-caso-apagar]').first().click(); await p.waitForTimeout(500); ok('Apaga o caso', !/Relato de teste/.test(await corpoEst()));
-  await p.click('[data-est-acao=voltar]'); await p.click('[data-est=E3]'); await p.click('.est-folha summary'); const antesE3 = await corpoEst();
-  await p.fill('[data-premissas] [name="0-preco"]', '50000'); await p.click('[data-premissas] button'); await p.waitForTimeout(500);
-  ok('Mudar as premissas refaz a conta', /50\.000/.test(await corpoEst()) && antesE3 !== await corpoEst());
-  await p.click('[data-est-acao=voltar]');
+  await listaEst(); await abreEst('E3'); await p.fill('[name="0-preco"]', '50000'); await p.check('[name=guardar]'); ok('As premissas entram na conta', /50\.000/.test(await geraEst()));
+  await p.click('[data-est-acao=condicoes]'); await p.waitForSelector('[data-cond]'); ok('Premissas guardadas voltam', await p.inputValue('[name="0-preco"]') === '50000'); await listaEst();
   // vagas: filtros, várias de uma vez e edição
   await p.click('[data-tab=vag]'); await p.waitForTimeout(300);
   const linhas = () => p.locator('#vagas .vaga-linha').count();

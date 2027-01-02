@@ -75,24 +75,27 @@ end;
 $$;
 
 -- ---------- leitura ----------
+-- Período: os últimos p_dias (0 = desde a primeira visita) ou, com p_de e p_ate, as datas escolhidas na tela.
 -- As leituras vindas dos Estados Unidos ficam separadas: até 02/01/2027 foram 165 leituras de vaga e nenhum clique,
 -- o padrão de robôs que abrem links. Os totais voltam nas duas formas e a tela mostra quantas ficaram de fora.
-create or replace function admin_estrategico(p_dias int default 30) returns jsonb
+create or replace function admin_estrategico(p_dias int default 30, p_de date default null, p_ate date default null) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   tz constant text := 'America/Asuncion';
   hoje date := (now() at time zone 'America/Asuncion')::date;
-  primeiro timestamptz; ini timestamptz; nd int; r jsonb; aud jsonb;
+  primeiro timestamptz; ini timestamptz; lim timestamptz; dfim date; nd int; r jsonb; aud jsonb;
 begin
   if not is_admin() then raise exception 'No autorizado' using errcode = '42501'; end if;
   select min(created_at) into primeiro from events;
-  nd := case when p_dias between 1 and 366 then p_dias else least(366, hoje - (coalesce(primeiro, now()) at time zone tz)::date + 1) end;
-  ini := ((hoje - (nd - 1))::timestamp) at time zone tz;
+  dfim := least(coalesce(p_ate, hoje), hoje);
+  if p_de > dfim then raise exception 'Período inválido' using errcode = '22023'; end if;
+  nd := case when p_de is not null then least(1100, dfim - p_de + 1) when p_dias between 1 and 366 then p_dias else least(366, greatest(1, dfim - (coalesce(primeiro, now()) at time zone tz)::date + 1)) end;
+  ini := ((dfim - (nd - 1))::timestamp) at time zone tz; lim := ((dfim + 1)::timestamp) at time zone tz;
 
   with ev as materialized (
     select e.kind::text kind, e.job_id, split_part(split_part(coalesce(e.page, '/'), '?', 1), '#', 1) pag, coalesce(e.source, 'directo') origem,
       coalesce(e.country, '') pais, e.created_at, e.created_at at time zone tz local, coalesce(e.country, '') = 'US' eua
-    from events e where e.created_at >= ini
+    from events e where e.created_at >= ini and e.created_at < lim
   ), ac as materialized (
     select job_id, count(*) filter (where kind = 'job_view' and not eua) v, count(*) filter (where kind = 'job_view' and eua) eua,
       count(*) filter (where kind = 'apply') c, count(*) filter (where kind in ('share_whatsapp', 'copy_link')) s
@@ -100,17 +103,17 @@ begin
   ), t48 as materialized (
     select j.id job_id, count(*) filter (where e.kind = 'job_view') v, count(*) filter (where e.kind = 'apply') c
     from jobs j join events e on e.job_id = j.id and e.created_at >= j.published_at and e.created_at < j.published_at + interval '48 hours'
-    where j.published_at >= ini and coalesce(e.country, '') <> 'US' group by 1
+    where j.published_at >= ini and j.published_at < lim and coalesce(e.country, '') <> 'US' group by 1
   ), vg as materialized (
     select j.*, pj.id is not null no_ar,
       case when j.source = 'company' then c.name else j.source_company end empresa,
       lower(concat_ws(' ', j.title, j.description, j.requirements)) txt
     from jobs j left join companies c on c.id = j.company_id left join public_jobs pj on pj.id = j.id
-    where pj.id is not null or j.published_at >= ini or exists (select 1 from ac where ac.job_id = j.id)
+    where pj.id is not null or j.published_at >= ini and j.published_at < lim or exists (select 1 from ac where ac.job_id = j.id)
     order by j.published_at desc nulls last limit 3000
   )
   select jsonb_build_object(
-    'dias', nd, 'desde', ini, 'ate', now(), 'primeira_visita', primeiro,
+    'dias', nd, 'desde', ini, 'ate', case when dfim = hoje then now() else lim - interval '1 second' end, 'primeira_visita', primeiro,
     'total', (select jsonb_build_object('visitas', count(*) filter (where kind = 'view' and not eua), 'visitas_eua', count(*) filter (where kind = 'view' and eua),
       'leituras', count(*) filter (where kind = 'job_view' and not eua), 'leituras_eua', count(*) filter (where kind = 'job_view' and eua),
       'cliques', count(*) filter (where kind = 'apply'), 'cliques_vaga', count(*) filter (where kind = 'apply' and job_id is not null), 'cliques_eua', count(*) filter (where kind = 'apply' and eua),
@@ -128,7 +131,7 @@ begin
         'comp', (select jsonb_agg(k.nome) from (values ('Português', 'portugu[eé]s'), ('Inglês', 'ingl[eé]s|english'), ('Guarani', 'guaran[ií]\M'), ('Excel e planilhas', '\mexcel\M|planilla'), ('ERP e SAP', '\merp\M|\msap\M'), ('Vendas', 'venta|vendedor|comercial'), ('Logística e estoque', 'log[ií]stic|dep[oó]sito|inventario|stock'), ('Atendimento ao cliente', 'atenci[oó]n al cliente|servicio al cliente'), ('Carteira de motorista', 'registro de conducir|licencia de conducir|\mchofer'), ('Programação', 'javascript|python|\mjava\M|developer|desarrollador|programador|software engineer'), ('Contabilidade', 'contab|contador'), ('Liderança', 'liderazgo|supervis|team lead')) k(nome, re) where v.txt ~ k.re),
         'ben', (select jsonb_agg(k.nome) from (values ('IPS', '\mips\M'), ('Comissões', 'comision'), ('Bônus', 'bonificaci|\mbono|incentivo'), ('Seguro médico', 'seguro m[eé]dico|medicina prepaga|health insurance'), ('Alimentação', 'almuerzo|comedor|vi[aá]tico|vale de alimentaci'), ('Capacitação', 'capacitaci[oó]n (paga|a cargo|constante|continua|permanente)|plan de carrera'), ('Transporte', 'transporte (a cargo|propio de la empresa|para el personal)'), ('Uniforme', 'uniforme')) k(nome, re) where v.txt ~ k.re),
         'v', coalesce(a.v, 0), 'eua', coalesce(a.eua, 0), 'c', coalesce(a.c, 0), 's', coalesce(a.s, 0),
-        'v48', case when v.published_at >= ini then coalesce(t.v, 0) end, 'c48', case when v.published_at >= ini then coalesce(t.c, 0) end)))
+        'v48', case when v.published_at >= ini and v.published_at < lim then coalesce(t.v, 0) end, 'c48', case when v.published_at >= ini and v.published_at < lim then coalesce(t.c, 0) end)))
       from vg v left join ac a on a.job_id = v.id left join t48 t on t.job_id = v.id), '[]'),
     'vaga_pais', coalesce((select jsonb_agg(x) from (select j.slug, e.pais, count(*) filter (where e.kind = 'job_view') v, count(*) filter (where e.kind = 'apply') c from ev e join jobs j on j.id = e.job_id where not e.eua group by 1, 2 order by 3 desc limit 1500) x), '[]'),
     'paises', coalesce((select jsonb_agg(x) from (select pais, count(*) filter (where kind = 'view') visitas, count(*) filter (where kind = 'job_view') leituras, count(*) filter (where kind = 'apply') cliques from ev group by 1 order by 2 desc, 3 desc) x), '[]'),
@@ -152,45 +155,45 @@ begin
     'sempre', (select jsonb_build_object('vagas', count(*) filter (where published_at is not null), 'vencidas', count(*) filter (where status = 'expired'), 'retiradas', count(*) filter (where status = 'removed'),
       'recusadas', count(*) filter (where status = 'rejected'), 'retidas_agora', count(*) filter (where status = 'review'), 'de_empresas', count(*) filter (where source = 'company' and published_at is not null), 'vencidas_no_ar', count(*) filter (where status = 'published' and expires_at <= now())) from jobs),
     'moderacao', jsonb_build_object(
-      'motivos', coalesce((select jsonb_agg(x) from (select case when admin_note ilike 'claude:%' then 'Revisão assistida' when admin_note ilike 'rob_:%' then 'Robô de vagas' when admin_note ilike 'retirada a pedido%' then 'Pedido de retirada' when admin_note is null then 'Sem motivo anotado' else 'Equipe' end quem, left(coalesce(admin_note, ''), 90) nota, status::text st, count(*) n from jobs where status in ('review', 'rejected', 'removed') and updated_at >= ini group by 1, 2, 3 order by 4 desc limit 40) x), '[]'),
-      'denuncias', (select count(*) from reports where created_at >= ini), 'denuncias_abertas', (select count(*) from reports where status = 'open'),
-      'retirada_pedidos', (select count(*) from takedowns where created_at >= ini), 'bloqueios', (select count(*) from publish_blocks), 'correcoes', (select count(*) from robo_correcoes where criado_em >= ini),
-      'retidas_periodo', (select count(*) from jobs where created_at >= ini and (status = 'review' or coalesce(cardinality(flags), 0) > 0 or review_reason is not null)),
-      'sla_n', (select count(*) from jobs where source = 'company' and published_at >= ini),
-      'sla_horas', (select round((percentile_cont(0.5) within group (order by extract(epoch from published_at - created_at) / 3600))::numeric, 1) from jobs where source = 'company' and published_at >= ini)),
-    'robo', jsonb_build_object('corridas', (select count(*) from robo_execucoes where modo = 'real' and inicio >= ini), 'com_erro', (select count(*) from robo_execucoes where modo = 'real' and inicio >= ini and coalesce(cardinality(erros), 0) > 0),
-      'filtro', coalesce((select jsonb_object_agg(k, s) from (select i.key k, sum(i.value::numeric) s from robo_execucoes x, jsonb_each(x.resumo) f, jsonb_each_text(f.value) i where x.modo = 'real' and x.inicio >= ini and jsonb_typeof(x.resumo) = 'object' and jsonb_typeof(f.value) = 'object' and i.value ~ '^\d+$' group by 1) y), '{}')),
+      'motivos', coalesce((select jsonb_agg(x) from (select case when admin_note ilike 'claude:%' then 'Revisão assistida' when admin_note ilike 'rob_:%' then 'Robô de vagas' when admin_note ilike 'retirada a pedido%' then 'Pedido de retirada' when admin_note is null then 'Sem motivo anotado' else 'Equipe' end quem, left(coalesce(admin_note, ''), 90) nota, status::text st, count(*) n from jobs where status in ('review', 'rejected', 'removed') and updated_at >= ini and updated_at < lim group by 1, 2, 3 order by 4 desc limit 40) x), '[]'),
+      'denuncias', (select count(*) from reports where created_at >= ini and created_at < lim), 'denuncias_abertas', (select count(*) from reports where status = 'open'),
+      'retirada_pedidos', (select count(*) from takedowns where created_at >= ini and created_at < lim), 'bloqueios', (select count(*) from publish_blocks), 'correcoes', (select count(*) from robo_correcoes where criado_em >= ini and criado_em < lim),
+      'retidas_periodo', (select count(*) from jobs where created_at >= ini and created_at < lim and (status = 'review' or coalesce(cardinality(flags), 0) > 0 or review_reason is not null)),
+      'sla_n', (select count(*) from jobs where source = 'company' and published_at >= ini and published_at < lim),
+      'sla_horas', (select round((percentile_cont(0.5) within group (order by extract(epoch from published_at - created_at) / 3600))::numeric, 1) from jobs where source = 'company' and published_at >= ini and published_at < lim)),
+    'robo', jsonb_build_object('corridas', (select count(*) from robo_execucoes where modo = 'real' and inicio >= ini and inicio < lim), 'com_erro', (select count(*) from robo_execucoes where modo = 'real' and inicio >= ini and inicio < lim and coalesce(cardinality(erros), 0) > 0),
+      'filtro', coalesce((select jsonb_object_agg(k, s) from (select i.key k, sum(i.value::numeric) s from robo_execucoes x, jsonb_each(x.resumo) f, jsonb_each_text(f.value) i where x.modo = 'real' and x.inicio >= ini and x.inicio < lim and jsonb_typeof(x.resumo) = 'object' and jsonb_typeof(f.value) = 'object' and i.value ~ '^\d+$' group by 1) y), '{}')),
     'contas', jsonb_build_object('total', (select count(*) from companies), 'estados', coalesce((select jsonb_object_agg(status, q) from (select status::text, count(*) q from companies group by 1) s), '{}'),
       'ruc', (select count(*) from companies where ruc_checked), 'email', (select count(*) from companies c join auth.users u on u.id = c.owner where u.email_confirmed_at is not null),
       'auto', (select count(*) from companies where approved_auto), 'motivos', coalesce((select jsonb_agg(suspension_reason) from (select suspension_reason from companies where status in ('rejected', 'blocked') and suspension_reason is not null order by created_at desc limit 20) s), '[]')),
     'contratou', coalesce((select jsonb_object_agg(answer, q) from (select answer, count(*) q from hire_answers group by 1) h), '{}'),
     'casos', coalesce((select jsonb_agg(c order by c.quando desc, c.id desc) from (select id, tipo, nota, relato, publicar, quando from relatorio_casos order by quando desc, id desc limit 500) c), '[]'),
     'textos', coalesce((select jsonb_object_agg(chave, dados) from relatorio_textos), '{}'),
-    'buscas', jsonb_build_object('desde', (select min(dia) from buscas), 'total', (select coalesce(sum(q.n), 0) from buscas q where q.dia >= hoje - (nd - 1)), 'vazias', (select coalesce(sum(q.vazias), 0) from buscas q where q.dia >= hoje - (nd - 1)),
-      'termos', coalesce((select jsonb_agg(x) from (select termo, sum(q.n) n, sum(q.vazias) vazias from buscas q where q.dia >= hoje - (nd - 1) and termo <> '' group by 1 order by 2 desc limit 200) x), '[]'),
-      'cidades', coalesce((select jsonb_agg(x) from (select cidade, sum(q.n) n, sum(q.vazias) vazias from buscas q where q.dia >= hoje - (nd - 1) and cidade <> '' group by 1 order by 2 desc limit 100) x), '[]')),
-    'alertas', jsonb_build_object('boletim', (select count(*) from newsletter_inscritos where status = 'ativo'), 'celular', (select count(*) from push_inscritos), 'edicoes', (select count(*) from newsletter_edicoes where inicio >= ini), 'enviados', (select coalesce(sum(enviados), 0) from newsletter_edicoes where inicio >= ini)),
+    'buscas', jsonb_build_object('desde', (select min(dia) from buscas), 'total', (select coalesce(sum(q.n), 0) from buscas q where q.dia between dfim - (nd - 1) and dfim), 'vazias', (select coalesce(sum(q.vazias), 0) from buscas q where q.dia between dfim - (nd - 1) and dfim),
+      'termos', coalesce((select jsonb_agg(x) from (select termo, sum(q.n) n, sum(q.vazias) vazias from buscas q where q.dia between dfim - (nd - 1) and dfim and termo <> '' group by 1 order by 2 desc limit 200) x), '[]'),
+      'cidades', coalesce((select jsonb_agg(x) from (select cidade, sum(q.n) n, sum(q.vazias) vazias from buscas q where q.dia between dfim - (nd - 1) and dfim and cidade <> '' group by 1 order by 2 desc limit 100) x), '[]')),
+    'alertas', jsonb_build_object('boletim', (select count(*) from newsletter_inscritos where status = 'ativo'), 'celular', (select count(*) from push_inscritos), 'edicoes', (select count(*) from newsletter_edicoes where inicio >= ini and inicio < lim), 'enviados', (select coalesce(sum(enviados), 0) from newsletter_edicoes where inicio >= ini and inicio < lim)),
     'metas', coalesce((select jsonb_object_agg(chave, valor) from painel_metas), '{}'),
     'semana7', (select jsonb_build_object('visitas', count(*) filter (where kind = 'view'), 'cliques', count(*) filter (where kind = 'apply')) from events where created_at >= ((hoje - 6)::timestamp) at time zone tz),
     'banco', jsonb_build_object('bytes', pg_database_size(current_database()), 'eventos', (select count(*) from events), 'eventos_30d', (select count(*) from events where created_at > now() - interval '30 days'),
-      'posts_li', (select count(*) from events where kind = 'view' and source = 'linkedin' and created_at >= ini)),
-    'medicoes', coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'dados', dados) order by dia desc) from (select * from medicoes order by dia desc limit 1) m), '[]'),
-    'medicoes_hist', coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'lh', dados->'resumo') order by dia) from (select * from medicoes order by dia desc limit 90) m), '[]'),
-    'concorrentes', (select jsonb_build_object('dia', dia, 'dados', dados->'concorrentes') from medicoes where dados ? 'concorrentes' order by dia desc limit 1),
+      'posts_li', (select count(*) from events where kind = 'view' and source = 'linkedin' and created_at >= ini and created_at < lim)),
+    'medicoes', coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'dados', dados) order by dia desc) from (select * from medicoes where dia <= dfim order by dia desc limit 1) m), '[]'),
+    'medicoes_hist', coalesce((select jsonb_agg(jsonb_build_object('dia', dia, 'lh', dados->'resumo') order by dia) from (select * from medicoes where dia <= dfim order by dia desc limit 90) m), '[]'),
+    'concorrentes', (select jsonb_build_object('dia', dia, 'dados', dados->'concorrentes') from medicoes where dados ? 'concorrentes' and dia <= dfim order by dia desc limit 1),
     'no_ar', coalesce((select jsonb_agg(x) from (select to_char(dia, 'YYYY-MM') mes, min(dia) desde, sum(checagens) checagens, sum(no_ar) no_ar from disponibilidade group by 1 order by 1 desc limit 13) x), '[]')
   ) into r;
 
   -- Execuções do agendador da base, que só existem no Supabase.
   if to_regclass('cron.job_run_details') is not null then
     execute $q$ select coalesce(jsonb_agg(x), '[]') from (select j.jobname nome, count(d.*) filter (where d.status = 'succeeded') ok, count(d.*) filter (where d.status = 'failed') falhas, max(d.start_time) ultima
-      from cron.job j left join cron.job_run_details d on d.jobid = j.jobid and d.start_time >= $1 group by 1 order by 1) x $q$ into aud using greatest(ini, now() - interval '30 days');
+      from cron.job j left join cron.job_run_details d on d.jobid = j.jobid and d.start_time >= $1 and d.start_time < $2 group by 1 order by 1) x $q$ into aud using greatest(ini, now() - interval '30 days'), lim;
     r := r || jsonb_build_object('agenda', aud);
   end if;
 
   -- Medição de quem aceitou no aviso de cookies (migração 20270102000001). Sem as tabelas, a tela diz que falta medir.
   if to_regclass('public.visitantes_dia') is not null and to_regclass('public.paginas_dia') is not null then
     execute $q$
-      with v as materialized (select * from visitantes_dia), p as materialized (select * from paginas_dia where dia > $1 - $2)
+      with v as materialized (select * from visitantes_dia where dia <= $1), p as materialized (select * from paginas_dia where dia > $1 - $2 and dia <= $1)
       select jsonb_build_object('desde', (select min(dia) from v),
         'dau', (select coalesce(sum(n), 0) from v where dia = $1 - 1),
         'wau', (select coalesce(sum(n), 0) from v where dia between $1 - 7 and $1 - 1 and (anterior is null or anterior < $1 - 7)),
@@ -208,11 +211,11 @@ begin
         'paginas_vistas', (select coalesce(sum(n), 0) from p), 'segundos', (select coalesce(sum(segundos), 0) from p),
         'paginas', (select coalesce(jsonb_agg(x), '[]') from (select pagina, sum(n) n, sum(segundos) segundos from p group by 1 order by 2 desc limit 60) x),
         'vitais', (select jsonb_build_object('lcp', jsonb_build_array(sum(lcp_b), sum(lcp_m), sum(lcp_r)), 'inp', jsonb_build_array(sum(inp_b), sum(inp_m), sum(inp_r)), 'cls', jsonb_build_array(sum(cls_b), sum(cls_m), sum(cls_r))) from p))
-    $q$ into aud using hoje, nd;
+    $q$ into aud using dfim, nd;
     r := r || jsonb_build_object('audiencia', aud);
   end if;
   return r;
 end;
 $$;
-revoke execute on function admin_estrategico(int), admin_relatorio_premissas(jsonb), admin_relatorio_caso(text, int, text, boolean), admin_relatorio_caso_apagar(bigint) from public, anon, authenticated;
-grant execute on function admin_estrategico(int), admin_relatorio_premissas(jsonb), admin_relatorio_caso(text, int, text, boolean), admin_relatorio_caso_apagar(bigint) to authenticated;
+revoke execute on function admin_estrategico(int, date, date), admin_relatorio_premissas(jsonb), admin_relatorio_caso(text, int, text, boolean), admin_relatorio_caso_apagar(bigint) from public, anon, authenticated;
+grant execute on function admin_estrategico(int, date, date), admin_relatorio_premissas(jsonb), admin_relatorio_caso(text, int, text, boolean), admin_relatorio_caso_apagar(bigint) to authenticated;

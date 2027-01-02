@@ -559,7 +559,7 @@ export async function adminMetaSalvar(chave, valor) {
 export async function adminBuscas(dias) {
   if (DEMO) return { desde: '2027-01-01', total: 9, vazias: 4, sem_resultado: [{ termo: 'chofer camión', cidade: 'Encarnación', n: 3 }, { termo: '', cidade: 'Pilar', n: 1 }], mais: [{ termo: 'ventas', cidade: '', n: 5, vazias: 0 }, { termo: 'chofer camión', cidade: 'Encarnación', n: 3, vazias: 3 }] };
   const c = await sb();
-  return must(await c.rpc('admin_buscas', { p_dias: dias }));
+  return must(await c.rpc('admin_buscas', { p_dias: 0, p_de: de || null, p_ate: ate || null }));
 }
 export async function adminLinkedin() {
   if (DEMO) return { visitas: 30, vagas: Object.fromEntries(DEMO_JOBS.slice(0, 3).map((j, i) => [j.slug, { titulo: j.title, visitas: 9 - i * 3, cliques: 3 - i }])) };
@@ -584,15 +584,15 @@ export async function siteCountries() {
   return must(await c.rpc('site_countries', { days: 90 }));
 }
 // Relatórios estratégicos do painel (supabase/migrations/20270102000101).
-export async function adminEstrategico(dias) {
-  if (DEMO) return structuredClone(globalThis.demoEstrategico || (await import('./demo-estrategico.js')).demoEstrategico(dias, demoCasos, demoPremissas));
+export async function adminEstrategico(de, ate) {   // sem datas: desde a primeira visita
+  if (DEMO) { const d = structuredClone(globalThis.demoEstrategico || (await import('./demo-estrategico.js')).demoEstrategico(0, demoCasos, demoPremissas)); return de ? { ...d, desde: `${de}T03:00:00Z`, ate: `${ate}T23:59:59Z` } : d; }
   const c = await sb();
-  return must(await c.rpc('admin_estrategico', { p_dias: dias }));
+  return must(await c.rpc('admin_estrategico', { p_dias: 0, p_de: de || null, p_ate: ate || null }));
 }
 const demoCasos = []; let demoPremissas = null;
 export async function adminPremissas(dados) { if (DEMO) { demoPremissas = dados; return; } const c = await sb(); must(await c.rpc('admin_relatorio_premissas', { p_dados: dados })); }
 export async function adminCaso(tipo, nota, relato, publicar) {
-  if (DEMO) { demoCasos.unshift({ id: demoCasos.length + 1, tipo, nota, relato, publicar, quando: new Date().toISOString().slice(0, 10) }); return; }
+  if (DEMO) { demoCasos.unshift({ id: demoCasos.length + 1, tipo, nota, relato, publicar, quando: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' }) }); return; }
   const c = await sb(); must(await c.rpc('admin_relatorio_caso', { p_tipo: tipo, p_nota: nota, p_relato: relato, p_publicar: publicar }));
 }
 export async function adminCasoApagar(id) { if (DEMO) { demoCasos.splice(demoCasos.findIndex((x) => x.id === id), 1); return; } const c = await sb(); must(await c.rpc('admin_relatorio_caso_apagar', { p_id: id })); }
@@ -600,7 +600,7 @@ export async function adminCasoApagar(id) { if (DEMO) { demoCasos.splice(demoCas
 export async function adminRelatorio(dias) {
   if (DEMO) return demoRelatorio(dias);
   const c = await sb();
-  return must(await c.rpc('admin_relatorio', { p_dias: dias }));
+  return must(await c.rpc('admin_relatorio', { p_dias: 0, p_de: de || null, p_ate: ate || null }));
 }
 function demoRelatorio(dias) {
   const n = dias || 24;

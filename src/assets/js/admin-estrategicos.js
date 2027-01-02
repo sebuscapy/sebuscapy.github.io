@@ -2,9 +2,13 @@
 // O que ainda não existe aparece como «falta medir», com o que é preciso para medir; premissas aparecem como premissas.
 import { adminEstrategico, adminPremissas, adminCaso, adminCasoApagar } from './api.js';
 import { loadCities } from './cities.js';
-import { num, pct, soma, barras, tabela, ficha, celula, dataBR, ORIGEM, COR, METAS, nomePagina } from './admin-resultados.js';
+import { num, pct, soma, barras, tabela as tabelaBase, ficha, celula, dataBR, ORIGEM, COR, METAS, nomePagina } from './admin-resultados.js';
 import { $, $$, esc, toast } from './lib.js';
 import PT from './pt.js';
+
+// As listas longas seguem a condição «Linhas por tabela».
+let LINHAS = null;
+const tabela = (c, r, o = {}) => tabelaBase(c, r, LINHAS && o.limite >= 40 ? { ...o, limite: LINHAS } : o);
 
 const SIN_CIUDAD = 'Ciudad no informada';
 const MOD = { presencial: 'Presencial', hibrido: 'Híbrido', remoto: 'Remoto' };
@@ -38,13 +42,13 @@ let cidades = null;
 async function prepara(d) {
   const py = await loadCities();
   cidades ||= new Map(py.ALL.map((c) => [c.name, c.dept === py.CAPITAL ? 'Asunción (capital)' : c.dept]));
-  const ini = new Date(d.desde);
+  const ini = new Date(d.desde), fim = new Date(d.ate);
   d.vagas.forEach((v) => {
     v.remota = v.src !== 'company' && v.mod === 'remoto';
     v.cidade = v.remota ? 'Remoto' : v.cid === SIN_CIUDAD ? 'Não informada' : v.cid;
     v.depto = v.remota ? null : cidades.get(v.cid) || null;
     v.area = PT[v.area] || v.area;
-    v.nova = !!v.pub && new Date(v.pub) >= ini;
+    v.nova = !!v.pub && new Date(v.pub) >= ini && new Date(v.pub) <= fim;
   });
   d.meses_area.forEach((x) => { x.area = PT[x.area] || x.area; });
   d.ar = d.vagas.filter((v) => v.no_ar); d.novas = d.vagas.filter((v) => v.nova); d.lidas = d.vagas.filter((v) => v.v || v.c);
@@ -53,7 +57,7 @@ async function prepara(d) {
   d.temAud = !!d.audiencia;
   return d;
 }
-const semEUA = (d) => (d.total.visitas_eua || d.total.leituras_eua ? nota(`Fora da conta: ${num(d.total.visitas_eua)} visitas e ${num(d.total.leituras_eua)} leituras com horário dos Estados Unidos, que fizeram ${num(d.total.cliques_eua)} cliques em vagas. Esse padrão é de programas que abrem links, não de candidatos. Por isso estes números são menores que os da aba «Relatório».`) : '');
+const semEUA = (d) => (d.filtrado ? (soma(d.vagas, 'eua') ? nota(`Fora da conta: ${num(soma(d.vagas, 'eua'))} leituras destas vagas com horário dos Estados Unidos, que têm o padrão de programas que abrem links.`) : '') : d.total.visitas_eua || d.total.leituras_eua ? nota(`Fora da conta: ${num(d.total.visitas_eua)} visitas e ${num(d.total.leituras_eua)} leituras com horário dos Estados Unidos, que fizeram ${num(d.total.cliques_eua)} cliques em vagas. Esse padrão é de programas que abrem links, não de candidatos. Por isso estes números são menores que os da aba «Relatório».`) : '');
 const VISITA = 'Uma visita é um acesso vindo de fora do site. A mesma pessoa em dois dias conta duas vezes.';
 const faltaCookies = (d, o) => (d.temAud ? `${o}: a medição de quem aceita o aviso de cookies já está ligada, mas ainda não juntou dados.` : `${o}: depende do aviso de cookies, que está sendo instalado no site. Os números aparecem aqui sozinhos depois disso.`);
 const ENTRE = nota('Entre quem aceitou a medição no aviso de cookies: é uma parte do público, não o total.');
@@ -115,14 +119,14 @@ rep('E2', 'frentes', 'Prova social e contratações reais', 'Contratações conf
   return n || casos.length ? parcial(`${num((c.si || 0) + de('contratacao').length)} contratações confirmadas`, html, f) : falta('Nenhum caso confirmado ainda', f, html);
 });
 
-rep('E3', 'frentes', 'Cenários de receita', 'Simulação com premissas que você define. Não é previsão nem dado medido.', (d) => {
+rep('E3', 'frentes', 'Cenários de receita', 'Simulação com as premissas informadas nas condições. Não é previsão nem dado medido.', (d) => {
   const t = d.textos.premissas; if (!t?.itens) return falta('Faltam as premissas', ['Definir preço e quantidade de cada produto.']);
   const C = [['conservador', 'Conservador'], ['base', 'Intermediário'], ['otimista', 'Otimista']], tot = (k) => t.itens.reduce((s, x) => s + (x.preco || 0) * (x[k] || 0), 0);
   const sem = t.itens.filter((x) => !x.preco || !C.some(([k]) => x[k]));
   return parcial('Simulação com premissas', `<div class="alert alert-warn"><strong>Isto é uma simulação.</strong> Receita medida até hoje: zero. O site não vende nada. Candidato nunca paga, em nenhum cenário.</div>
     ${tabela([['Produto', (x) => `<strong>${esc(x.nome)}</strong><br><span class="muted">${esc(x.base_preco || '')}</span>`], ['Preço por mês', (x) => (x.preco ? gs(x.preco) : 'a definir'), 1], ...C.map(([k, n]) => [`${n} (vendas)`, (x) => (x[k] ? num(x[k]) : '–'), 1])], t.itens)}
     ${fichas(C.map(([k, n]) => [`${n}, por mês`, gs(tot(k))]))}${nota('Antes de impostos, comissões e custos.')}
-    ${h('Custos e condições')}${lista((t.condicoes || []).map(esc))}<div data-so="gestor">${formPremissas(t)}</div>`, [...(sem.length ? [`Sem preço ou quantidade: ${sem.map((x) => x.nome).join(', ')}. Preencha as premissas para entrarem na conta.`] : []), 'Validar os preços com empresas de verdade. Nenhuma foi consultada ainda.']);
+    ${h('Custos e condições')}${lista((t.condicoes || []).map(esc))}`, [...(sem.length ? [`Sem preço ou quantidade: ${sem.map((x) => x.nome).join(', ')}. Preencha nas condições para entrarem na conta.`] : []), 'Validar os preços com empresas de verdade. Nenhuma foi consultada ainda.']);
 });
 
 rep('E4', 'frentes', 'Conformidade editorial e trabalhista', 'O que a moderação filtra e como o site se alinha às regras do Paraguai e do Brasil.', (d) => {
@@ -153,7 +157,7 @@ rep(1, 'investidores', 'Resumo executivo mensal', 'A evolução mês a mês numa
   return (d.aud ? ok : parcial)(`${num(at.visitas)} visitas em ${mesBR(at.mes)}`, `${tabela([['Mês', (x) => mesBR(x.mes)], ['Visitas', (x) => num(x.visitas), 1], ...(u ? [['Visitantes únicos*', (x) => (u[x.mes] ? num(u[x.mes]) : '–'), 1]] : []), ['Leituras de vagas', (x) => num(x.leituras), 1], ['Cliques para se candidatar', (x) => num(x.cliques), 1], ['Vagas publicadas', (x) => num(x.vagas), 1], ['Empregadores com vaga', (x) => num(x.empregadores), 1], ['Empresas cadastradas', (x) => num(x.empresas), 1]], m, { limite: 24 })}
     ${nota(`${VISITA} O mês atual ainda não terminou. «Empregadores com vaga» são as empresas citadas nos anúncios, inclusive os trazidos de outros sites. «Empresas cadastradas» são as que abriram conta aqui.${u ? ' * Só quem aceitou a medição.' : ''}`)}${semEUA(d)}`, d.aud ? null : [faltaCookies(d, 'Visitantes únicos')]);
 });
-rep(2, 'investidores', 'Crescimento de audiência (DAU, WAU e MAU)', 'Usuários ativos por dia, semana e mês, novos e recorrentes.', (d) => (d.aud ? ok(`${num(d.aud.mau)} ativos no mês`, `${fichas([['Ontem (DAU)', d.aud.dau], ['7 dias (WAU)', d.aud.wau], ['30 dias (MAU)', d.aud.mau], ['Novos no período', d.aud.novos], ['Recorrentes no período', d.aud.recorrentes]])}${ENTRE}${nota(`Medindo desde ${d.aud.desde.split('-').reverse().join('/')}. Semana e mês só ficam completos depois de 7 e 30 dias.`)}`) : falta('Falta medir', [faltaCookies(d, 'Usuários ativos')], `${p(`O que existe hoje são visitas: ${num(d.total.visitas)} no período, ${dec(d.total.visitas / d.dias)} por dia. Visita não é pessoa.`)}${semEUA(d)}`)));
+rep(2, 'investidores', 'Crescimento de audiência (DAU, WAU e MAU)', 'Usuários ativos por dia, semana e mês, novos e recorrentes.', (d) => (d.aud ? ok(`${num(d.aud.mau)} ativos no mês`, `${fichas([['Véspera do fim (DAU)', d.aud.dau], ['7 dias (WAU)', d.aud.wau], ['30 dias (MAU)', d.aud.mau], ['Novos no período', d.aud.novos], ['Recorrentes no período', d.aud.recorrentes]])}${ENTRE}${nota(`Medindo desde ${d.aud.desde.split('-').reverse().join('/')}. Semana e mês só ficam completos depois de 7 e 30 dias.`)}`) : falta('Falta medir', [faltaCookies(d, 'Usuários ativos')], `${p(`O que existe hoje são visitas: ${num(d.total.visitas)} no período, ${dec(d.total.visitas / d.dias)} por dia. Visita não é pessoa.`)}${semEUA(d)}`)));
 rep(3, 'investidores', 'Retenção por coorte', 'Quantos voltam depois de 7, 30 e 90 dias.', (d) => {
   const l = (d.aud?.retorno || []).filter((x) => x.base);
   return l.length ? parcial(`${pct(l[0].voltaram, l[0].base)} voltam após ${l[0].dias} dias`, `${tabela([['Quem', (x) => (x.perfil === 'persona' ? 'Candidatos' : 'Empresas')], ['Depois de', (x) => `${x.dias} dias`], ['Novos que já completaram o prazo', (x) => num(x.base), 1], ['Voltaram', (x) => num(x.voltaram), 1], ['Retenção', (x) => pct(x.voltaram, x.base), 1]], l)}${ENTRE}`, ['As linhas que faltam aparecem quando os primeiros visitantes completarem 30 e 90 dias.'])
@@ -215,20 +219,18 @@ rep(16, 'empresas', 'Competências e idiomas mais pedidos', 'O que as empresas p
 });
 rep(17, 'empresas', 'Presencial, híbrido e remoto', 'O interesse em cada modalidade.', (d) => ok(`${pct(d.ar.filter((v) => v.mod === 'remoto').length, d.ar.length)} das vagas no ar são remotas`, `${tabela([...COL('Modalidade'), ['Leituras por vaga', (r) => dec(r.v / r.vagas, 2), 1]], junta(d.vagas, (v) => MOD[v.mod]).sort(porN('vagas')))}${semEUA(d)}`));
 rep(18, 'empresas', 'Visibilidade da marca empregadora', 'O alcance somado de todas as vagas de cada empresa.', (d) => {
-  const l = junta(d.vagas.filter((v) => !v.conf), (v) => v.emp).sort((a, b) => b.v - a.v || b.vagas - a.vagas);
-  return ok(`${num(l.length)} marcas`, `${tabela([['Empresa', (x) => esc(x.nome)], ['Vagas', (x) => num(x.vagas), 1], ['No ar', (x) => num(x.no_ar), 1], ['Leituras', (x) => num(x.v), 1], ['Cliques', (x) => num(x.c), 1], ['Compartilhamentos', (x) => num(x.s), 1]], l, { limite: 60 })}${nota('Para o trimestre, escolha 90 dias. A maioria das vagas foi trazida de fontes públicas: a empresa aparece aqui sem ter conta no site.')}${semEUA(d)}`);
+  const l = junta(d.vagas.filter((v) => !v.conf), (v) => v.emp).filter((x) => x.v >= (d.cond.min || 0)).sort((a, b) => b.v - a.v || b.vagas - a.vagas);
+  return ok(`${num(l.length)} marcas`, `${tabela([['Empresa', (x) => esc(x.nome)], ['Vagas', (x) => num(x.vagas), 1], ['No ar', (x) => num(x.no_ar), 1], ['Leituras', (x) => num(x.v), 1], ['Cliques', (x) => num(x.c), 1], ['Compartilhamentos', (x) => num(x.s), 1]], l, { limite: 60 })}${nota('Para o trimestre, informe as datas dos três meses. A maioria das vagas foi trazida de fontes públicas: a empresa aparece aqui sem ter conta no site.')}${semEUA(d)}`);
 });
-let empresaSel = '';
 rep(19, 'empresas', 'Histórico de recrutamento da empresa', 'Vagas, datas e vencimento de uma empresa, para prestação de contas do RH.', (d) => {
-  const e = conta(d.vagas.filter((v) => !v.conf), (v) => v.emp); if (!e.length) return falta('Sem vagas', ['Escolha um período maior.']);
-  if (!e.some((x) => x.nome === empresaSel)) empresaSel = e[0].nome;
+  if (!d.vagas.length) return falta('Sem vagas', ['Nenhuma vaga desta empresa com estas condições. Escolha um período maior.']);
   const ST = (v) => (v.no_ar ? 'No ar' : { expired: 'Vencida', removed: 'Retirada', rejected: 'Recusada', review: 'Em revisão', closed: 'Encerrada' }[v.st] || 'Vencida');
   const data = (x) => (x ? dataBR(x) : '–');
-  return ok(`${num(e.length)} empresas`, `<label class="f nao-imprime" style="max-width:340px">Empresa<select class="input" data-empresa>${e.map((x) => `<option${x.nome === empresaSel ? ' selected' : ''} value="${esc(x.nome)}">${esc(x.nome)} (${x.n})</option>`).join('')}</select></label>${h(empresaSel)}${tabela([['Vaga', linkVaga], ['Cidade', (v) => esc(v.cidade)], ['Publicada', (v) => data(v.pub)], ['Vence', (v) => data(v.exp)], ['Situação', ST], ['Leituras', (v) => num(v.v), 1], ['Cliques', (v) => num(v.c), 1], ['Origem', (v) => esc(v.src === 'company' ? 'Publicada pela empresa' : v.fonte)]], d.vagas.filter((v) => !v.conf && v.emp === empresaSel), { limite: 200 })}${nota('O vencimento é automático: de hora em hora o banco tira do ar as vagas com prazo passado.')}`);
+  return ok(`${num(d.vagas.length)} vagas`, `${fichas([['Vagas', d.vagas.length], ['No ar', d.ar.length], ['Leituras', soma(d.vagas, 'v')], ['Cliques', soma(d.vagas, 'c')]])}${tabela([['Vaga', linkVaga], ['Cidade', (v) => esc(v.cidade)], ['Publicada', (v) => data(v.pub)], ['Vence', (v) => data(v.exp)], ['Situação', ST], ['Leituras', (v) => num(v.v), 1], ['Cliques', (v) => num(v.c), 1], ['Origem', (v) => esc(v.src === 'company' ? 'Publicada pela empresa' : v.fonte)]], d.vagas, { limite: 200 })}${nota('O vencimento é automático: de hora em hora o banco tira do ar as vagas com prazo passado.')}`);
 });
 rep(20, 'empresas', 'Qualidade dos anúncios', 'Nota automática de 0 a 100 para cada vaga no ar.', (d) => {
   const l = d.ar.map((v) => ({ ...v, nt: notaVaga(v) })), m = l.length ? Math.round(soma(l, 'nt') / l.length) : 0;
-  return ok(`Média ${m} de 100`, `${fichas([['Nota média', m], ['80 ou mais', l.filter((v) => v.nt >= 80).length], ['De 50 a 79', l.filter((v) => v.nt >= 50 && v.nt < 80).length], ['Abaixo de 50', l.filter((v) => v.nt < 50).length]])}${h('O que vale ponto')}${tabela([['Regra', (x) => esc(x[0])], ['Pontos', (x) => num(x[1]), 1], ['Vagas que cumprem', (x) => pct(l.filter((v) => Number(x[2](v)) === 1).length, l.length), 1]], REGRAS)}${h('Notas mais baixas')}${tabela([['Vaga', linkVaga], ['Nota', (v) => num(v.nt), 1], ['O que falta', (v) => esc(REGRAS.filter(([, , f]) => Number(f(v)) < 1).map(([t]) => t.split(/[,(]/)[0].trim()).join('; '))]], [...l].sort((a, b) => a.nt - b.nt), { limite: 40 })}${nota('Os pontos são um critério do site, não uma previsão de cliques.')}`);
+  return ok(`Média ${m} de 100`, `${fichas([['Nota média', m], ['80 ou mais', l.filter((v) => v.nt >= 80).length], ['De 50 a 79', l.filter((v) => v.nt >= 50 && v.nt < 80).length], ['Abaixo de 50', l.filter((v) => v.nt < 50).length]])}${h('O que vale ponto')}${tabela([['Regra', (x) => esc(x[0])], ['Pontos', (x) => num(x[1]), 1], ['Vagas que cumprem', (x) => pct(l.filter((v) => Number(x[2](v)) === 1).length, l.length), 1]], REGRAS)}${h('Notas mais baixas')}${tabela([['Vaga', linkVaga], ['Nota', (v) => num(v.nt), 1], ['O que falta', (v) => esc(REGRAS.filter(([, , f]) => Number(f(v)) < 1).map(([t]) => t.split(/[,(]/)[0].trim()).join('; '))]], l.filter((v) => v.nt <= d.cond.notamax).sort((a, b) => a.nt - b.nt), { limite: 40 })}${nota('Os pontos são um critério do site, não uma previsão de cliques.')}`);
 });
 
 rep(21, 'parceiros', 'Media kit de audiência', 'O resumo da audiência para anunciantes.', (d) => {
@@ -264,7 +266,7 @@ rep(29, 'candidatos', 'Transparência e combate a golpes', 'O que foi barrado, c
   return ok(`${num(lk.length)} anúncios conferidos`, `${fichas([['Anúncios originais conferidos, no ar', `${num(lk.length)} de ${num(d.ar.length)}`], ['Confirmados abertos', lk.filter((v) => v.link === 'aberta').length], ['Leituras barradas antes de publicar (com repetição)', barr], ['Retirados do ar desde o início', d.sempre.retiradas], ['Denúncias no período', m.denuncias], ['Pedidos de retirada', m.retirada_pedidos], ['Empresas verificadas', d.contas.estados.approved || 0], ['Correções feitas à mão', m.correcoes]])}${nota('As vagas trazidas de outros sites não são revisadas uma a uma por uma pessoa: o robô filtra, e todo dia o anúncio original é aberto para ver se ainda vale. Anúncios do LinkedIn não permitem essa conferência. Empresas que publicam direto são verificadas antes.')}`);
 });
 rep(30, 'candidatos', 'Termômetro do mercado', 'Setores e cidades que mais abriram vagas, por mês.', (d) => {
-  const ms = [...new Set(d.meses_area.map((x) => x.mes))].sort().reverse().slice(0, 3), b = (l, k, m) => l.filter((x) => x.mes === m).map((x) => ({ nome: x[k] === SIN_CIUDAD ? 'Não informada' : x[k], n: x.n }));
+  const ms = [...new Set(d.meses_area.map((x) => x.mes))].sort().reverse().slice(0, 24), b = (l, k, m) => l.filter((x) => x.mes === m).map((x) => ({ nome: x[k] === SIN_CIUDAD ? 'Não informada' : x[k], n: x.n }));
   const t = b(d.meses_area, 'area', ms[0])[0];
   return ok(t ? `${mesBR(ms[0])}: ${t.nome}` : 'Sem vagas', `${ms.map((m) => `${h(mesBR(m))}<div class="grid-2"><div>${barras(b(d.meses_area, 'area', m), { valor: 'n', cor: COR.vagas, limite: 6 })}</div><div>${barras(b(d.meses_cidade, 'cidade', m), { valor: 'n', cor: COR.cliques, limite: 6 })}</div></div>`).join('')}${nota('Vagas publicadas neste site, não em todo o país. Cidades sem contar as remotas. O site começou em dezembro de 2026, por isso ainda não dá para falar em tendência.')}`);
 });
@@ -321,7 +323,7 @@ rep(41, 'tecnica', 'Acessibilidade técnica', 'Testes automáticos das regras WC
   const a = d.med.axe, viol = (a || []).flatMap((x) => x.violacoes.map((v) => ({ ...v, pag: x.pag })));
   return parcial(a ? `${num(viol.length)} problemas encontrados` : `Nota ${d.med.resumo.a11y} de 100`, `${fichas([['Nota do Lighthouse', `${d.med.resumo.a11y} de 100`], ...(a ? [['Páginas testadas com axe', a.length], ['Regras não cumpridas', viol.length], ['Itens para olhar à mão', soma(a, 'rever')]] : [])])}${a ? tabela([['Página', (x) => esc(nomePagina(x.pag))], ['Regra', (x) => esc(x.ajuda)], ['Gravidade', (x) => esc({ critical: 'crítica', serious: 'séria', moderate: 'moderada', minor: 'leve' }[x.impacto] || x.impacto)], ['Lugares', (x) => num(x.n), 1]], viol, { limite: 40, vazio: 'Nenhuma regra automática foi descumprida.' }) : ''}${quando(d)}`, ['Teste com pessoas: a parte automática não prova conformidade total com a WCAG. Falta uma revisão com leitor de tela e só teclado.', ...(a ? [] : ['Teste com axe: não rodou na última medição.'])]);
 }));
-rep(42, 'tecnica', 'SEO técnico e indexação', 'O que o Google precisa para ler o site.', med('rastreio', (d, r) => parcial(`${num(r.sitemap)} páginas no mapa do site`, `${tabela([['Item', (x) => esc(x[0])], ['Resultado', (x) => x[1]]], [['Páginas no sitemap.xml', num(r.sitemap)], ['Abrem sem erro', `${num(r.visitadas)} de ${num(r.sitemap)}`], ['robots.txt com o mapa do site', SIM(r.robots)], ['Endereço oficial (canonical) correto', `${num(r.canonical_ok)} de ${num(r.visitadas)}`], ['Sem título', num(r.sem_titulo)], ['Sem descrição', num(r.sem_descricao)], ['Bloqueadas ao Google por engano', num(r.noindex)], ['Par espanhol e português (hreflang)', r.hreflang ? num(r.hreflang) : 'não há']], { limite: 20 })}${quando(d)}`, ['Quantas páginas o Google indexou: só o Google Search Console mostra. Falta ligar essa conta ao painel.', ...(r.hreflang ? [] : ['hreflang: o português troca o texto na mesma página, sem endereço próprio. As páginas /pt/ estão planejadas e adiadas por decisão sua.'])])));
+rep(42, 'tecnica', 'SEO técnico e indexação', 'O que o Google precisa para ler o site.', med('rastreio', (d, r) => parcial(`${num(r.sitemap)} páginas no mapa do site`, `${tabela([['Item', (x) => esc(x[0])], ['Resultado', (x) => x[1]]], [['Páginas no sitemap.xml', num(r.sitemap)], ['Abrem sem erro', `${num(r.visitadas)} de ${num(r.sitemap)}`], ['robots.txt com o mapa do site', SIM(r.robots)], ['Endereço oficial (canonical) correto', `${num(r.canonical_ok)} de ${num(r.visitadas)}`], ['Sem título', num(r.sem_titulo)], ['Sem descrição', num(r.sem_descricao)], ['Bloqueadas ao Google por engano', num(r.noindex)], ['Par espanhol e português (hreflang)', r.hreflang ? num(r.hreflang) : 'não há']], { limite: 20 })}${quando(d)}`, ['Quantas páginas o Google indexou: só o Google Search Console mostra. Falta ligar essa conta ao painel.', ...(r.hreflang ? [] : ['hreflang: o português troca o texto na mesma página, sem endereço próprio. As páginas /pt/ estão planejadas e adiadas.'])])));
 rep(43, 'tecnica', 'Validação para o Google Empregos', 'Dados estruturados JobPosting de cada vaga.', med('jobposting', (d, j) => parcial(`${num(j.validas)} de ${num(j.com)} completas`, `${fichas([['Páginas de vaga', j.paginas], ['Com dados para o Google', `${num(j.com)} (${pct(j.com, j.paginas)})`], ['Com todos os campos obrigatórios', `${num(j.validas)} (${pct(j.validas, j.com)})`], ['Vencidas ainda marcadas', j.vencidas]])}${tabela([['Aviso', (x) => esc(x[0])], ['Páginas', (x) => num(x[1]), 1]], Object.entries(j.problemas).sort((a, b) => b[1] - a[1]), { vazio: 'Nenhum aviso.' })}${nota('Só entram vagas com descrição completa, como o Google pede. Resumos curtos de outros sites ficam de fora de propósito. Os campos recomendados não reprovam a vaga.')}${quando(d)}`, ['Resultado oficial do Rich Results Test: o Google não oferece essa checagem em massa. Aqui são conferidos os mesmos campos obrigatórios. Dá para testar uma vaga em <a href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer">search.google.com</a>.'])));
 rep(44, 'tecnica', 'Privacidade, dados e cópias', 'Que dados o site guarda e como protege.', (d) => {
   const a = d.med?.actions?.find((x) => /^Copia/.test(x.nome));
@@ -333,9 +335,9 @@ rep(46, 'gestao', 'Cadastro e verificação de empresas', 'Quantas empresas conc
   const c = d.contas, e = c.estados; if (!c.total) return falta('Nenhuma empresa cadastrada', ['Empresas cadastradas. A meta do teste é 15.']);
   return ok(`${num(e.approved || 0)} de ${num(c.total)} aprovadas`, `${fichas([['Cadastradas', c.total], ['E-mail confirmado', `${num(c.email)} (${pct(c.email, c.total)})`], ['RUC conferido', c.ruc], ['Aprovadas', e.approved || 0], ['Aprovadas sozinhas', c.auto], ['Esperando', e.pending || 0], ['Recusadas ou bloqueadas', (e.rejected || 0) + (e.blocked || 0)]])}${c.motivos.length ? h('Motivos de recusa') + lista(c.motivos.map(esc)) : ''}`);
 }, true);
-rep(47, 'gestao', 'Vagas com pouco movimento', 'Vagas no ar há 3 dias ou mais com pouco interesse.', (d) => {
-  const l = d.ar.filter((v) => Date.now() - new Date(v.pub) >= 3 * 86400000), z = l.filter((v) => !v.v && !v.c), sc = l.filter((v) => v.v >= 3 && !v.c), T = [['Vaga', linkVaga], ['Cidade', (v) => esc(v.cidade)], ['Área', (v) => esc(v.area)], ['Leituras', (v) => num(v.v), 1], ['Nota do anúncio', (v) => num(notaVaga(v)), 1], ['Vence', (v) => dataBR(v.exp)]];
-  return ok(`${num(z.length)} sem nenhuma leitura`, `${fichas([['No ar há 3 dias ou mais', l.length], ['Sem nenhuma leitura', `${num(z.length)} (${pct(z.length, l.length)})`], ['Lidas 3 vezes ou mais e sem clique', sc.length]])}${h('Lidas e sem clique: confira texto e link')}${tabela(T, [...sc].sort(porN('v')), { limite: 30, vazio: 'Nenhuma.' })}${h('Sem nenhuma leitura: as que têm a nota mais baixa')}${tabela(T, [...z].sort((a, b) => notaVaga(a) - notaVaga(b)), { limite: 40, vazio: 'Nenhuma.' })}${semEUA(d)}`);
+rep(47, 'gestao', 'Vagas com pouco movimento', 'Vagas que estão no ar há alguns dias e têm pouco interesse.', (d) => {
+  const l = d.ar.filter((v) => Date.now() - new Date(v.pub) >= d.cond.parado * 86400000), z = l.filter((v) => !v.v && !v.c), sc = l.filter((v) => v.v >= 3 && !v.c), T = [['Vaga', linkVaga], ['Cidade', (v) => esc(v.cidade)], ['Área', (v) => esc(v.area)], ['Leituras', (v) => num(v.v), 1], ['Nota do anúncio', (v) => num(notaVaga(v)), 1], ['Vence', (v) => dataBR(v.exp)]];
+  return ok(`${num(z.length)} sem nenhuma leitura`, `${fichas([[`No ar há ${d.cond.parado} dias ou mais`, l.length], ['Sem nenhuma leitura', `${num(z.length)} (${pct(z.length, l.length)})`], ['Lidas 3 vezes ou mais e sem clique', sc.length]])}${h('Lidas e sem clique: confira texto e link')}${tabela(T, [...sc].sort(porN('v')), { limite: 30, vazio: 'Nenhuma.' })}${h('Sem nenhuma leitura: as que têm a nota mais baixa')}${tabela(T, [...z].sort((a, b) => notaVaga(a) - notaVaga(b)), { limite: 40, vazio: 'Nenhuma.' })}${semEUA(d)}`);
 }, true);
 rep(48, 'gestao', 'Tradução espanhol e português', 'Textos do site sem tradução.', med('i18n', (d, i) => (i.faltam_n ? parcial : ok)(i.faltam_n ? `${num(i.faltam_n)} sem tradução` : 'Tudo traduzido', `${fichas([['Textos conferidos', i.chaves], ['Sem tradução', i.faltam_n], ['Páginas com endereço próprio em português', i.pt_proprias]])}${i.faltam.length ? tabela([['Texto em espanhol', (x) => esc(x.texto)], ['Arquivo', (x) => esc(x.onde)]], i.faltam, { limite: 30 }) : ''}${nota('Confere os textos marcados para tradução nas páginas e nos programas do site. O texto das vagas fica em espanhol, como no anúncio. A página de termos é só em espanhol, com aviso.')}${quando(d)}`, ['Termos misturados entre os idiomas: precisa de leitura humana ou de IA.'])), true);
 const NOME_JOB = { 'expire-jobs-hourly': 'Tirar vagas vencidas do ar', 'github-publicar': 'Atualizar o site e o sitemap', 'github-copia': 'Cópia de segurança', 'github-robo': 'Robô de vagas', 'github-conferir': 'Conferir anúncios originais', newsletter: 'Boletim por e-mail', 'avisos-email': 'Avisos para a equipe', 'avisos-push': 'Avisos no celular', 'correos-empresas': 'E-mails para empresas', 'resumo-semana': 'Resumo da semana', 'site-no-ar': 'Verificar se o site está no ar', 'github-linkedin': 'Posts do LinkedIn', 'github-linkedin-media-hora': 'Posts do LinkedIn (meia hora)', 'github-linkedin-resumo-noite': 'LinkedIn: resumo da noite', 'github-linkedin-resumo-manha': 'LinkedIn: resumo da manhã' };
@@ -348,107 +350,223 @@ rep(50, 'gestao', 'Nota geral do Se Busca PY', 'Uma nota de 0 a 100 que resume o
   return (sem.length ? parcial : ok)(t == null ? 'Sem nota' : `${t} de 100`, `<div class="est-nota"><b>${t ?? '–'}</b><span>de 100</span></div>${l.map((x) => `<div class="meta"><span><strong>${esc(x.nome)}</strong> <span class="muted">${esc(x.como)}</span></span><b>${x.n ?? 'falta medir'}</b>${x.n == null ? '' : `<span class="track"><span class="fill${x.n >= 90 ? ' feita' : ''}" style="width:${x.n}%"></span></span>`}</div>`).join('')}${nota('A nota geral é a média simples das partes medidas. Notas técnicas altas não significam muito público: para isso, olhe a linha Tração.')}`, sem.length ? [`Ainda sem medição: ${sem.map((x) => x.nome).join(', ')}.`] : null);
 });
 
-// ---------- formulários (só gestor) ----------
+// ---------- anotação de casos (só gestor) ----------
 const CASO = { contratacao: 'Contratação confirmada', entrevista: 'Entrevista', nps_candidato: 'Nota de candidato', nps_empresa: 'Nota de empresa' };
 function formCasos(d) {
   return `<div class="nao-imprime" data-so="gestor">${h('Anotar um caso real')}<form class="form" data-caso><div class="grid-2"><label class="f">O que aconteceu<select class="input" name="tipo">${Object.entries(CASO).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><label class="f">Nota de 0 a 10 (só para notas)<input class="input" name="nota" type="number" min="0" max="10" inputmode="numeric"></label></div>
     <label class="f">Relato, sem nome nem contato da pessoa<textarea class="input" name="relato" rows="3" maxlength="600"></textarea></label><label class="check"><input type="checkbox" name="publicar"> A pessoa autorizou mostrar o relato</label><button class="btn btn-dark btn-sm" style="align-self:flex-start">Anotar</button></form>
     ${d.casos.length ? tabela([['Caso', (x) => esc(CASO[x.tipo]) + (x.nota == null ? '' : `: ${x.nota}`)], ['Relato', (x) => esc(x.relato || '–')], ['Data', (x) => dataBR(`${x.quando}T12:00`)], ['', (x) => `<button type="button" class="btn btn-line btn-sm" data-caso-apagar="${x.id}">Apagar</button>`]], d.casos, { limite: 100 }) : ''}</div>`;
 }
-function formPremissas(t) {
-  return `<details class="nao-imprime" style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Mudar as premissas</summary><form class="form" data-premissas style="margin-top:12px">${t.itens.map((x, i) => `<fieldset class="salario"><legend>${esc(x.nome)}</legend><div class="grid-2">${[['preco', 'Preço por mês (Gs.)'], ['conservador', 'Vendas: conservador'], ['base', 'Vendas: intermediário'], ['otimista', 'Vendas: otimista']].map(([k, n]) => `<label class="f">${n}<input class="input" type="number" min="0" max="1000000000" inputmode="numeric" name="${i}-${k}" value="${x[k] ?? ''}"></label>`).join('')}</div></fieldset>`).join('')}<button class="btn btn-dark btn-sm" style="align-self:flex-start">Salvar premissas</button></form></details>`;
+
+// ---------- condições de cada relatório ----------
+// Só entram condições que mudam mesmo o resultado. Lista vazia: o relatório mostra a situação de agora.
+const COND = {
+  E1: ['portal'], E2: ['periodo', 'caso'], E3: ['premissas'], E4: ['periodo'], E5: [],
+  1: ['meses'], 2: ['periodo'], 3: ['perfil'], 4: ['periodo', 'area', 'mod'], 5: ['periodo'], 6: ['periodo'], 7: ['periodo'], 8: ['periodo'], 9: ['periodo'], 10: [],
+  11: ['periodo', 'empresa', 'cidade', 'area', 'mod', 'sit', 'min', 'linhas'], 12: ['periodo', 'empresa', 'cidade', 'area'], 13: ['periodo', 'empresa', 'area', 'pais', 'linhas'], 14: ['periodo', 'cidade', 'area', 'mod'], 15: ['periodo', 'depto', 'area', 'mod'], 16: ['periodo', 'cidade', 'area'], 17: ['periodo', 'depto', 'area'], 18: ['periodo', 'empresa', 'cidade', 'area', 'min', 'linhas'], 19: ['empresa*', 'periodo', 'sit', 'linhas'], 20: ['empresa', 'cidade', 'area', 'notamax', 'linhas'],
+  21: ['periodo'], 22: ['periodo', 'depto', 'mod'], 23: ['periodo', 'vazias', 'linhas'], 24: ['periodo'], 25: ['periodo'], 26: [], 27: ['periodo'], 28: ['periodo', 'area', 'mod'],
+  29: ['periodo'], 30: ['meses'], 31: ['periodo', 'cidade', 'area', 'sit', 'linhas'], 32: ['meses'], 33: ['cidade', 'area', 'mod', 'linhas'], 34: [], 35: ['area'], 36: ['posicao'],
+  37: ['meses'], 38: ['posicao'], 39: ['posicao'], 40: ['posicao'], 41: ['posicao'], 42: ['posicao'], 43: ['posicao'], 44: [], 45: ['periodo'], 46: [], 47: ['parado', 'cidade', 'area', 'linhas'], 48: ['posicao'], 49: ['periodo'], 50: [],
+};
+const PREFIXO = { frentes: 'FRE', investidores: 'INV', empresas: 'EMP', parceiros: 'ANU', candidatos: 'CAN', tecnica: 'TEC', gestao: 'GES' };
+const cod = (r) => `${PREFIXO[r.g]}-${String(r.id).padStart(2, '0')}`;
+const hojePY = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' });
+const soma1 = (dia, n) => { const x = new Date(`${dia}T12:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const fimMes = (m) => { const [a, b] = m.split('-').map(Number), x = new Date(Date.UTC(a, b, 0)).toISOString().slice(0, 10), y = hojePY(); return x > y ? y : x; };
+const br = (dia) => dia.split('-').reverse().join('/');
+const unicos = (l) => [...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const SIT = { ar: 'Só as que estão no ar', fora: 'Só as que saíram do ar' };
+const PRESET = { 7: ['7 dias', (h1) => [soma1(h1, -6), h1]], 30: ['30 dias', (h1) => [soma1(h1, -29), h1]], mes: ['Este mês', (h1) => [`${h1.slice(0, 7)}-01`, h1]], ant: ['Mês passado', (h1) => { const f = soma1(`${h1.slice(0, 7)}-01`, -1); return [`${f.slice(0, 7)}-01`, f]; }], tudo: ['Desde o início', (h1, ini) => [ini, h1]] };
+
+const op = (v, t, sel) => `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(t)}</option>`;
+const sel = (nome, rot, todos, itens, v) => `<label class="f">${rot}<select class="input" name="${nome}">${op('', todos, v)}${itens.map((x) => (Array.isArray(x) ? op(x[0], x[1], v) : op(x, x, v))).join('')}</select></label>`;
+const CAMPOS = {
+  periodo: (b, c) => `<fieldset class="est-campo"><legend>Período <span class="est-obr">obrigatório</span></legend><div class="seg" role="group" aria-label="Períodos prontos">${Object.entries(PRESET).map(([k, [t]]) => `<button type="button" data-preset="${k}" aria-pressed="false">${t}</button>`).join('')}</div>
+    <div class="grid-2"><label class="f">De<input class="input" type="date" name="de" required min="${b.ini}" max="${hojePY()}" value="${c.de}"></label><label class="f">Até<input class="input" type="date" name="ate" required min="${b.ini}" max="${hojePY()}" value="${c.ate}"></label></div><p class="muted nota">Há dados desde ${br(b.ini)}.</p></fieldset>`,
+  meses: (b, c) => `<fieldset class="est-campo"><legend>Meses <span class="est-obr">obrigatório</span></legend><div class="grid-2">${[['mes1', 'Do mês'], ['mes2', 'Até o mês']].map(([k, t]) => `<label class="f">${t}<select class="input" name="${k}">${b.meses.map((m) => op(m, mesBR(m), c[k])).join('')}</select></label>`).join('')}</div></fieldset>`,
+  posicao: (b, c) => `<label class="f">Posição em<input class="input" type="date" name="pos" required max="${hojePY()}" value="${c.pos}"><small>Usa a última medição feita até este dia.</small></label>`,
+  depto: (b, c) => sel('depto', 'Departamento', 'Todos', b.deptos, c.depto), cidade: (b, c) => sel('cidade', 'Cidade', 'Todas', b.cidades, c.cidade), area: (b, c) => sel('area', 'Área', 'Todas', b.areas, c.area),
+  mod: (b, c) => sel('mod', 'Modalidade', 'Todas', Object.entries(MOD), c.mod), sit: (b, c) => sel('sit', 'Situação da vaga', 'Todas', Object.entries(SIT), c.sit),
+  empresa: (b, c, obr) => `<label class="f"><span>Empresa${obr ? ' <span class="est-obr">obrigatório</span>' : ''}</span><input class="input" name="empresa" list="est-empresas" autocomplete="off"${obr ? ' required' : ''} placeholder="${obr ? 'Escreva e escolha na lista' : 'Todas'}" value="${esc(c.empresa || '')}"></label><datalist id="est-empresas">${b.empresas.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist>`,
+  pais: (b, c) => sel('pais', 'País de quem lê', 'Todos', b.paises.map((x) => [x, nomePais(x)]), c.pais),
+  perfil: (b, c) => sel('perfil', 'Público', 'Candidatos e empresas', [['persona', 'Candidatos'], ['empresa', 'Empresas']], c.perfil),
+  caso: (b, c) => sel('caso', 'Tipo de caso', 'Todos', Object.entries(CASO), c.caso), portal: (b, c) => sel('portal', 'Comparar com', 'Todos os portais', b.portais, c.portal),
+  vazias: (b, c) => `<label class="check est-check"><input type="checkbox" name="vazias"${c.vazias ? ' checked' : ''}> Mostrar só as buscas que não acharam nenhuma vaga</label>`,
+  min: (b, c) => `<label class="f">Mínimo de leituras<input class="input" type="number" name="min" min="0" max="100000" inputmode="numeric" placeholder="Sem mínimo" value="${c.min ?? ''}"></label>`,
+  notamax: (b, c) => `<label class="f">Listar anúncios com nota até<input class="input" type="number" name="notamax" min="0" max="100" inputmode="numeric" required value="${c.notamax ?? 100}"></label>`,
+  parado: (b, c) => `<label class="f"><span>No ar há pelo menos (dias) <span class="est-obr">obrigatório</span></span><input class="input" type="number" name="parado" min="0" max="60" inputmode="numeric" required value="${c.parado ?? 3}"></label>`,
+  linhas: (b, c) => `<label class="f">Linhas por tabela<select class="input" name="linhas">${[['50', 'Até 50'], ['200', 'Até 200'], ['5000', 'Todas']].map(([v, t]) => op(v, t, c.linhas || '50')).join('')}</select></label>`,
+  premissas: (b, c) => (b.premissas ? `<fieldset class="est-campo"><legend>Premissas da simulação</legend><p class="muted nota">Preço por mês e quantidade de vendas em cada cenário. Campo vazio fica fora da conta.</p>${c.itens.map((x, i) => `<fieldset class="salario"><legend>${esc(x.nome)}</legend><div class="grid-2">${[['preco', 'Preço por mês (Gs.)'], ['conservador', 'Vendas: conservador'], ['base', 'Vendas: intermediário'], ['otimista', 'Vendas: otimista']].map(([k, n]) => `<label class="f">${n}<input class="input" type="number" min="0" max="1000000000" inputmode="numeric" name="${i}-${k}" value="${x[k] ?? ''}"></label>`).join('')}</div></fieldset>`).join('')}<label class="check est-check" data-so="gestor"><input type="checkbox" name="guardar"> Guardar estas premissas para a próxima vez</label></fieldset>` : '<p class="muted">As premissas ainda não foram carregadas.</p>'),
+};
+const campos = (r) => COND[r.id].map((x) => [x.replace('*', ''), x.endsWith('*')]);
+const tem = (r, k) => campos(r).some(([x]) => x === k);
+
+function padrao(r, b) {
+  const y = hojePY(), c = {};
+  if (tem(r, 'periodo')) [c.de, c.ate] = [soma1(y, -29) < b.ini ? b.ini : soma1(y, -29), y];
+  if (tem(r, 'meses')) [c.mes1, c.mes2] = [b.meses.at(r.id === 30 ? -3 : -12) || b.meses[0], b.meses.at(-1)];
+  if (tem(r, 'posicao')) c.pos = y;
+  if (tem(r, 'premissas')) c.itens = structuredClone(b.premissas?.itens || []);
+  return c;
+}
+// Lê e confere o formulário. Devolve as condições ou avisa o que falta.
+function le(r, f, b) {
+  const c = {}, v = (k) => f.elements[k]?.value.trim() || '', erro = (k, t) => { const e = f.elements[k]; $('.est-erro', f).textContent = t; e.setAttribute('aria-invalid', 'true'); e.focus(); return null; };
+  $$('[aria-invalid]', f).forEach((e) => e.removeAttribute('aria-invalid')); $('.est-erro', f).textContent = '';
+  for (const [k, obr] of campos(r)) {
+    if (k === 'periodo') {
+      c.de = v('de'); c.ate = v('ate');
+      if (!c.de) return erro('de', 'Informe a data inicial.'); if (!c.ate) return erro('ate', 'Informe a data final.');
+      if (c.de > c.ate) return erro('de', 'A data inicial é depois da final.'); if (c.ate > hojePY()) return erro('ate', 'A data final não pode passar de hoje.');
+      if (c.ate < b.ini) return erro('ate', `Não há dados antes de ${br(b.ini)}.`); if (c.de < b.ini) c.de = b.ini;
+      if (c.de < soma1(c.ate, -1099)) return erro('de', 'Escolha no máximo 3 anos.');
+    } else if (k === 'meses') { c.mes1 = v('mes1'); c.mes2 = v('mes2'); if (c.mes1 > c.mes2) return erro('mes1', 'O mês inicial é depois do final.'); }
+    else if (k === 'posicao') { c.pos = v('pos'); if (!c.pos || c.pos > hojePY()) return erro('pos', 'Informe um dia até hoje.'); }
+    else if (k === 'empresa') {
+      const t = v('empresa'), a = t && b.empresas.find((x) => norm(x) === norm(t)); if (!t && obr) return erro('empresa', 'Escolha a empresa.');
+      if (t && !a) return erro('empresa', 'Essa empresa não está na lista. Escreva parte do nome e escolha uma opção.'); if (a) c.empresa = a;
+    } else if (k === 'vazias') c.vazias = f.elements.vazias.checked;
+    else if (k === 'premissas') c.itens = (b.premissas?.itens || []).map((x, i) => ({ ...x, ...Object.fromEntries(['preco', 'conservador', 'base', 'otimista'].map((n) => [n, v(`${i}-${n}`) === '' ? null : Number(v(`${i}-${n}`))])) }));
+    else if (['min', 'notamax', 'parado'].includes(k)) { const e = f.elements[k]; if (!e.checkValidity()) return erro(k, k === 'notamax' ? 'Informe uma nota de 0 a 100.' : k === 'parado' ? 'Informe de 0 a 60 dias.' : 'Informe um número a partir de 0.'); if (e.value !== '') c[k] = Number(e.value); }
+    else if (v(k)) c[k] = v(k);
+  }
+  return c;
+}
+// Condições em palavras, para a capa do relatório.
+function emPalavras(r, c) {
+  const l = [];
+  if (c.de) l.push(['Período', `${br(c.de)} a ${br(c.ate)}`]); if (c.mes1) l.push(['Meses', c.mes1 === c.mes2 ? mesBR(c.mes1) : `${mesBR(c.mes1)} a ${mesBR(c.mes2)}`]); if (c.pos) l.push(['Posição em', br(c.pos)]);
+  const T = { empresa: ['Empresa'], depto: ['Departamento'], cidade: ['Cidade'], area: ['Área'], mod: ['Modalidade', MOD], sit: ['Situação', SIT], pais: ['País', { get: nomePais }], perfil: ['Público', { persona: 'Candidatos', empresa: 'Empresas' }], caso: ['Tipo de caso', CASO], portal: ['Portal'], min: ['Mínimo de leituras'], notamax: ['Nota até'], parado: ['No ar há pelo menos', { get: (x) => `${x} ${x === 1 ? 'dia' : 'dias'}` }] };
+  for (const [k, [t, m]] of Object.entries(T)) if (c[k] != null && c[k] !== '') l.push([t, m?.get ? m.get(c[k]) : m ? m[c[k]] : c[k]]);
+  if (c.vazias) l.push(['Buscas', 'só sem resultado']); if (tem(r, 'premissas')) l.push(['Premissas', 'as informadas na tela']);
+  return l.length ? l : [['Posição', 'situação de agora']];
+}
+// Recorta os dados pelas condições. Os totais do site não mudam com filtros de vaga: por isso cada relatório só oferece filtros que valem para ele inteiro.
+function recorta(d0, r, c) {
+  const d = { ...d0, cond: c }, F = [['depto', 'depto'], ['cidade', 'cidade'], ['area', 'area'], ['mod', 'mod']].filter(([k]) => c[k]);
+  d.filtrado = F.length > 0 || !!c.empresa || !!c.sit;
+  if (d.filtrado) d.vagas = d.vagas.filter((v) => F.every(([k, p2]) => v[p2] === c[k]) && (!c.empresa || (!v.conf && v.emp === c.empresa)) && (!c.sit || v.no_ar === (c.sit === 'ar')));
+  d.ar = d.vagas.filter((v) => v.no_ar); d.novas = d.vagas.filter((v) => v.nova); d.lidas = d.vagas.filter((v) => (v.v || v.c) && v.v >= (c.min || 0));
+  if (c.mes1) { const m = (x) => x.mes >= c.mes1 && x.mes <= c.mes2; for (const k of ['meses', 'meses_area', 'meses_cidade', 'no_ar']) d[k] = d[k].filter(m); }
+  if (r.id === 35 && c.area) d.meses_area = d.meses_area.filter((x) => x.area === c.area);
+  if (c.pais) d.vaga_pais = d.vaga_pais.filter((x) => x.pais === c.pais);
+  if (c.perfil && d.aud) d.aud = { ...d.aud, retorno: (d.aud.retorno || []).filter((x) => x.perfil === c.perfil) };
+  if (r.id === 'E2') d.casos = d.casos.filter((x) => x.quando >= c.de && x.quando <= c.ate && (!c.caso || x.tipo === c.caso));
+  if (c.portal && d.textos.comparativo) d.textos = { ...d.textos, comparativo: { ...d.textos.comparativo, portais: d.textos.comparativo.portais.filter((x) => x.nome === c.portal) } };
+  if (c.itens && d.textos.premissas) d.textos = { ...d.textos, premissas: { ...d.textos.premissas, itens: c.itens } };
+  if (c.vazias) d.buscas = { ...d.buscas, termos: d.buscas.termos.filter((x) => Number(x.vazias)), cidades: d.buscas.cidades.filter((x) => Number(x.vazias)) };
+  return d;
 }
 
-// ---------- tela ----------
+// ---------- telas: catálogo → condições → relatório ----------
+const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const alvo = () => $('#est-corpo');
+const cache = new Map(); let atual = null, usadas = new Map(), pedido = 0;
+const busca = (de, ate) => { const k = `${de || ''}|${ate || ''}`; if (!cache.has(k)) cache.set(k, adminEstrategico(de, ate).then(prepara).catch((e) => { cache.delete(k); throw e; })); return cache.get(k); };
+let opcoes = null;
+// Listas para as condições: saem dos próprios dados, desde o início.
+async function base() {
+  const d = await busca();
+  return opcoes = { d, ini: new Date(d.primeira_visita || d.desde).toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' }), meses: d.meses.map((x) => x.mes), deptos: unicos(d.vagas.map((v) => v.depto)), cidades: unicos(d.vagas.map((v) => v.cidade)), areas: unicos(d.vagas.map((v) => v.area)), empresas: unicos(d.vagas.filter((v) => !v.conf).map((v) => v.emp)), paises: unicos(d.vaga_pais.map((x) => x.pais)), portais: d.textos.comparativo?.portais.map((x) => x.nome) || [], premissas: d.textos.premissas };
+}
+const roda = (r, d) => { try { return r.f(d); } catch (e) { console.error(r.id, e); return falta('Não foi possível montar', ['Este relatório deu erro. Avise a equipe técnica.']); } };
+const topo = (r, passo) => `<p class="muted nota">${esc(GRUPOS.find(([k]) => k === r.g)[1])} · ${cod(r)}${r.interno ? ' · uso interno' : ''}</p><h2 tabindex="-1">${esc(r.titulo)}</h2><p>${esc(r.sobre)}</p>${passo}`;
+const foca = () => { window.scrollTo(0, 0); $('h2', alvo())?.focus({ preventScroll: true }); };
+
+function catalogo(q = '') {
+  atual = null; const n = norm(q.trim());
+  const linha = (r) => `<button type="button" class="est-linha" data-est="${r.id}"><span class="est-n">${cod(r)}</span><strong class="est-t">${esc(r.titulo)}</strong><span aria-hidden="true">›</span></button>`;
+  if (n) { const l = R.filter((r) => norm(`${cod(r)} ${r.id} ${r.titulo} ${r.sobre}`).includes(n)); return l.length ? `<div class="card est-grupo">${l.map(linha).join('')}</div>` : '<p class="muted">Nenhum relatório com esse código ou nome.</p>'; }
+  return `<div class="card est-grupo">${GRUPOS.map(([k, nome]) => { const l = R.filter((r) => r.g === k); return `<details data-grupo="${k}"><summary><strong>${esc(nome)}</strong><span class="muted">${l.length} relatórios</span></summary>${l.map(linha).join('')}</details>`; }).join('')}</div>`;
+}
+function mostraCatalogo(foco) {
+  ++pedido; $('#est-lista').hidden = false; $('#est-acoes').hidden = true; alvo().innerHTML = catalogo($('#est-busca').value);
+  if (foco) { const b = $(`[data-est="${foco}"]`, alvo()); if (b) { b.closest('details')?.setAttribute('open', ''); b.focus(); } }
+}
+async function mostraCondicoes(r) {
+  const meu = ++pedido; atual = { r }; $('#est-busca').value = ''; $('#est-lista').hidden = true; $('#est-acoes').hidden = true;
+  alvo().innerHTML = '<p class="muted" role="status">Abrindo as condições…</p>';
+  try {
+    const b = await base(); if (meu !== pedido) return;
+    const c = usadas.get(r.id) || padrao(r, b), l = campos(r), larg = ['periodo', 'meses', 'premissas', 'vazias'];
+    alvo().innerHTML = `<form class="card form est-cond" data-cond novalidate><header>${topo(r, '')}</header><h3>Condições</h3>
+      ${l.length ? l.filter(([k]) => larg.includes(k)).map(([k]) => CAMPOS[k](b, c)).join('') : p('Este relatório não pede condições: ele mostra a situação de agora.')}
+      ${l.some(([k]) => !larg.includes(k)) ? `<div class="grid-2">${l.filter(([k]) => !larg.includes(k)).map(([k, obr]) => `<div>${CAMPOS[k](b, c, obr)}</div>`).join('')}</div>` : ''}
+      <fieldset class="est-campo"><legend>Entregar como</legend><div class="est-saida">${[['tela', 'Na tela'], ['pdf', 'PDF ou impressão'], ['csv', 'Planilha']].map(([k, t], i) => `<label class="check"><input type="radio" name="saida" value="${k}"${i ? '' : ' checked'}> ${t}</label>`).join('')}</div></fieldset>
+      <p class="est-erro" role="alert"></p><p class="row" style="gap:8px"><button class="btn btn-dark" data-gerar>Gerar relatório</button><button type="button" class="btn btn-line" data-est-acao="limpar">Limpar condições</button><button type="button" class="btn btn-line" data-est-acao="voltar">‹ Lista de relatórios</button></p></form>`;
+    marcaPreset(); foca();
+  } catch (e) { console.error(e); if (meu === pedido) alvo().innerHTML = '<div class="alert alert-err">Não foi possível carregar os dados. Recarregue a página.</div>'; }
+}
+function marcaPreset() { const f = $('[data-cond]', alvo()); if (!f?.elements.de || !opcoes) return; let achou = false; $$('[data-preset]', f).forEach((b) => { const [a, z] = PRESET[b.dataset.preset][1](hojePY(), opcoes.ini); const x = !achou && (a < opcoes.ini ? opcoes.ini : a) === f.elements.de.value && z === f.elements.ate.value; achou ||= x; b.setAttribute('aria-pressed', String(x)); }); }
+async function gera(r, c) {
+  const meu = ++pedido, [de, ate] = c.de ? [c.de, c.ate] : c.mes1 ? [`${c.mes1}-01`, fimMes(c.mes2)] : c.pos ? [c.pos, c.pos] : [];
+  const d0 = await busca(de, ate); if (meu !== pedido) return false;
+  LINHAS = Number(c.linhas) || (tem(r, 'linhas') ? 50 : null);
+  const x = roda(r, recorta(d0, r, c)); LINHAS = null; atual = { r, c };
+  $('#est-lista').hidden = true; $('#est-acoes').hidden = false;
+  alvo().innerHTML = `<article class="card est-folha" data-folha="${r.id}"><header>${topo(r, '')}<dl class="est-capa">${[...emPalavras(r, c), ['Gerado em', new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Asuncion' })]].map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}<div><dt>Dados</dt><dd>${selo(x.s)}</dd></div></dl></header>${x.html || ''}
+    ${x.falta?.length ? `<section class="est-falta"><h3>O que falta medir</h3>${lista(x.falta)}</section>` : ''}</article>`;
+  foca(); return true;
+}
 const S = { ok: ['Medido', 'tag-ok'], parcial: ['Em parte', 'tag-warn'], falta: ['Falta medir', ''] };
 const selo = (s) => `<span class="tag ${S[s][1]}">${S[s][0]}</span>`;
-let dias = 30, dadosP = null, feitos = new Map(), aberto = null, filtro = '', pedido = 0;
-const alvo = () => $('#est-corpo');
-function calcula(d) {
-  feitos = new Map();
-  for (const r of R) { let x; try { x = r.f(d); } catch (e) { console.error(r.id, e); x = falta('Não foi possível montar', ['Este relatório deu erro. Avise a equipe técnica.']); } feitos.set(String(r.id), x); }
-}
-const nRel = (r) => (typeof r.id === 'number' ? String(r.id) : r.id);
-function folha(r, d) {
-  const x = feitos.get(String(r.id));
-  return `<article class="card est-folha" data-folha="${r.id}"><header><p class="muted nota">Se Busca PY · Relatório ${nRel(r)}${r.interno ? ' · uso interno' : ''}</p><h2>${esc(r.titulo)}</h2><p>${esc(r.sobre)}</p><p class="muted nota">De ${dataBR(d.desde)} a ${dataBR(d.ate)} ${selo(x.s)}</p></header>${x.html || ''}
-    ${x.falta?.length ? `<section class="est-falta"><h3>O que falta medir</h3>${lista(x.falta)}</section>` : ''}</article>`;
-}
-function pintaLista(d) {
-  const q = (s) => [...feitos.values()].filter((x) => x.s === s).length;
-  const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), alvoQ = norm(filtro);
-  const g = GRUPOS.map(([k, nome]) => { const l = R.filter((r) => r.g === k && (!alvoQ || norm(`${r.id} ${r.titulo} ${r.sobre}`).includes(alvoQ))); return l.length ? `<section class="card est-grupo"><div class="detalhe-topo"><h2>${esc(nome)}</h2><button type="button" class="btn btn-line btn-sm" data-est-grupo="${k}">Abrir todos</button></div>${l.map((r) => { const x = feitos.get(String(r.id)); return `<button type="button" class="est-linha" data-est="${r.id}"><span class="est-n">${nRel(r)}</span><span class="est-t"><strong>${esc(r.titulo)}</strong><small class="muted">${esc(x.k)}</small></span>${selo(x.s)}</button>`; }).join('')}</section>` : ''; }).join('');
-  $('#est-resumo').innerHTML = `${fichas([['Relatórios', R.length], ['Medidos', q('ok')], ['Em parte', q('parcial')], ['Falta medir', q('falta')]])}`;
-  alvo().innerHTML = g || '<p class="muted">Nenhum relatório com essas palavras.</p>';
-}
-async function pinta({ topo = false } = {}) {
-  const meu = ++pedido;
-  $$('#est-periodos button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.estDias) === dias)));
-  alvo().setAttribute('aria-busy', 'true');
-  try {
-    dadosP ||= adminEstrategico(dias).then(prepara);
-    const d = await dadosP; if (meu !== pedido) return;
-    calcula(d);
-    const l = aberto && R.filter((r) => String(r.id) === aberto || r.g === aberto);
-    $('#est-lista').hidden = !!l; $('#est-acoes').hidden = !l;
-    if (l) alvo().innerHTML = l.map((r) => folha(r, d)).join(''); else pintaLista(d);
-  } catch (e) { console.error(e); if (meu === pedido) { dadosP = null; alvo().innerHTML = '<div class="alert alert-err">Não foi possível carregar os relatórios. Recarregue a página.</div>'; } }
-  finally { if (meu === pedido) { alvo().removeAttribute('aria-busy'); if (topo) window.scrollTo(0, 0); } }
-}
-export function loadEstrategicos() { aberto = null; return pinta(); }
-const abre = (k) => { aberto = k; return pinta({ topo: true }); };
+export function loadEstrategicos() { cache.clear(); $('#est-busca').value = ''; mostraCatalogo(); }
 
-// Planilha com os números e tabelas da tela aberta.
+// Planilha com os números e tabelas do relatório gerado.
 function planilha() {
-  const l = [];
-  $$('.est-folha', alvo()).forEach((f) => {
-    l.push([$('h2', f).textContent], [$('header .nota:last-child', f).firstChild.textContent.trim()]);
-    $$('.stats,.tabela,.bar-row,h3', f).forEach((x) => {
-      if (x.closest('form,.nao-imprime')) return;
-      if (x.matches('h3')) l.push([], [x.textContent]);
-      else if (x.matches('.stats')) $$('.stat', x).forEach((s) => l.push([$('span', s).textContent, $('b', s).textContent]));
-      else if (x.matches('.bar-row')) l.push([x.firstElementChild.textContent, x.lastElementChild.textContent]);
-      else $$('tr', x).forEach((t) => l.push([...t.children].map((c) => c.textContent.trim())));
-    });
-    $$('.est-falta li', f).forEach((x) => l.push(['Falta', x.textContent])); l.push([], []);
+  const l = [], f = $('.est-folha', alvo());
+  l.push(['Código', cod(atual.r)], ['Relatório', atual.r.titulo]); $$('.est-capa > div', f).forEach((x) => l.push([$('dt', x).textContent, $('dd', x).textContent])); l.push([]);
+  $$('.stats,.tabela,.bar-row,.meta,h3', f).forEach((x) => {
+    if (x.closest('form,.nao-imprime,.est-falta')) return;
+    if (x.matches('h3')) l.push([], [x.textContent]);
+    else if (x.matches('.stats')) $$('.stat', x).forEach((s) => l.push([$('span', s).textContent, $('b', s).textContent]));
+    else if (x.matches('.bar-row')) l.push([x.firstElementChild.textContent, x.lastElementChild.textContent]);
+    else if (x.matches('.meta')) l.push([$('strong', x).textContent, $(':scope > b', x).textContent]);
+    else $$('tr', x).forEach((t) => l.push([...t.children].map((c) => c.textContent.trim())));
   });
+  $$('.est-falta li', f).forEach((x, i) => l.push(...(i ? [] : [[]]), ['Falta medir', x.textContent]));
   return '\ufeff' + l.map((x) => x.map(celula).join(';')).join('\r\n');
 }
-const painel = $('[data-panel=est]');
+function baixa() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([planilha()], { type: 'text/csv;charset=utf-8' })); a.download = `se-busca-py-${cod(atual.r).toLowerCase()}-${hojePY()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const painel = $('[data-panel=est]'), achaR = (id) => R.find((r) => String(r.id) === id);
 painel.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.estDias) { dias = Number(b.dataset.estDias); dadosP = null; pinta(); }
-  else if (b.dataset.est) abre(b.dataset.est);
-  else if (b.dataset.estGrupo) abre(b.dataset.estGrupo);
-  else if (b.dataset.estAcao === 'voltar') { const k = aberto; await abre(null); $(`[data-est="${k}"],[data-est-grupo="${k}"]`)?.focus(); }
-  else if (b.dataset.estAcao === 'imprimir') window.print();
-  else if (b.dataset.estAcao === 'planilha') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([planilha()], { type: 'text/csv;charset=utf-8' })); a.download = `se-busca-py-relatorio-${String(aberto).toLowerCase()}.csv`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  } else if (b.dataset.casoApagar) {
+  const acao = b.dataset.estAcao;
+  if (b.dataset.est) mostraCondicoes(achaR(b.dataset.est));
+  else if (b.dataset.preset) { const f = b.form, [a, z] = PRESET[b.dataset.preset][1](hojePY(), opcoes.ini); f.elements.de.value = a < opcoes.ini ? opcoes.ini : a; f.elements.ate.value = z < opcoes.ini ? opcoes.ini : z; marcaPreset(); }
+  else if (acao === 'voltar') mostraCatalogo(String(atual.r.id));
+  else if (acao === 'condicoes') mostraCondicoes(atual.r);
+  else if (acao === 'limpar') { usadas.delete(atual.r.id); mostraCondicoes(atual.r); }
+  else if (acao === 'imprimir') window.print();
+  else if (acao === 'planilha') baixa();
+  else if (b.dataset.casoApagar) {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Toque de novo para apagar'; return; }
     b.disabled = true;
-    try { await adminCasoApagar(Number(b.dataset.casoApagar)); dadosP = null; await pinta(); toast('Caso apagado.'); } catch { b.disabled = false; toast('Não foi possível apagar.'); }
+    try { await adminCasoApagar(Number(b.dataset.casoApagar)); cache.clear(); await gera(atual.r, atual.c); toast('Caso apagado.'); } catch { b.disabled = false; toast('Não foi possível apagar.'); }
   }
 });
-painel.addEventListener('change', (e) => { if (e.target.matches('[data-empresa]')) { empresaSel = e.target.value; pinta(); } });
-painel.addEventListener('input', (e) => { if (e.target.id === 'est-busca') { filtro = e.target.value.trim(); dadosP?.then(pintaLista); } });
+painel.addEventListener('input', (e) => { if (e.target.id === 'est-busca') alvo().innerHTML = catalogo(e.target.value); else if (['de', 'ate'].includes(e.target.name)) marcaPreset(); });
+// Enter na busca abre o relatório do código digitado, ou o único achado.
+painel.addEventListener('keydown', (e) => { if (e.target.id !== 'est-busca' || e.key !== 'Enter') return; const n = norm(e.target.value.trim()), r = R.find((x) => norm(cod(x)) === n || String(x.id).toLowerCase() === n), l = $$('.est-linha', alvo()); if (n && (r || l.length === 1)) mostraCondicoes(r || achaR(l[0].dataset.est)); });
 painel.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target, b = $('button', f); b.disabled = true;
-  try {
-    if (f.matches('[data-caso]')) {
-      const tipo = f.tipo.value, nps = tipo.startsWith('nps');
-      if (nps && f.nota.value === '') { toast('Escreva a nota de 0 a 10.'); f.nota.focus(); return; }
-      if (!nps && !f.relato.value.trim()) { toast('Conte em poucas palavras o que aconteceu.'); f.relato.focus(); return; }
-      await adminCaso(tipo, nps ? Number(f.nota.value) : null, f.relato.value.trim(), f.publicar.checked);
-      toast('Caso anotado.');
-    } else if (f.matches('[data-premissas]')) {
-      const t = structuredClone((await dadosP).textos.premissas);
-      t.itens.forEach((x, i) => ['preco', 'conservador', 'base', 'otimista'].forEach((k) => { const v = f.elements[`${i}-${k}`].value; x[k] = v === '' ? null : Number(v); }));
-      await adminPremissas(t); toast('Premissas salvas.');
-    } else return;
-    dadosP = null; await pinta();
-  } catch { toast('Não foi possível salvar.'); } finally { b.disabled = false; }
+  e.preventDefault(); const f = e.target;
+  if (f.matches('[data-cond]')) {
+    const r = atual.r, c = le(r, f, opcoes); if (!c) return;
+    const b = $('[data-gerar]', f), saida = f.elements.saida.value, guardar = f.elements.guardar?.checked; usadas.set(r.id, c); b.disabled = true; b.textContent = 'Gerando…';
+    try {
+      if (guardar) { await adminPremissas({ ...opcoes.premissas, itens: c.itens }); cache.clear(); }
+      if (await gera(r, c)) { if (guardar) toast('Premissas guardadas.'); if (saida === 'pdf') window.print(); if (saida === 'csv') baixa(); }
+    } catch (err) { console.error(err); b.disabled = false; b.textContent = 'Gerar relatório'; $('.est-erro', f).textContent = 'Não foi possível gerar o relatório. Tente de novo.'; }
+    return;
+  }
+  if (!f.matches('[data-caso]')) return;
+  const b = $('button', f), tipo = f.tipo.value, nps = tipo.startsWith('nps');
+  if (nps && f.nota.value === '') { toast('Escreva a nota de 0 a 10.'); f.nota.focus(); return; }
+  if (!nps && !f.relato.value.trim()) { toast('Conte em poucas palavras o que aconteceu.'); f.relato.focus(); return; }
+  b.disabled = true;
+  try { await adminCaso(tipo, nps ? Number(f.nota.value) : null, f.relato.value.trim(), f.publicar.checked); cache.clear(); await gera(atual.r, atual.c); toast('Caso anotado.'); } catch { toast('Não foi possível salvar.'); } finally { b.disabled = false; }
 });
