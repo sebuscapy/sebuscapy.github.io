@@ -10,7 +10,7 @@ export default {
 "Medir visitas": "Medir visitas",
 "Nos dicen cuántas personas vuelven, desde qué ciudad aproximada entran, cuánto tiempo miran cada página y si el sitio carga rápido. No sabemos quién sos.": "Mostram quantas pessoas voltam, de que cidade aproximada acessam, quanto tempo ficam em cada página e se o site carrega rápido. Não sabemos quem você é.",
 "Aviso de cookies": "Aviso de cookies",
-"¿Podemos usar cookies para recordar tu idioma y tu ciudad y contar cuántas personas vuelven y desde qué ciudad aproximada? Sin publicidad y sin saber quién sos.": "Podemos usar cookies para lembrar seu idioma e sua cidade e contar quantas pessoas voltam e de que cidade aproximada? Sem publicidade e sem saber quem você é.",
+"¿Podemos usar cookies para recordar tu idioma y tu ciudad y contar cuántas personas vuelven y desde qué ciudad aproximada? Sin publicidad y sin saber quién sos.": "Podemos usar cookies para lembrar seu idioma e cidade e contar quantas pessoas voltam e de que cidade aproximada? Sem publicidade e sem saber quem você é.",
 "Más información": "Mais informações",
 "Aceptar": "Aceitar",
 "Solo las necesarias": "Só os necessários",
