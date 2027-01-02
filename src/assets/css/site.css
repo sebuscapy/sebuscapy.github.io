@@ -95,7 +95,7 @@ html[data-lang="es"] [data-only="pt"], html[data-lang="pt"] [data-only="es"]{dis
 a.btn-li,.btn-li{background:#0A66C2;color:#fff}.btn-li:hover{background:#004182;color:#fff}
 .btn-ig{background:#B02A6B;color:#fff}.btn-ig:hover{background:#8C1F54;color:#fff}
 .li-strip{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:16px;padding:16px 18px;border-radius:16px;background:#EAF2FB;border:1px solid #CFE0F4}
-.btn-canal,.btn-canal:hover{color:#fff!important;gap:8px;min-height:44px}.btn-canal-wa{background:#0B7A4B}.btn-canal-wa:hover{background:#075E39;color:#fff}.btn-canal-tg{background:#1B6FA8}.btn-canal-tg:hover{background:#14557F;color:#fff}
+.btn-canal,.btn-canal:hover{color:#fff!important;gap:8px;min-height:44px}.btn-canal-wa{background:#0B7A4B}.btn-canal-wa:hover{background:#075E39;color:#fff}.btn-canal-tg{background:#1B6FA8}.btn-canal-tg:hover{background:#14557F;color:#fff}.btn-canal-ig{background:#B02A6B}.btn-canal-ig:hover{background:#8C1F54;color:#fff}
 .canales-botones{display:flex;flex-wrap:wrap;gap:10px}
 .canales-box{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;margin-top:22px;padding:18px;border-radius:16px;background:#EDF9F2;border:1px solid #BFE6CF}
 .canales-box>span{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.5;color:var(--ink-2)}.canales-box strong{font-size:17px;color:var(--ink)}
