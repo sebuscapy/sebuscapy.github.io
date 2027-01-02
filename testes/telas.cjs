@@ -13,6 +13,7 @@ const titulo = (t) => { secao = t; };
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, ...opts });
     if (secao !== 'Cookies') await ctx.addCookies([{ name: 'sbpy_cookies', value: '2.', url: BASE }]);   // quem já respondeu ao aviso
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
+    await ctx.route(/supabase\.co/, (r) => r.abort());   // nenhum teste chega à base real; quem precisa de resposta imita a sua
     const p = await ctx.newPage();
     p.on('pageerror', (e) => erros.push(`${secao}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|supabase|turnstile|ERR_/.test(m.text())) erros.push(`${secao} console: ${m.text()}`); });
@@ -583,6 +584,83 @@ const med = await paginas();
   for (const [lang, w] of [['es', 320], ['pt', 320], ['es', 390], ['pt', 1280]]) { p = await nova({ viewport: { width: w, height: 740 } }); await p.goto(`${BASE}/?demo&lang=${lang}`); await p.waitForTimeout(400);
     const r = await avisoC().boundingBox(); await p.click('.cookies-aviso [data-cookies]'); const v = await p.locator('.cookies-ventana').boundingBox(); const sw = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     ok(`Aviso cabe em ${w}px (${lang})`, r.x >= 0 && r.x + r.width <= w && r.height < 260 && v.x >= 0 && v.y >= 0 && v.y + v.height <= 740 && sw <= 0, JSON.stringify([r, v, sw])); await p.context().close(); }
+
+  // ---------------- entradas separadas: o mesmo código da base real, com um Supabase de mentira
+  titulo('Entradas separadas'); {
+  const K_EMP = 'sb-zjmtwfiubzjkhaowovwp-auth-token', K_ADM = 'sbpy-equipo-auth-token';
+  // conta: 'empresa' | 'equipe'; aal2: o código do celular já foi digitado nesta sessão
+  const entrada = async (conta, { falha = false, aal2 = false, guardar = {} } = {}) => {
+    const q = await nova(), st = { aal2, pedidos: [] };
+    const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const fator = { id: 'f1', factor_type: 'totp', status: 'verified', created_at: '2027-01-01T00:00:00Z', updated_at: '2027-01-01T00:00:00Z' };
+    const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', email: 'a@b.com', factors: conta === 'equipe' ? [fator] : [] };
+    const sessao = () => { const exp = Math.floor(Date.now() / 1000) + 3600; return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, exp, aal: st.aal2 ? 'aal2' : 'aal1', amr: [] })}.eA`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }; };
+    await q.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile={render:(e,o)=>{setTimeout(()=>o.callback("ok"),0);return 1},reset(){}}' }));
+    await q.route('https://api.pwnedpasswords.com/**', (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await q.route('https://zjmtwfiubzjkhaowovwp.supabase.co/**', (r) => {
+      const u = new URL(r.request().url()), m = r.request().method(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+      if (m === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+      st.pedidos.push(`${m} ${u.pathname}${u.search}`);
+      const j = (x, status = 200) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(x) });
+      const c = u.pathname;
+      if (c.endsWith('/token')) return j(sessao());
+      if (c.endsWith('/challenge')) return j({ id: 'c1', type: 'totp', expires_at: 9e9 });
+      if (c.endsWith('/verify') && m === 'POST') { st.aal2 = true; return j(sessao()); }
+      if (c.endsWith('/auth/v1/user')) return m === 'PUT' && conta === 'equipe' && !st.aal2 ? j({ code: 'insufficient_aal', message: 'AAL2 session is required' }, 401) : j(user);
+      if (c.endsWith('/rpc/my_staff_membership')) return falha ? j({ message: 'erro' }, 500) : j(conta === 'equipe' ? 'superadmin' : null);
+      if (/\/rpc\/(my_role|is_admin)$/.test(c)) return falha ? j({ message: 'erro' }, 500) : j(conta === 'equipe' && st.aal2 ? 'superadmin' : null);
+      if (c.endsWith('/rest/v1/companies') && /owner=eq/.test(u.search)) return j(conta === 'empresa' ? [{ id: 'e1', name: 'Empresa Prueba', status: 'approved' }] : []);
+      return j([]);
+    });
+    st.sessao = sessao;
+    await q.goto(`${BASE}/legal.html`);
+    await q.evaluate((g) => { for (const [k, v] of Object.entries(g)) localStorage.setItem(k, v); }, Object.fromEntries(Object.entries(guardar).map(([k, v]) => [k, v === 'sessao' ? JSON.stringify(sessao()) : v])));
+    st.tem = (k) => q.evaluate((x) => !!localStorage.getItem(x), k);
+    return [q, st];
+  };
+  const entrar = async (q, form) => { await q.waitForTimeout(500); await q.fill(`${form} [name=email]`, 'a@b.com'); await q.fill(`${form} [name=password]`, 'clave1234'); await q.click(`${form} button.btn-dark`); await q.waitForTimeout(1800); };
+  const codigo = async (q) => { await q.fill('#f-mfa [name=code]', '123456'); await q.click('#f-mfa button.btn-dark'); await q.waitForTimeout(1500); };
+  let e, s;
+  [e, s] = await entrada('equipe'); await e.goto(`${BASE}/empresa/ingresar.html`); await entrar(e, '#ingresar');
+  ok('Conta da equipe não entra pela entrada das empresas', /\/empresa\/ingresar\.html/.test(e.url()) && /no es de una empresa|não é de uma empresa/.test(await e.textContent('#msg')) && !(await s.tem(K_EMP)), e.url());
+  ok('O aviso não cita nem leva à administração', !/admin/i.test(await e.textContent('#msg')) && (await e.locator('a[href*="admin"]').count()) === 0);
+  await e.goto(`${BASE}/admin/`); await entrar(e, '#f-login');
+  ok('Entrada da administração pede o código do celular', await e.locator('#mfa').isVisible() && !(await e.locator('#inicio-filas').isVisible()));
+  await codigo(e);
+  ok('Com senha e código, o painel abre', await e.locator('#inicio-filas').isVisible() && await s.tem(K_ADM) && !(await s.tem(K_EMP)));
+  await e.goto(`${BASE}/`); await e.waitForTimeout(600);
+  ok('Com o painel aberto, o site não mostra link para ele', (await e.locator('a[href*="admin"]').count()) === 0 && (await e.locator('a[href$="empresa/ingresar.html"]').count()) > 0);
+  await e.goto(`${BASE}/empresa/panel.html`); await e.waitForTimeout(900);
+  ok('Painel da empresa não usa a sessão da administração', /ingresar\.html/.test(e.url()) && await s.tem(K_ADM));
+  await e.goto(`${BASE}/admin/`); await e.waitForTimeout(1200); await e.click('#sair'); await e.waitForTimeout(900);
+  ok('Sair do painel encerra a sessão e volta ao login dele', /\/admin\//.test(e.url()) && await e.locator('#f-login').isVisible() && !(await s.tem(K_ADM)));
+  await e.click('#b-esqueci'); await e.fill('#f-login [name=email]', 'a@b.com'); await e.waitForTimeout(300); await e.click('#b-esqueci'); await e.waitForTimeout(600);
+  const rec = s.pedidos.find((x) => /\/recover/.test(x)) || '';
+  ok('Esqueci a senha do painel volta para o painel', decodeURIComponent(rec).endsWith('/admin/?nueva=1'), rec);
+  await e.context().close();
+
+  [e, s] = await entrada('equipe'); let t0 = s.sessao();
+  await e.goto(`${BASE}/admin/?nueva=1#access_token=${t0.access_token}&refresh_token=r&expires_in=3600&expires_at=${t0.expires_at}&token_type=bearer&type=recovery`); await e.waitForTimeout(1300);
+  ok('Senha nova do painel pede antes o código do celular', await e.locator('#mfa').isVisible() && !(await e.locator('#nova-senha').isVisible()));
+  await codigo(e); ok('Depois do código, pede a senha nova', await e.locator('#nova-senha').isVisible() && !(await e.locator('#inicio-filas').isVisible()));
+  await e.fill('#f-nova [name=password]', 'OutraSenha99'); await e.click('#f-nova button'); await e.waitForTimeout(1800);
+  ok('Senha nova salva e o painel abre', s.pedidos.some((x) => /^PUT .*\/user/.test(x)) && await e.locator('#inicio-filas').isVisible() && !/nueva/.test(e.url()), e.url());
+  await e.context().close();
+  [e, s] = await entrada('equipe'); await e.goto(`${BASE}/admin/?nueva=1#error=access_denied&error_code=otp_expired`); await e.waitForTimeout(900);
+  ok('Link de senha vencido explica o que fazer', /venceu/.test(await e.textContent('#m-login'))); await e.context().close();
+
+  [e, s] = await entrada('empresa'); await e.goto(`${BASE}/admin/`); await entrar(e, '#f-login');
+  ok('Conta de empresa não entra na administração', /\/admin\//.test(e.url()) && await e.locator('#f-login').isVisible() && /não é da equipe/.test(await e.textContent('#m-login')) && !(await s.tem(K_ADM)), e.url());
+  await e.goto(`${BASE}/empresa/ingresar.html`); await entrar(e, '#ingresar');
+  ok('Conta de empresa entra no painel dela', /empresa\/panel\.html/.test(e.url()) && /Empresa Prueba/.test(await e.textContent('#empresa-nombre')) && (await e.locator('a[href*="admin"]').count()) === 0);
+  await e.goto(`${BASE}/admin/`); await e.waitForTimeout(900);
+  ok('Empresa logada que digita /admin/ só vê o login', await e.locator('#f-login').isVisible() && !(await e.locator('#inicio-filas').isVisible()) && await s.tem(K_EMP)); await e.context().close();
+
+  [e, s] = await entrada('equipe', { falha: true, aal2: true, guardar: { [K_ADM]: 'sessao' } }); await e.goto(`${BASE}/admin/`); await e.waitForTimeout(1500);
+  ok('Falha da base não expulsa quem é da equipe', await s.tem(K_ADM) && /Recarregue/.test(await e.textContent('#contenido'))); await e.context().close();
+  [e, s] = await entrada('equipe', { aal2: true, guardar: { [K_EMP]: 'sessao', 'sebuscapy-admin': '1' } }); await e.goto(`${BASE}/admin/`); await e.waitForTimeout(1500);
+  ok('Quem já estava no painel continua, na sessão separada', await e.locator('#inicio-filas').isVisible() && await s.tem(K_ADM) && !(await s.tem(K_EMP))); await e.context().close();
+  }
 
   await b.close();
   let atual = '';

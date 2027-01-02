@@ -21,11 +21,12 @@ npm run serve                   # abrir http://localhost:8080/?demo=1
 
 ## Hacerse administrador
 
-Después de crear tu usuario (registrándote como empresa o en Supabase > Authentication > Add user),
+Después de crear tu usuario (en Supabase > Authentication > Add user; no como empresa),
 en Supabase > SQL Editor:
 
 ```sql
 insert into admins (user_id) select id from auth.users where email = 'TU-CORREO';
 ```
 
-El panel está en `/admin/`.
+El panel está en `/admin/` y las empresas ingresan por `/empresa/ingresar.html`. Son entradas y sesiones separadas: una cuenta
+del equipo no entra por la de empresas ni al revés. La protección está en la base: `staff_role()` exige el rol y el código del celular.

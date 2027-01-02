@@ -3,15 +3,14 @@
 //                     La base estima ahí mismo la ciudad por la conexión y no anota la dirección IP.
 //   pagina_medir      por página: tiempo a la vista y velocidad, ya convertida en buena, mejorable o mala
 import { CONFIG, DEMO } from './config.js';
-import { leer, poner, permiso } from './cookies.js';
+import { leer, poner, permiso, sesionEquipo } from './cookies.js';
 import { browserCountry } from './timezones.js';
-import { storage } from './lib.js';
 
 const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const FECHA = /^(\d{4}-\d\d-\d\d)\.(\d{4}-\d\d-\d\d)$/;
 const idioma = () => (document.documentElement.dataset.lang === 'pt' ? 'pt' : 'es');
 const aparato = matchMedia('(pointer: coarse)').matches ? 'celular' : 'computadora';
-const medible = () => !DEMO && permiso().visitas && !navigator.webdriver && !/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent) && storage('sebuscapy-admin') !== '1';
+const medible = () => !DEMO && permiso().visitas && !navigator.webdriver && !/bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent) && !sesionEquipo();
 const rpc = (nombre, datos) => fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${nombre}`, { method: 'POST', keepalive: true, headers: { apikey: CONFIG.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
 
 async function registrarVisita(fuente, perfil) {

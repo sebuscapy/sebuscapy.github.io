@@ -1,7 +1,7 @@
 // Painel da equipe (em português)
 import { motivosRetida, motivoRobo } from './admin-motivos.js';
 import './noframe.js';
-import { mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, isAdmin, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
+import { updatePassword, mfaState, mfaEnroll, mfaVerify, adminByRuc, session, signIn, signOut, adminCompanies, adminAutoCompanies, adminAutoCompany, adminDnit, adminSetCompany, adminJobs, adminSetJob, adminAddDaily, adminReports, adminArchiveReports, adminSuspendCompanyOfJob, adminSuspended, adminLiftSuspension, adminAppeals, adminAnswerAppeal, adminTakenDown, adminRestoreJob, myRole, claimInvite, staffMembership, adminAccounts, adminReset2fa, adminConfirmEmail, adminBlock, adminDeleteAccount, adminSendReset, staffList, staffSet, staffRemove, staffSignUp, resetPassword, myEmailNotices, setMyEmailNotices, adminTakedowns, adminTakedownRestore, adminTakedownClose, adminBlocks, adminBlockAdd, adminBlockDelete, adminRobo, adminRoboRegra, adminContatos, adminContatoStatus, adminDuvidaResolvida, adminDuvidaOrientar, adminChatIA, adminChatIARevisar, adminChatIAAtivar, adminNewsletter } from './api.js';
 import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
@@ -10,7 +10,7 @@ import { loadEstrategicos } from './admin-estrategicos.js';
 import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
-import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
+import { $, $$, esc, toast, isSuspended } from './lib.js';
 import { mantenerSesion } from './cookies.js';
 import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
@@ -228,6 +228,10 @@ $$('[data-mfa-ativar]').forEach((b) => b.addEventListener('click', async () => {
 
 $('#turnstile').textContent = CONFIG.TURNSTILE_SITE_KEY ? 'Ligada no cadastro, no login das empresas e neste painel.' : 'Ainda não configurada (falta a chave do Cloudflare Turnstile).';
 
+// O link do e-mail de senha nova chega com ?nueva=1. Com o código do celular ativo, a senha só muda depois do código.
+const q = new URLSearchParams(location.search), chegada = location.hash;
+const novaSenha = q.has('nueva') || /type=recovery/.test(chegada);
+
 if (!(await session())) {
   $('#sair').hidden = true;
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
@@ -244,6 +248,8 @@ if (!(await session())) {
     if (falhou) captcha.reset();
     return true;
   };
+  if (q.get('conta') === 'outra') erro('Esta conta não é da equipe do site.');
+  else if (novaSenha || /error_code=/.test(chegada)) erro('O link venceu ou já foi usado. Digite o seu e-mail e toque em “Esqueci a senha” para receber outro.');
   let convite = false;
   $('#b-convite').addEventListener('click', () => {
     convite = !convite;
@@ -258,7 +264,7 @@ if (!(await session())) {
     const email = f.email.value.trim();
     if (!f.email.checkValidity() || !email) { erro('Digite o seu e-mail no campo acima e toque de novo em “Esqueci a senha”.'); f.email.focus(); return; }
     if (semCaptcha()) return;
-    try { await resetPassword(email, captcha.token()); ok('Se o e-mail tiver conta, chega um link para escolher uma senha nova. Olhe também o spam.'); }
+    try { await resetPassword(email, captcha.token(), 'admin/'); ok('Se o e-mail tiver conta, chega um link para escolher uma senha nova. Olhe também o spam.'); }
     catch (err) { erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'Não foi possível enviar agora. Tente de novo em alguns minutos.'); }
     captcha.reset();
   });
@@ -285,10 +291,25 @@ if (!(await session())) {
 } else if ((await mfaState()).askCode) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   showMfa();
+} else if (novaSenha) {
+  $('#contenido').closest('.app').classList.add('com-sessao');
+  $$('[data-panel]').forEach((p) => { p.hidden = true; });
+  $('#nova-senha').hidden = false;
+  $('#f-nova').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const senha = e.target.password.value, btn = e.target.querySelector('button');
+    const erro = (msg) => { btn.disabled = false; $('#m-nova').innerHTML = `<div class="alert alert-err">${msg}</div>`; };
+    if (senha.length < 8 || !/[A-Za-zÀ-ÿ]/.test(senha) || !/[0-9]/.test(senha)) { erro('Use 8 caracteres ou mais, com letras e números.'); return; }
+    btn.disabled = true;
+    if (await vazada(senha)) { erro('Essa senha já apareceu em vazamentos de outros sites e é fácil de adivinhar. Escolha outra.'); return; }
+    try { await updatePassword(senha); location.replace('./'); }
+    catch (err) { erro(err?.code === 'same_password' ? 'Essa já é a sua senha atual. Escolha outra ou volte ao início do painel.' : 'Não foi possível salvar. Peça outro link em “Esqueci a senha” e tente de novo.'); }
+  });
 } else if (!(papel = (await claimInvite().catch(() => null), await myRole()))) {
   $('#contenido').closest('.app').classList.add('com-sessao');
   $$('[data-panel]').forEach((p) => { p.hidden = true; });
-  if (await staffMembership().catch(() => null)) {
+  let daEquipe; try { daEquipe = await staffMembership(); } catch { daEquipe = undefined; }
+  if (daEquipe) {
     // Da equipe, mas sem o código do celular: é obrigatório antes de usar o painel.
     try {
       novoFator = await mfaEnroll();
@@ -299,8 +320,10 @@ if (!(await session())) {
       $('#mfa-voltar').replaceWith(sair);
       sair.addEventListener('click', async () => { sair.disabled = true; await signOut(); location.reload(); });
     } catch (err) { $('#contenido').insertAdjacentHTML('afterbegin', `<div class="alert alert-err">Não foi possível iniciar a ativação do código: ${esc(err.message || 'erro')}. Recarregue a página.</div>`); }
+  } else if (daEquipe === undefined) {
+    $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Não foi possível conferir a sua conta agora. Recarregue a página.</div>');
   } else {
-    $('#contenido').insertAdjacentHTML('afterbegin', '<div class="alert alert-err">Esta conta não é da equipe do site.</div>');
+    await signOut(); location.replace('./?conta=outra'); // conta de empresa: sai daqui, sem ser levada ao painel dela
   }
 } else {
   $('#contenido').closest('.app').classList.remove('sem-acesso');
@@ -308,7 +331,6 @@ if (!(await session())) {
   $('#papel').hidden = false;
   $('#papel').textContent = `Você entrou como ${PAPEL[papel] || papel}`;
   $$('[data-tab][data-so=gestor]').forEach((b) => { b.hidden = !gestor(); });
-  storage('sebuscapy-admin', '1');
   const { hasFactor } = await mfaState();
   $('#mfa-aviso').hidden = hasFactor;
   $('#mfa-estado').textContent = hasFactor ? 'Ativo: além da senha, o painel pede o código do celular.' : 'Desativado: só a senha protege o painel.';
@@ -395,7 +417,7 @@ document.addEventListener('click', async (e) => {
     else if (acao === 'confirmar') { await adminConfirmEmail(a.user_id); toast('E-mail confirmado'); }
     else if (acao === 'senha') {
       if (captchaContas.missing()) { b.disabled = false; toast(captchaContas.failed() ? 'A verificação de segurança falhou. Recarregue a página.' : 'Aguarde a verificação de segurança e toque de novo.'); return; }
-      await adminSendReset(a.email, captchaContas.token()); captchaContas.reset();
+      await adminSendReset(a.email, captchaContas.token(), !!a.staff_role); captchaContas.reset();
       toast('Link enviado para ' + a.email + '. Ele vale por 1 hora.');
     }
     else if (acao === 'bloquear' || acao === 'desbloquear') { await adminBlock(a.user_id, acao === 'bloquear'); toast(acao === 'bloquear' ? 'Conta bloqueada: não consegue mais entrar' : 'Conta desbloqueada'); }

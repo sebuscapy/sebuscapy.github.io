@@ -1,5 +1,6 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
 import { boot, loggedIn } from './app.js';
+import { sesionEquipo } from './cookies.js';
 import { recordarPreferencias } from './cookies.js';
 import { listJobs, counts, registrarBusca } from './api.js';
 import { jobCard, AREAS, SIN_CIUDAD, cityLabel, companyLabel, jobPlace } from './job-view.js';
@@ -127,7 +128,7 @@ function anotarBusca(total) {
   clearTimeout(espera);
   const ciudad = state.cities.length === 1 ? state.cities[0] : '', clave = `${state.q.toLowerCase()}|${ciudad}`;
   // Con otros filtros puestos, «sin resultados» no dice que falten vacancias de esa búsqueda.
-  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.jornada.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn()) return;
+  if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.jornada.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn() || sesionEquipo()) return;
   espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total); }, 1500);
 }
 let last = [];

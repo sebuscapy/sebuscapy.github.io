@@ -269,7 +269,7 @@ export default {
 "Muy buscadas:": "Mais buscadas:",
 "Mínimo 8 caracteres.": "Mínimo 8 caracteres.",
 "Mi panel": "Meu painel",
-"Panel de administración": "Painel de administração",
+"Esta cuenta no es de una empresa. Ingresá con el correo de tu empresa o creá una cuenta.": "Esta conta não é de uma empresa. Entre com o e-mail da sua empresa ou crie uma conta.",
 "Mínimo 8 caracteres, con letras y números.": "Mínimo 8 caracteres, com letras e números.",
 "Nada de cobros a candidatos: postulación, entrevista, cursos, uniformes ni «inversión inicial».": "Nada de cobranças aos candidatos: candidatura, entrevista, cursos, uniformes nem «investimento inicial».",
 "Ninguna ciudad coincide. Revisá cómo se escribe.": "Nenhuma cidade encontrada. Confira como se escreve.",
