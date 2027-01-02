@@ -15,6 +15,7 @@ import { mantenerSesion, LLAVE_SESION } from './cookies.js';
 import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
 import { iniciarApp } from './admin-app.js';
+import { loadCanal } from './admin-canal.js';
 import { acompanhaBusca, aoTerminarBusca, doProfessor, erroClaro, informeErros, nomeFonte } from './admin-robo.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
@@ -44,6 +45,7 @@ function tab(name, { historico = true } = {}) {
   if (name === 'est') loadEstrategicos();
   if (name === 'li') loadLinkedin();
   if (name === 'links') loadLinks();
+  if (name === 'canal') loadCanal();
   $('#menu-aba').textContent = $(`[data-tab=${name}]`).firstChild.textContent.trim();
   menu(false);
   if (name === 'contas') loadContas();

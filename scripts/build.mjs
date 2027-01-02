@@ -28,6 +28,9 @@ const P = { head: await partial('head.html'), header: await partial('header.html
 // Empresas que reciben currículums sin publicar vacancias (enviar-curriculum.html)
 const CV = revisar(JSON.parse(await readFile(join(ROOT, 'data/empresas-curriculum.json'), 'utf8')));
 
+// Canal de WhatsApp: solo un enlace oficial; vacío = sin botón.
+const CANAL = ((await readFile(join(SRC, 'assets/js/config.js'), 'utf8')).match(/WHATSAPP_CANAL:\s*'(https:\/\/(?:www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]+)'/) || [])[1] || '';
+
 function fill(html, root) {
   return html
     .replaceAll('{{cv_total}}', CV.length).replace('{{cv_rubros}}', () => rubroChips(CV)).replace('{{cv_lista}}', () => curriculumCards(CV))
@@ -35,6 +38,7 @@ function fill(html, root) {
     .replaceAll('<!--#flower-->', P.flower).replaceAll('<!--#rosette-->', P.rosette)
     .replaceAll('href="{{root}}"', `href="${root || './'}"`) // un href vacío solo recarga la página actual
     .replaceAll('{{root}}', root).replaceAll('{{site}}', SITE)
+    .replaceAll('{{canal_whatsapp}}', CANAL ? `<a class="btn btn-sm" href="${CANAL}" target="_blank" rel="noopener" style="align-self:flex-start;background:#0B7A4B;color:#fff" data-i18n>Seguinos en WhatsApp</a>` : '')
     .replaceAll('{{year}}', new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'America/Asuncion' }).format(new Date()));
 }
 

@@ -567,6 +567,17 @@ export async function adminLinkedin() {
   const c = await sb();
   return must(await c.rpc('admin_linkedin'));
 }
+let demoCanal = [];
+export async function adminCanal() {
+  if (DEMO) return { ultimo: demoCanal.length ? new Date().toISOString() : null, vagas: DEMO_JOBS.filter((j) => !demoCanal.includes(j.id)) };
+  const c = await sb();
+  return must(await c.rpc('admin_canal'));
+}
+export async function adminCanalPublicado(ids) {
+  if (DEMO) { demoCanal = [...demoCanal, ...ids]; return 'ok'; }
+  const c = await sb();
+  return must(await c.rpc('admin_canal_publicado', { p_vagas: ids }));
+}
 // O registro dos posts sai do repositório e vai junto com o site (scripts/build.mjs).
 export async function linkedinPosts() {
   if (DEMO) return [{ em: new Date().toISOString(), slugs: [DEMO_JOBS[0].slug] }, { em: new Date(Date.now() - 86400000).toISOString(), resumo: 'x', slugs: [DEMO_JOBS[1].slug, DEMO_JOBS[2].slug] }];

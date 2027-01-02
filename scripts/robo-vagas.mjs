@@ -511,6 +511,9 @@ for (const x of inserir) {
 for (const s of avance.sitios) s.pub = (ENSAIO ? resumo[s.id]?.cargaria : resumo[s.id]?.cargadas) || 0;
 await avisa({ fase: 'textos', publicadas: cargadas - revision, revisao: revision, publicado_em: new Date().toISOString() });
 if (REAL) await avisarEquipe(q, avisoResultado({ publicadas: cargadas - revision, revisao: revision, sitios: avance.sitios, erros: erros.length }));
+// Canal de WhatsApp: cuando exista el enlace, avisa que hay un resumen listo para pegar (si no salió otro en las últimas 6 horas).
+if (REAL && cargadas > revision && /WHATSAPP_CANAL:\s*'https/.test(await readFile(new URL('../src/assets/js/config.js', import.meta.url), 'utf8'))
+  && !(await q(`select 1 from canal_posts where em > now() - interval '6 hours' limit 1`).catch(() => [1])).length) await avisarEquipe(q, { titulo: 'Resumo pronto para o canal', texto: 'Toque para copiar e colar no WhatsApp.', aba: 'canal', grupo: 'canal' });
 if (!ENSAIO) await q(`update robo_execucoes set resumo = $2 where id = $1`, [exec, JSON.stringify(resumo)]);   // el panel ya puede decir cuántas entraron
 
 // ---------------------------------------------------------------- resumen de cada vacancia

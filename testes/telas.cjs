@@ -488,6 +488,16 @@ const titulo = (t) => { secao = t; };
   ok('Orientar uma pergunta do chat', /orientação recebida/.test(await p.locator('#duvidas').textContent()) && (await p.locator('[data-dv-form]').count()) === 0);
   await p.context().close();
 
+  titulo('Canal do WhatsApp');
+  p = await nova({ viewport: { width: 390, height: 844 } }); await p.goto(`${BASE}/admin/?demo#canal`); await p.waitForTimeout(1500);
+  const texCanal = () => p.locator('#canal-texto').inputValue(), t1 = await texCanal();
+  ok('Texto pronto, com links que dizem de onde veio a visita', /utm_source=whatsapp/.test(t1) && /Nunca pagues/.test(t1));
+  ok('Cabe na tela do celular', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.click('[data-canal=copiar]'); ok('Copia o texto', (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '') === t1);
+  await p.locator('[data-canal-fora]').first().click(); ok('Trocar tira a vaga do texto', (await texCanal()) !== t1);
+  await p.click('[data-canal=feito]'); await p.waitForTimeout(500);
+  ok('Marcar como publicado não repete as vagas', /Último post marcado/.test(await p.textContent('#canal-corpo')) && (!(await p.locator('#canal-texto').count()) || (await texCanal()) !== t1));
+  await p.context().close();
   titulo('Painel no celular');
   p = await nova({ ...devices['iPhone 13'] });
   await p.goto(`${BASE}/admin/?demo&papel=superadmin`); await p.waitForTimeout(1500);
