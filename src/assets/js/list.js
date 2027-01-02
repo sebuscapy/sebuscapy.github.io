@@ -129,7 +129,7 @@ function anotarBusca(total) {
   const ciudad = state.cities.length === 1 ? state.cities[0] : '', clave = `${state.q.toLowerCase()}|${ciudad}`;
   // Con otros filtros puestos, «sin resultados» no dice que falten vacancias de esa búsqueda.
   if ((!state.q && !ciudad) || state.areas.length || state.modality.length || state.docs.length || state.jornada.length || state.pt || state.dias || state.empresa || state.cities.length > 1 || anotadas.has(clave) || loggedIn() || sesionEquipo()) return;
-  espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total); }, 1500);
+  espera = setTimeout(() => { anotadas.add(clave); registrarBusca(state.q, ciudad, total, document.documentElement.dataset.lang === 'pt' ? 'pt' : 'es'); }, 1500);
 }
 let last = [];
 // Cada vacancia con «Guardar» y «No me interesa». Las ocultas no se muestran, pero se avisa cuántas son.

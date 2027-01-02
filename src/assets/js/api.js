@@ -575,9 +575,9 @@ export async function linkedinPosts() {
   return r.json();
 }
 // Qué se busca en la lista de vacancias: solo el texto, la ciudad y si hubo resultados. Nada de la persona.
-export async function registrarBusca(termo, cidade, total) {
+export async function registrarBusca(termo, cidade, total, idioma) {
   if (DEMO || navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
-  try { const c = await sb(); await c.rpc('registrar_busca', { p_termo: termo, p_cidade: cidade, p_total: total }); } catch { /* nunca rompe la página */ }
+  try { const c = await sb(); await c.rpc('registrar_busca', { p_termo: termo, p_cidade: cidade, p_total: total, p_idioma: idioma }); } catch { /* nunca rompe la página */ }
 }
 export async function siteCountries() {
   if (DEMO) return demoStats().countries.map(({ country, views }) => ({ country, views }));
@@ -590,6 +590,16 @@ export async function adminEstrategico(de, ate) {   // sem datas: desde a primei
   const c = await sb(), f = { p_de: de || null, p_ate: ate || null };
   const [r, ciudades] = await Promise.all([c.rpc('admin_estrategico', { p_dias: 0, ...f }), c.rpc('admin_ciudades', f)]);
   return { ...must(r), ciudades: ciudades.error ? null : ciudades.data };   // sin la parte de ciudades, los demás informes salen igual
+}
+// Camada de dados dos relatórios (reports/metrics): período pedido, período anterior, fotos, limiares e textos.
+let demoTextos = {};
+export async function adminMedidas(de, ate) {
+  if (DEMO) return { ...structuredClone(globalThis.demoMedidas || (await import('./demo-estrategico.js')).demoMedidas(de, ate)), textos: structuredClone(demoTextos) };
+  const c = await sb(); return must(await c.rpc('admin_relatorio_medidas', { p_de: de, p_ate: ate }));
+}
+export async function adminRelatorioTexto(chave, dados) {   // dados null: volta ao modelo em branco
+  if (DEMO) { if (dados) demoTextos[chave] = { dados, em: new Date().toISOString() }; else delete demoTextos[chave]; return; }
+  const c = await sb(); must(await c.rpc('admin_relatorio_texto', { p_chave: chave, p_dados: dados }));
 }
 const demoCasos = []; let demoPremissas = null;
 export async function adminPremissas(dados) { if (DEMO) { demoPremissas = dados; return; } const c = await sb(); must(await c.rpc('admin_relatorio_premissas', { p_dados: dados })); }

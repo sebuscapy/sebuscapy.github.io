@@ -34,5 +34,6 @@ jobs:
       - run: testes/banco/montar.sh
       - run: node testes/busca.mjs
       - run: node testes/cv.mjs
+      - run: node testes/relatorios.mjs
       - run: node testes/cv-ia.mjs
       - run: node testes/banco/cenarios.mjs

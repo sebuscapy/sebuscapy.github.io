@@ -1,0 +1,13 @@
+{
+  "versao": 1,
+  "nota": "Só o formato. As fotos ficam na tabela relatorio_snapshots: semanal na segunda-feira, mensal no dia 1. Uma foto nunca é trocada.",
+  "tipo": "semanal | mensal",
+  "de": "AAAA-MM-DD",
+  "ate": "AAAA-MM-DD",
+  "dados": {
+    "versao": 1,
+    "movimento": "o que aconteceu no período (função relatorio_movimento); dá para recalcular",
+    "situacao": "como o portal estava no dia da foto (função relatorio_situacao); não dá para recalcular",
+    "tecnica": { "dia": "AAAA-MM-DD", "resumo": "notas da medição técnica daquele dia" }
+  }
+}

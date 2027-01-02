@@ -409,6 +409,16 @@ const titulo = (t) => { secao = t; };
     const t = await geraEst(), m = t.match(/.{0,30}(undefined|NaN|\[object|Infinity|Não foi possível montar).{0,20}/); if (m) ruins.push(`${id}: ${m[0]}`);
     if (!/Gerado em/.test(t)) ruins.push(`${id}: sem capa`); await listaEst();
   }
+  await p.locator('#est-dados summary').click(); await p.waitForSelector('[data-limiares]');
+  const dadosEst = () => p.locator('#est-dados-corpo').innerText();
+  ok('Dados e limiares mostra histórico, textos e limiares', /Histórico[\s\S]*Textos da equipe[\s\S]*em branco[\s\S]*Limiares/.test(await dadosEst()) && (await p.locator('#est-dados-corpo tbody tr').count()) === 1);
+  await p.fill('[name="conversao.acao"]', '40'); await p.click('[data-limiares] .btn-dark'); ok('Limiar trocado não é guardado', /tem de ser menor/.test(await p.locator('[data-limiares] .est-erro').innerText()));
+  await p.fill('[name="conversao.acao"]', '12'); await p.click('[data-limiares] .btn-dark'); await p.waitForFunction(() => /Ajustado pela equipe/.test(document.querySelector('#est-dados-corpo').innerText)); ok('Limiar guardado fica marcado como ajustado', (await p.inputValue('[name="conversao.acao"]')) === '12');
+  const [modeloB] = await Promise.all([p.waitForEvent('download'), p.click('[data-texto=riscos] [data-baixar]')]), mBranco = JSON.parse(require('fs').readFileSync(await modeloB.path(), 'utf8')); ok('O modelo baixado vem em branco', mBranco.itens[0].risco === '');
+  const mandaT = (d) => p.setInputFiles('[data-texto=riscos] input[type=file]', { name: 'r.json', mimeType: 'application/json', buffer: Buffer.from(typeof d === 'string' ? d : JSON.stringify(d)) });
+  await mandaT('{'); await p.waitForFunction(() => /não é um JSON/.test(document.querySelector('[data-erro=texto]')?.innerText)); await mandaT({ ...mBranco, extra: 1 }); await p.waitForFunction(() => /extra/.test(document.querySelector('[data-erro=texto]')?.innerText)); ok('Arquivo errado não troca o texto', /em branco/.test(await p.locator('[data-texto=riscos]').innerText()));
+  await mandaT({ itens: [{ risco: 'Teste', chance: 'Alta', impacto: 'Alto', plano: 'Plano', fontes: ['x'] }], plano10: ['a'] }); await p.waitForFunction(() => /100% preenchido/.test(document.querySelector('[data-texto=riscos]')?.innerText)); ok('Arquivo certo é guardado', true);
+  await p.locator('#est-dados summary').click();
   ok('Os 55 relatórios pedem condições e são gerados sem buraco', !ruins.length, ruins.join(' | '));
   for (const [id, re] of [['4', /De que cidade vêm os acessos[\s\S]*Ciudad del Este[\s\S]*aproximada/], ['5', /Foz do Iguaçu/], ['21', /De que cidade/], ['28', /Visitas feitas de lá/i]]) { await abreEst(id); const t = await geraEst(); ok(`Relatório ${id}: cidade aproximada com a fonte`, re.test(t) && (await p.locator('.est-folha a[href="https://db-ip.com"]').count()) === 1); await listaEst(); }
   await p.fill('#est-busca', 'golpes'); ok('Procurar pelo nome filtra', (await p.locator('.est-linha:visible').count()) === 1);

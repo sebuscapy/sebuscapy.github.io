@@ -5,6 +5,7 @@ import { loadCities } from './cities.js';
 import { num, pct, soma, barras, tabela as tabelaBase, ficha, celula, dataBR, ORIGEM, COR, METAS, nomePagina } from './admin-resultados.js';
 import { $, $$, esc, toast } from './lib.js';
 import PT from './pt.js';
+import { iniciaDados, fechaDados } from './admin-relatorios-dados.js';
 
 // As listas longas seguem a condição «Linhas por tabela».
 let LINHAS = null;
@@ -492,11 +493,11 @@ function catalogo(q = '') {
   return `<div class="card est-grupo">${GRUPOS.map(([k, nome]) => { const l = R.filter((r) => r.g === k); return `<details data-grupo="${k}"><summary><strong>${esc(nome)}</strong><span class="muted">${l.length} relatórios</span></summary>${l.map(linha).join('')}</details>`; }).join('')}</div>`;
 }
 function mostraCatalogo(foco) {
-  ++pedido; $('#est-lista').hidden = false; $('#est-acoes').hidden = true; alvo().innerHTML = catalogo($('#est-busca').value);
+  ++pedido; $('#est-lista').hidden = false; $('#est-dados').hidden = false; $('#est-acoes').hidden = true; alvo().innerHTML = catalogo($('#est-busca').value);
   if (foco) { const b = $(`[data-est="${foco}"]`, alvo()); if (b) { b.closest('details')?.setAttribute('open', ''); b.focus(); } }
 }
 async function mostraCondicoes(r) {
-  const meu = ++pedido; atual = { r }; $('#est-busca').value = ''; $('#est-lista').hidden = true; $('#est-acoes').hidden = true;
+  const meu = ++pedido; atual = { r }; $('#est-busca').value = ''; $('#est-lista').hidden = true; $('#est-dados').hidden = true; fechaDados(); $('#est-acoes').hidden = true;
   alvo().innerHTML = '<p class="muted" role="status">Abrindo as condições…</p>';
   try {
     const b = await base(); if (meu !== pedido) return;
@@ -522,7 +523,8 @@ async function gera(r, c) {
 }
 const S = { ok: ['Medido', 'tag-ok'], parcial: ['Em parte', 'tag-warn'], falta: ['Falta medir', ''] };
 const selo = (s) => `<span class="tag ${S[s][1]}">${S[s][0]}</span>`;
-export function loadEstrategicos() { cache.clear(); $('#est-busca').value = ''; mostraCatalogo(); }
+iniciaDados(() => cache.clear());
+export function loadEstrategicos() { cache.clear(); fechaDados(); $('#est-busca').value = ''; mostraCatalogo(); }
 
 // Planilha com os números e tabelas do relatório gerado.
 function planilha() {

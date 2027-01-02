@@ -1,0 +1,23 @@
+{
+  "versao": 1,
+  "nota": "Valores de partida. Os valores em uso ficam na base e são editados no painel, em «Dados e limiares». Nunca escrever metas do negócio aqui: o repositório é público.",
+  "limiares": {
+    "amostra_min": { "rotulo": "Registros mínimos para concluir", "unidade": "registros", "valor": 10, "min": 1, "max": 1000, "origem": "regra do projeto" },
+    "historico_min": { "rotulo": "Dias mínimos de histórico", "unidade": "dias", "valor": 30, "min": 7, "max": 366, "origem": "regra do projeto" },
+    "leituras_min": { "rotulo": "Leituras mínimas para julgar a conversão", "unidade": "leituras", "valor": 30, "min": 10, "max": 10000, "origem": "valor de partida" },
+    "conversao": { "rotulo": "Cliques a cada 100 leituras", "unidade": "%", "sentido": "maior", "atencao": 25, "acao": 10, "min": 0, "max": 100, "origem": "valor de partida" },
+    "fadiga_dias": { "rotulo": "Dias no ar para procurar fadiga", "unidade": "dias", "valor": 7, "min": 2, "max": 60, "origem": "regra do projeto" },
+    "fadiga_queda": { "rotulo": "Queda de cliques que indica fadiga", "unidade": "%", "valor": 40, "min": 5, "max": 100, "origem": "valor de partida" },
+    "crescimento": { "rotulo": "Crescimento que indica setor em alta", "unidade": "%", "valor": 30, "min": 5, "max": 1000, "origem": "valor de partida" },
+    "buscas_pt": { "rotulo": "Parte das buscas feitas em português", "unidade": "%", "valor": 20, "min": 1, "max": 100, "origem": "valor de partida" },
+    "salario": { "rotulo": "Vagas com salário informado", "unidade": "%", "sentido": "maior", "atencao": 30, "acao": 10, "min": 0, "max": 100, "origem": "valor de partida" },
+    "links_abertos": { "rotulo": "Anúncios conferidos que seguem abertos", "unidade": "%", "sentido": "maior", "atencao": 98, "acao": 90, "min": 0, "max": 100, "origem": "valor de partida" },
+    "bloqueios_alta": { "rotulo": "Aumento de bloqueios que pede aviso", "unidade": "%", "valor": 30, "min": 5, "max": 1000, "origem": "valor de partida" },
+    "sla_horas": { "rotulo": "Horas até publicar a vaga de uma empresa", "unidade": "horas", "sentido": "menor", "atencao": 24, "acao": 48, "min": 1, "max": 720, "origem": "valor de partida" },
+    "meta": { "rotulo": "Parte da meta do painel alcançada", "unidade": "%", "sentido": "maior", "atencao": 80, "acao": 50, "min": 0, "max": 100, "origem": "valor de partida" },
+    "lighthouse": { "rotulo": "Notas do Lighthouse", "unidade": "pontos", "sentido": "maior", "atencao": 90, "acao": 50, "min": 0, "max": 100, "origem": "faixas do Google" },
+    "lcp": { "rotulo": "Tempo até o conteúdo principal", "unidade": "ms", "sentido": "menor", "atencao": 2500, "acao": 4000, "min": 100, "max": 30000, "origem": "faixas do Google" },
+    "cls": { "rotulo": "Mudança de posição da página", "unidade": "", "sentido": "menor", "atencao": 0.1, "acao": 0.25, "min": 0, "max": 5, "origem": "faixas do Google" },
+    "links_quebrados": { "rotulo": "Links quebrados no site", "unidade": "links", "sentido": "menor", "atencao": 0, "acao": 5, "min": 0, "max": 1000, "origem": "valor de partida" }
+  }
+}

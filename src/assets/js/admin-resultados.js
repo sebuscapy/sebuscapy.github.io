@@ -16,7 +16,8 @@ export const pct = (a, b) => (b ? `${(a / b * 100).toLocaleString('pt-BR', { max
 export const soma = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
 // A série vem como «2027-01-01»: sem passar por Date, para o dia não mudar com o fuso do aparelho.
 const diaBR = (d) => d.slice(0, 10).split('-').slice(1).reverse().join('/');
-export const dataBR = (d) => new Date(d).toLocaleDateString('pt-BR');
+// Só a data (AAAA-MM-DD) é meia-noite em Londres: no Paraguai viraria o dia anterior.
+export const dataBR = (d) => new Date(/^\d{4}-\d\d-\d\d$/.test(d) ? `${d}T12:00:00` : d).toLocaleDateString('pt-BR');
 const plural = (n, um, varios) => `${num(n)} ${n === 1 ? um : varios}`;
 
 // ---------- dados (um pedido por período; «Atualizar» pede de novo) ----------

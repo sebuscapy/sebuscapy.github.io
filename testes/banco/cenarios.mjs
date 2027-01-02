@@ -958,6 +958,37 @@ titulo('Cookies: medição com permissão');
   ok('O chat explica os cookies', (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('Elegir cookies') && (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('ciudad aproximada'));
 }
 
+titulo('Relatórios: períodos, fotos, limiares e textos');
+{
+  const med = (p, a, b) => como(p, `select admin_relatorio_medidas(${a}, ${b}) r`), HJ = "(now() at time zone 'America/Asuncion')::date", D = (n) => `${HJ} - ${n}`;
+  for (const f of [`admin_relatorio_medidas(${HJ}, ${HJ})`, "admin_relatorio_texto('riscos', '{}')", `relatorio_movimento(${HJ}, ${HJ})`, 'relatorio_situacao()', "agendador.relatorio_fotografar('semanal')"]) ok(`Visitante e empresa não usam ${f.split('(')[0]}`, !!(await como(anon, `select ${f}`)).erro && !!(await como(a, `select ${f}`)).erro);
+  ok('Ninguém lê as fotos direto', !!(await como(anon, 'select * from relatorio_snapshots')).erro && !!(await como(SUPER, 'select * from relatorio_snapshots')).erro);
+  await c.query('begin');
+  await c.query('alter table events disable trigger user'); await c.query('delete from events'); await c.query('delete from buscas'); await c.query('delete from medicoes');
+  const quando = async (sql, x = []) => { await c.query('alter table jobs disable trigger user'); await c.query(sql, x); await c.query('alter table jobs enable trigger user'); };   // a data de publicação é posta pela base
+  const jb = async (fonte, dia, area) => { const id = (await c.query(`insert into jobs (source, source_name, source_url, title, area, city, modality, description, documents, status, expires_at, apply_url, ingest) values ('daily', $1, 'https://x.test/1', 'Vaga de teste do histórico', $2, 'Luque', 'presencial', 'Descripción suficientemente larga para la prueba de los informes.', 'no_especifica', 'published', now() + interval '5 days', 'https://x.test/1', 'robo') returning id`, [fonte, area])).rows[0].id; await quando('update jobs set published_at = now() - make_interval(days => $2) where id = $1', [id, dia]); return id; };
+  await quando("update jobs set published_at = published_at - interval '200 days' where published_at is not null");
+  await jb('Velha', 30, 'Ventas'); const j1 = await jb('Velha', 9, 'Ventas'), j2 = await jb('Velha', 2, 'Ventas'); await jb('Nova', 2, 'Ventas'); await jb('Nova', 1, 'Ventas');
+  const ev = (k, job, dia, pais, n) => c.query(`insert into events (kind, page, source, job_id, country, created_at) select $1::event_kind, '/', 'directo', $2, $3, now() - make_interval(days => $4) from generate_series(1, $5)`, [k, job, pais, dia, n]);
+  await ev('view', null, 20, 'PY', 1); await ev('view', null, 2, 'PY', 6); await ev('view', null, 2, 'US', 50); await ev('view', null, 9, 'PY', 3);
+  await ev('job_view', j2, 2, 'PY', 4); await ev('job_view', j2, 2, 'US', 9); await ev('apply', j2, 2, 'PY', 1); await ev('job_view', j1, 9, 'PY', 2);
+  const le = async (a1, b1) => (await c.query(`select relatorio_movimento(${a1}, ${b1}, ${D(13)}) r`)).rows[0].r, m1 = await le(D(6), HJ), m0 = await le(D(13), D(7));
+  ok('Movimento separa os períodos e deixa os EUA fora', m1.visitas === 6 && m0.visitas === 3 && m1.leituras === 4 && m1.cliques === 1 && m0.leituras === 2, JSON.stringify([m1.visitas, m0.visitas, m1.leituras]));
+  ok('Fonte nova não conta como mercado aquecido', m1.vagas === 3 && m1.vagas_comparaveis === 1 && m0.vagas_comparaveis === 1 && m1.areas.find((x) => x.nome === 'Ventas').comparaveis === 1, JSON.stringify(m1.areas));
+  ok('Cada vaga traz só o seu movimento', m1.por_vaga.length === 1 && m1.por_vaga[0].v === 4 && m1.por_vaga[0].c === 1);
+  await c.query("select agendador.relatorio_fotografar('semanal')"); await c.query("select agendador.relatorio_fotografar('semanal')"); await c.query("select agendador.relatorio_fotografar('mensal')");
+  const ft = (await c.query('select tipo, de::text, ate::text, dados, extract(isodow from ate)::int d from relatorio_snapshots')).rows, sem = ft.find((x) => x.tipo === 'semanal'), idade = (await c.query(`select ${HJ} - (date_trunc('week', ${HJ})::date - 1) n`)).rows[0].n;
+  ok('Foto semanal: domingo, uma só, e nunca atrasada mais de 3 dias', idade > 3 ? !sem : ft.filter((x) => x.tipo === 'semanal').length === 1 && sem.d === 7 && sem.dados.situacao.vagas_no_ar >= 0 && !sem.dados.movimento.por_vaga, JSON.stringify([idade, ft.map((x) => [x.tipo, x.ate])]));
+  await c.query('rollback');
+  await sys("insert into relatorio_snapshots (tipo, de, ate, dados) values ('semanal', '2026-06-01', '2026-06-07', '{\"situacao\": {\"vagas_no_ar\": 5}, \"movimento\": {\"visitas\": 9}}')");
+  const mm = (await med(SUPER, HJ, HJ)).rows[0].r;
+  ok('A equipe lê período, anterior, fotos e textos', mm.atual.situacao.vagas_no_ar >= 0 && mm.fotos.length === 1 && mm.fotos[0].vagas_no_ar === 5 && 'movimento' in mm.anterior, JSON.stringify(Object.keys(mm)));
+  const velho = (await med(SUPER, "'2026-06-08'", "'2026-06-14'")).rows[0].r;
+  ok('Passado sem foto fica sem situação; com foto perto, o anterior aparece', velho.atual.situacao === null && velho.anterior.situacao.vagas_no_ar === 5 && velho.anterior.movimento === null);
+  ok('Período trocado é recusado', !!(await med(SUPER, HJ, D(3))).erro);
+  ok('Limiares e textos: guarda, recusa chave estranha e volta ao modelo', !(await como(SUPER, `select admin_relatorio_texto('limiares', '{"conversao": {"acao": 12}}')`)).erro && (await med(SUPER, HJ, HJ)).rows[0].r.textos.limiares.dados.conversao.acao === 12 && !!(await como(SUPER, `select admin_relatorio_texto('outra', '{}')`)).erro && !!(await como(SUPER, `select admin_relatorio_texto('riscos', '[]')`)).erro && !(await como(SUPER, `select admin_relatorio_texto('limiares', null)`)).erro && !(await med(SUPER, HJ, HJ)).rows[0].r.textos.limiares);
+}
+
 titulo('Painel: buscas, alertas, metas, lote e resumo');
 {
   const J = async (p, sql, a = []) => { const r = await como(p, `select ${sql} r`, a); return r.erro ? { erro: r.erro } : r.rows[0].r; };
@@ -967,6 +998,8 @@ titulo('Painel: buscas, alertas, metas, lote e resumo');
   const b = await J(SUPER, 'admin_buscas(7)');
   ok('Buscas sem resultado somam por texto e cidade', b.sem_resultado?.length === 1 && b.sem_resultado[0].n === 2 && b.sem_resultado[0].termo === 'chofer camión', JSON.stringify(b));
   ok('Não guarda busca com e-mail, telefone ou vazia', b.total === 3);
+  await como(anon, "select registrar_busca('cajero', '', 3, 'pt')"); await como(anon, "select registrar_busca('cajero', '', 3, 'es')"); await como(anon, "select registrar_busca('cajero', '', 3, 'xx')");
+  ok('Soma o idioma da busca, sem aceitar outro valor', JSON.stringify((await sys("select n, n_es, n_pt from buscas where termo = 'cajero'")).rows) === '[{"n":3,"n_es":1,"n_pt":1}]'); await sys("delete from buscas where termo = 'cajero'");
   ok('Visitante não lê as buscas', !!(await como(anon, 'select * from buscas')).erro && !!(await J(anon, 'admin_buscas(7)')).erro);
   for (const f of ['admin_painel()', 'admin_linkedin()', 'admin_buscas(7)', "admin_vagas_lote('{}', 'retirar', 1)", "admin_meta_salvar('cliques', 5)"]) ok(`Empresa não usa ${f.split('(')[0]}`, !!(await J(a, f)).erro);
 
