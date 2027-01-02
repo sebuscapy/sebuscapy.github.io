@@ -3,6 +3,7 @@
 // El registro del GitHub es público: aquí solo se escriben cantidades.
 import pg from 'pg';
 import * as webpush from 'web-push';
+import { avisarEquipe } from './avisa-equipe.mjs';
 import { soloRemota } from '../src/assets/js/job-view.js';
 import { conPalabra } from '../src/assets/js/busca.js';
 import PT from '../src/assets/js/pt.js';
@@ -45,6 +46,8 @@ async function main() {
       console.log('Claves de los avisos creadas.');
     }
     webpush.setVapidDetails(SITE, k.publica, k.privada);
+    const eq = await avisarEquipe((t, p) => db.query(t, p).then((r) => r.rows), { titulo: 'Avisos do painel ativados', texto: 'Este é um teste. Aqui chegam o resultado das buscas e os erros.', aba: 'inicio', grupo: 'teste' }, { soTeste: true });
+    if (eq.enviados || eq.falhas) console.log(`Pruebas del equipo: ${eq.enviados} enviadas, ${eq.falhas} fallas.`);
     const ahora = (await db.query('select now() t')).rows[0].t;
     const { rows: subs } = await db.query('select * from push_inscritos order by id');
     if (!subs.length) { console.log('Nadie con avisos activados.'); return; }

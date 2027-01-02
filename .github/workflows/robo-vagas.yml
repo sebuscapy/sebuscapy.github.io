@@ -54,6 +54,11 @@ jobs:
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
           node scripts/robo-vagas.mjs
+      - name: Avisar al equipo si la búsqueda se cortó
+        if: ${{ failure() && !inputs.ensaio && !inputs.so_cv }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/avisa-equipe.mjs parou
       - name: El profesor (Gemini) revisa y le enseña al robô
         if: ${{ !cancelled() && !inputs.so_cv && !inputs.so_textos }}
         env:

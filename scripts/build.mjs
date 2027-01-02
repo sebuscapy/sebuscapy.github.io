@@ -110,7 +110,9 @@ for (const f of await walk(SRC)) {
   if (f.endsWith('.html')) {
     const depth = rel.split('/').length - 1;
     const root = rel === '404.html' ? BASE_PATH : '../'.repeat(depth);
-    await writeFile(dest, withCsp(withSocial(fill(await readFile(f, 'utf8'), root))));
+    let html = withCsp(withSocial(fill(await readFile(f, 'utf8'), root)));
+    if (rel === 'admin/index.html') html = html.replace('href="../site.webmanifest"', 'href="painel.webmanifest"').replace('apple-touch-icon.png', 'painel-180.png');   // el panel se instala como aplicación aparte
+    await writeFile(dest, html);
     if (!/^(404|mis-vacancias|empresa\/panel|empresa\/ingresar|admin\/)/.test(rel)) pages.push(rel === 'index.html' ? '' : rel);
   } else {
     await cp(f, dest);
@@ -156,6 +158,12 @@ await build({
   for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
     await writeFile(join(OUT, 'assets/img', name), new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng());
   }
+  const painel = svg.replace('fill="#F76707"', 'fill="#10204A"').replaceAll('stroke="#10204A"', 'stroke="#F76707"').replaceAll('<rect x="21" y="25" width="14" height="10" rx="2" fill="#10204A">', '<rect x="21" y="25" width="14" height="10" rx="2" fill="#F76707">').replace('rx="14"', 'rx="0"');
+  for (const size of [180, 192, 512]) await writeFile(join(OUT, `assets/img/painel-${size}.png`), new Resvg(painel, { fitTo: { mode: 'width', value: size } }).render().asPng());
+  await writeFile(join(OUT, 'admin/painel.webmanifest'), JSON.stringify({
+    id: `${BASE_PATH}admin/`, name: 'Painel Se Busca PY', short_name: 'Painel PY', lang: 'pt-BR', start_url: `${BASE_PATH}admin/`, scope: `${BASE_PATH}admin/`, display: 'standalone', theme_color: '#10204A', background_color: '#F7F8FB',
+    icons: [192, 512].map((t) => ({ src: `../assets/img/painel-${t}.png`, sizes: `${t}x${t}`, type: 'image/png' })),
+  }) + '\n');
   await writeFile(join(OUT, 'site.webmanifest'), JSON.stringify({
     id: BASE_PATH, name: 'Se Busca PY: trabajo en Paraguay', short_name: 'Se Busca PY', description: 'Vacancias de todo el Paraguay. Postularte es gratis.', lang: 'es-PY', start_url: BASE_PATH, scope: BASE_PATH, display: 'standalone', theme_color: '#10204A', background_color: '#F7F8FB',
     icons: [{ src: 'assets/img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'assets/img/icon-512.png', sizes: '512x512', type: 'image/png' }],

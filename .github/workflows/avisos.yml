@@ -74,3 +74,11 @@ jobs:
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
         run: psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -c "select agendador.avisos_registrar()"
+      - name: Avisar no celular de quem ativou no painel
+        if: steps.montar.outputs.enviar == '1' && !inputs.teste
+        continue-on-error: true
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          node scripts/avisa-equipe.mjs pendencias "$RUNNER_TEMP/aviso/conteudo.json"

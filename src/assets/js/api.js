@@ -722,10 +722,26 @@ export async function adminBlockAdd(kind, value, note) { const c = await sb(); m
 export async function adminBlockDelete(id) { const c = await sb(); must(await c.rpc('admin_block_delete', { p_id: id })); }
 
 // ---------- robô de vagas ----------
-export async function adminRobo() { if (DEMO) return { execucoes: [], regras: [], cargadas_7d: 0, corregidas_7d: 0 }; const c = await sb(); return must(await c.rpc('admin_robo')); }
-let demoBusca = null;   // en la demostración, la búsqueda pedida avanza sola
-export async function adminRoboEstado() { if (DEMO) { const t = demoBusca && Date.now() - demoBusca; return !t ? { estado: 'livre' } : t < 15000 ? { estado: 'na_fila' } : { estado: t < 50000 ? 'buscando' : 'pronta', execucao: { inicio: demoBusca, fim: t < 50000 ? null : demoBusca + 50000, resumo: t < 30000 ? {} : { buscotrabajo: { cargadas: 4 }, 'sitio-206': { cargadas: 1 } } } }; } const c = await sb(); return must(await c.rpc('admin_robo_estado')); }
+export async function adminRobo() { if (DEMO) { const u = demoEstado().ultima; return { execucoes: u?.fim ? [{ ...u, modo: 'real', pendentes: 0 }] : [], regras: [], cargadas_7d: 0, corregidas_7d: 0 }; } const c = await sb(); return must(await c.rpc('admin_robo')); }
+// En la demostración, la búsqueda pedida avanza sola.
+let demoBusca = null;
+const demoSitios = [['buscotrabajo', 'Busco Trabajo Paraguay', 4], ['mipleo', 'Mipleo', 3], ['emp-chacomer', 'Chacomer', 0, 72], ['sitio-145', 'Agrotec', 2, 6], ['emp-prosegur', 'Prosegur Paraguay', 0, undefined, 'HTTP 403 en https://prosegur-paraguay.viterbit.site/'], ['sitio-96', 'Interfisa Banco', 1, 2], ['sitio-258', 'Roshka', 0, 3], ['sitio-206', 'Patria Seguros', 0, 3]];
+function demoEstado() {
+  const t = demoBusca ? (Date.now() - demoBusca) / 1000 : 0, k = Math.min(demoSitios.length, Math.max(0, Math.floor((t - 5) / 3))), leu = k === demoSitios.length, fim = t > 50;
+  if (t && t < 5) return { estado: 'na_fila', ultima: null };
+  const sitios = demoSitios.slice(0, demoBusca ? k : 8).map(([id, n, novas, lista, erro], i) => ({ id, n, novas, lista, erro: !!erro, pub: novas, h: new Date((demoBusca || Date.now() - 36e5) + i * 3000).toISOString() }));
+  const acabou = !demoBusca || fim, publicou = acabou || t > 34;
+  const ultima = { id: demoBusca || 1, inicio: new Date(demoBusca || Date.now() - 36e5).toISOString(), fim: acabou ? new Date(demoBusca ? demoBusca + 50000 : Date.now() - 24e5).toISOString() : null, resumo: {},
+    andamento: { fase: acabou ? 'pronta' : publicou ? 'textos' : leu ? 'conferindo' : 'lendo', agora: demoSitios[k]?.[1], feitos: demoBusca ? k : 8, total: 8, sitios, ...(publicou ? { publicadas: 9, revisao: 1, publicado_em: new Date((demoBusca || Date.now() - 3e6) + 34000).toISOString(), textos: { feitos: Math.min(10, Math.floor((t - 34) / 1.6)), total: 10 } } : {}) },
+    erros: sitios.filter((s) => s.erro).map((s) => `${s.id}: ${demoSitios.find((d) => d[0] === s.id)[4]}`) };
+  return { estado: !demoBusca ? 'livre' : fim ? 'pronta' : 'buscando', ultima };
+}
+export async function adminRoboEstado() { if (DEMO) return demoEstado(); const c = await sb(); return must(await c.rpc('admin_robo_estado')); }
 export async function adminRoboBuscar() { if (DEMO) { demoBusca = Date.now() - 1; return adminRoboEstado(); } const c = await sb(); const { data, error } = await c.rpc('admin_robo_buscar'); if (error) throw new Error(error.code === 'P0001' ? error.message : ''); return data; }
+export async function adminPushAtivar(s) { const k = s.toJSON(), c = await sb(); return must(await c.rpc('admin_push_ativar', { p_endpoint: k.endpoint, p_p256dh: k.keys.p256dh, p_auth: k.keys.auth })); }
+export async function adminPushAtivo(endpoint) { if (DEMO) return false; const c = await sb(); return must(await c.rpc('admin_push_ativo', { p_endpoint: endpoint })); }
+export async function adminPushTeste(endpoint) { const c = await sb(); return must(await c.rpc('admin_push_teste', { p_endpoint: endpoint })); }
+export async function adminPushSair(endpoint) { const c = await sb(); return must(await c.rpc('admin_push_sair', { p_endpoint: endpoint })); }
 export async function adminRoboRegra(id, ativo) { const c = await sb(); must(await c.rpc('admin_robo_regra', { p_id: id, p_ativo: ativo })); }
 
 // ---------- asistente (chat) y contacto ----------

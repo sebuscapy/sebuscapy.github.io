@@ -14,6 +14,8 @@ import { $, $$, esc, toast, isSuspended } from './lib.js';
 import { mantenerSesion } from './cookies.js';
 import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
+import { iniciarApp } from './admin-app.js';
+import { acompanhaBusca, aoTerminarBusca, doProfessor, erroClaro, informeErros, nomeFonte } from './admin-robo.js';
 
 const REASONS = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
 document.documentElement.lang = 'pt-BR';
@@ -337,6 +339,7 @@ if (!(await session())) {
   $('#mfa-botao').hidden = hasFactor;
   carregarAvisos();
   tab(abaDoEndereco(), { historico: false });
+  iniciarApp((aba) => { if (ABAS.includes(aba)) { tab(aba); mostra(); } });
   await loadAll();
 }
 
@@ -568,47 +571,20 @@ $('#form-bloqueio')?.addEventListener('submit', async (e) => {
 // ---------- Robô de vagas ----------
 const TIPO_REGRA = { area_titulo: 'Área por cargo', area: 'Área por palavra', cidade: 'Cidade', titulo: 'Cargo corrigido', ignorar_titulo: 'Ignorar cargo', ignorar_empresa: 'Ignorar empresa', fonte: 'Fonte nova', fonte_off: 'Fonte desligada', licao: 'Lição' };
 const ORIGEM = { auto: 'aprendeu sozinho', claude: 'ensinada pelo Claude', gemini: 'ensinada pelo Gemini', equipe: 'da equipe' };
-function soma(r, k) { return Object.values(r || {}).reduce((s, v) => s + (Number(v?.[k]) || 0), 0); }
-function frases(l) { return l.filter(([n]) => n).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`).join(', '); }
-function doProfessor(p) { return p && (frases([[p.vagas_revisadas, 'vaga revisada', 'vagas revisadas'], [p.corrigidas, 'correção', 'correções'], [p.retidas, 'retida para você ver', 'retidas para você ver'], [p.textos_lidos, 'texto lido', 'textos lidos'], [p.textos_corrigidos, 'texto corrigido', 'textos corrigidos'], [p.chat_revisado, 'resposta do chat revisada', 'respostas do chat revisadas'], [p.respostas_novas, 'resposta nova', 'respostas novas'], [p.perguntas_para_equipe, 'pergunta para você', 'perguntas para você']]) || 'nada novo para revisar'); }
-var vigia = null;   // «var» y funciones: la pestaña puede abrirse antes de que termine de cargar el archivo
-// Situação da busca pedida no painel: atualiza sozinha enquanto a aba do robô estiver aberta.
-function mostraBusca(s) {
-  const r = s.execucao?.resumo || {}, hora = (x) => new Date(x).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), n = soma(r, 'cargadas');
-  const vagas = n === 1 ? '1 vaga nova entrou' : `${n} vagas novas entraram`;
-  const textos = {
-    livre: 'Procura em todas as fontes do robô e nos sites das empresas. Leva de 10 a 40 minutos. O LinkedIn fica de fora: para ele, peça NOVAS VAGAS ao Claude.',
-    na_fila: 'Pedido enviado. A busca começa em um ou dois minutos.',
-    buscando: Object.keys(r).length ? `${vagas}. Agora a IA está escrevendo as descrições.` : `Buscando desde as ${s.execucao ? hora(s.execucao.inicio) : ''}. Pode fechar esta página: a busca continua.`,
-    pronta: s.execucao?.fim ? `Pronto às ${hora(s.execucao.fim)}: ${n ? vagas : 'nenhuma vaga nova desta vez'}.${soma(r, 'a_revision') ? ' Parte delas espera a sua revisão.' : ''}` : '',
-    nao_comecou: 'A busca pedida não começou. Tente de novo.',
-  };
-  $('#robo-busca-estado').textContent = textos[s.estado] || '';
-  const ocupado = ['na_fila', 'buscando'].includes(s.estado), b = $('#b-buscar');
-  b.disabled = ocupado; b.textContent = ocupado ? 'Buscando…' : 'Buscar vagas agora';
-  clearTimeout(vigia);
-  if (ocupado) vigia = setTimeout(async () => {
-    if (document.querySelector('[data-panel="robo"]').hidden) return;
-    try { const x = await adminRoboEstado(); mostraBusca(x); if (x.estado === 'pronta') await loadRobo(); } catch { /* tenta ao abrir a aba de novo */ }
-  }, 20000);
-}
-$('#b-buscar')?.addEventListener('click', async (e) => {
-  e.currentTarget.disabled = true;
-  try { mostraBusca(await adminRoboBuscar()); toast('Busca pedida'); }
-  catch (err) { await adminRoboEstado().then(mostraBusca).catch(() => { $('#b-buscar').disabled = false; }); $('#robo-busca-estado').textContent = err.message || 'Não foi possível pedir a busca. Tente de novo.'; }
-});
 async function loadRobo() {
-  adminRoboEstado().then(mostraBusca).catch(() => { $('#robo-busca-estado').textContent = 'Não foi possível ler a situação da busca.'; });
+  acompanhaBusca();
   const d = await adminRobo();
+  informeErros(d.execucoes);
   $('#robo-resumo').innerHTML = `<div class="card">Nos últimos 7 dias o robô carregou <strong>${d.cargadas_7d}</strong> vagas e recebeu <strong>${d.corregidas_7d}</strong> correções. Memória: <strong>${d.regras.filter((r) => r.ativo).length}</strong> regras ativas.</div>`;
   $('#robo-execucoes').innerHTML = d.execucoes.length ? d.execucoes.map((e) => {
-    const fontes = Object.entries(e.resumo || {}).filter(([f, v]) => v && typeof v === 'object' && !['textos', 'professor', 'professor_ensaio', 'sitios_revistos', 'muestras', 'sitios'].includes(f) && (!/^(emp|sitio)-/.test(f) || v.cargadas || v.cargaria)).map(([f, v]) => `${esc(f)}: ${v.cargadas || v.cargaria || 0} ${e.modo === 'ensaio' ? 'carregaria' : 'carregadas'} de ${v.leidas || 0} lidas`).join(' · ');
-    return `<div class="card" style="padding:10px 14px;font-size:14px"><strong>${new Date(e.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>${e.modo === 'ensaio' ? ' (ensaio)' : ''} · ${fontes || 'sem vagas novas'}${e.resumo?.professor ? `<br><strong>Gemini:</strong> ${esc(doProfessor(e.resumo.professor))}` : ''}${e.pendentes ? ` · <span class="muted">${e.pendentes} coisas que não entendeu</span>` : ''}${e.erros?.length ? `<br><span style="color:#B42318">${e.erros.map(esc).join('<br>')}</span>` : ''}</div>`;
+    const fontes = Object.entries(e.resumo || {}).filter(([f, v]) => v && typeof v === 'object' && !['textos', 'professor', 'professor_ensaio', 'sitios_revistos', 'muestras', 'sitios'].includes(f) && (!/^(emp|sitio)-/.test(f) || v.cargadas || v.cargaria)).map(([f, v]) => `${esc(nomeFonte(f))}: ${v.cargadas || v.cargaria || 0} ${e.modo === 'ensaio' ? 'carregaria' : 'carregadas'} de ${v.leidas || 0} lidas`).join(' · ');
+    return `<div class="card" style="padding:10px 14px;font-size:14px"><strong>${new Date(e.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong>${e.modo === 'ensaio' ? ' (ensaio)' : ''} · ${fontes || 'sem vagas novas'}${e.resumo?.professor ? `<br><strong>Gemini:</strong> ${esc(doProfessor(e.resumo.professor))}` : ''}${e.pendentes ? ` · <span class="muted">${e.pendentes} coisas que não entendeu</span>` : ''}${e.erros?.length ? `<br><span style="color:#B42318">${e.erros.map((x) => { const r = erroClaro(x); return `${esc(r.onde)}: ${esc(r.oque)}`; }).join('<br>')}</span>` : ''}</div>`;
   }).join('') : '<p class="muted">O robô ainda não rodou.</p>';
   $('#robo-regras').innerHTML = d.regras.length ? d.regras.map((r) => `<div class="card row" data-regra="${r.id}" style="padding:8px 14px;font-size:14px;${r.ativo ? '' : 'opacity:.55'}">
       <span style="flex:1 1 320px"><strong>${esc(TIPO_REGRA[r.tipo] || r.tipo)}:</strong> ${esc(r.padrao)}${r.valor ? ` → ${esc(r.valor.length > 120 ? r.valor.slice(0, 120) + '…' : r.valor)}` : ''} <span class="muted">· ${esc(ORIGEM[r.origem] || r.origem)}${r.usos ? ` · usada ${r.usos}×` : ''}${r.nota ? ` · ${esc(r.nota)}` : ''}</span></span>
       <button type="button" class="btn btn-line btn-sm" data-so="gestor" data-regra-ativa="${r.ativo ? '0' : '1'}">${r.ativo ? 'Desligar' : 'Religar'}</button></div>`).join('') : '<p class="muted">Sem regras ainda.</p>';
 }
+aoTerminarBusca(() => { if (!document.querySelector('[data-panel=\"robo\"]').hidden) loadRobo().catch(() => {}); });
 $('#robo-regras')?.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-regra-ativa]'); if (!b) return;
   b.disabled = true;

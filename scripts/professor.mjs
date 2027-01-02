@@ -119,7 +119,7 @@ await paso('preguntas', async () => {
 
 const resumo = { ...n, ...(ia.uso.fallas ? { sem_resposta_da_ia: ia.uso.fallas } : {}) };
 if (ia.uso.seguidas) erros.push(`professor: a IA parou de responder (${ia.uso.ultima}); o que faltou fica para a próxima corrida`);
-await q(`update robo_execucoes set resumo = resumo || $1::jsonb, erros = erros || $2::text[] where id = (select max(id) from robo_execucoes)`, [JSON.stringify({ professor: resumo, ...(ENSAIO ? { professor_ensaio: cambios } : {}) }), erros]);
+await q(`update robo_execucoes set resumo = resumo || $1::jsonb, erros = erros || $2::text[], andamento = andamento || jsonb_build_object('fase', 'pronta', 'em', now()) where id = (select max(id) from robo_execucoes)`, [JSON.stringify({ professor: resumo, ...(ENSAIO ? { professor_ensaio: cambios } : {}) }), erros]);
 await q(`delete from robo_textos where criado_em < now() - interval '1 hour'`);
 console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', ...resumo, ia: ia.uso, cambios: cambios.filter((c) => !/chat|resposta/.test(c.campo)), erros }, null, 2));
 await db.end();

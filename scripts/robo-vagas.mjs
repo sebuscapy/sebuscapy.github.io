@@ -11,6 +11,7 @@ import pg from 'pg';
 import { MINIMO } from '../src/assets/js/calculo.js';
 import { permitido, UA } from './robots.mjs';
 import { cerrarNavegador, enlaceEmpleo, huella, leerSitio, recorte } from './pagina-empresa.mjs';
+import { avisarEquipe, avisoResultado } from './avisa-equipe.mjs';
 import { profesor } from './professor-pedir.mjs';
 import { deHimalayas, textoAnuncio, urlHimalayas } from './texto-anuncio.mjs';
 
@@ -36,6 +37,9 @@ const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0
 const exec = (await q(`insert into robo_execucoes (modo) values ($1) returning id`, [ENSAIO ? 'ensaio' : 'real']))[0].id;
 const resumo = {}, pendentes = [], erros = [];
 const ia = profesor(q, { max: 70 });
+// Lo que el panel muestra en vivo. Si no se puede escribir, la búsqueda sigue igual.
+const avance = { fase: 'lendo', feitos: 0, total: 0, agora: null, sitios: [] };
+const avisa = (o = {}) => q(`update robo_execucoes set andamento = $2, erros = $3 where id = $1`, [exec, JSON.stringify(Object.assign(avance, o, { em: new Date().toISOString() })), erros.slice(0, 100)]).catch(() => {});
 const conta = (fonte, k, n = 1) => { resumo[fonte] ||= {}; resumo[fonte][k] = (resumo[fonte][k] || 0) + n; };
 
 // ---------------------------------------------------------------- memoria
@@ -394,8 +398,14 @@ function procesar(fonte, v, ciudadIA) {
   inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
   return true;
 }
+avance.total = SOLO_TEXTOS ? 0 : FONTES.filter((f) => !FONTES_OFF.has(f.id)).length;
+const REAL = !ENSAIO && !SOLO_TEXTOS;
+// Si alguien pidió esta búsqueda en el panel, le avisa al celular que empezó; las del horario avisan solo el resultado.
+if (REAL && (await q(`select 1 from robo_pedidos where pedido_em > now() - interval '15 minutes' limit 1`).catch(() => [])).length) await avisarEquipe(q, { titulo: 'Busca de vagas iniciada', texto: `Lendo ${avance.total} sites. O resultado chega aqui.`, aba: 'robo', grupo: 'busca' });
 for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
   if (FONTES_OFF.has(fonte.id)) { conta(fonte.id, 'fuente_desactivada'); continue; }
+  const sitio = { id: fonte.id, n: fonte.empresa || fonte.nome || fonte.id }, antesErros = erros.length, antesNovas = inserir.length;
+  await avisa({ agora: sitio.n });
   const gen = { buscotrabajo: buscoTrabajo, empresa: sitioEmpresa, ia: sitioConIA }[fonte.tipo]?.(fonte) || jsonld(fonte);
   try {
     for await (const v of gen) { conta(fonte.id, 'leidas'); if (!procesar(fonte, v)) break; }
@@ -410,7 +420,10 @@ for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
     if (f.length) { conta(fonte.id, 'cerradas', f.length); fechadas.push(...f); }
     if (n.length) conta(fonte.id, 'renovadas', n.length);
   }
+  avance.sitios.push({ ...sitio, h: new Date().toISOString(), novas: inserir.length - antesNovas, lista: resumo[fonte.id]?.en_la_lista, cerradas: resumo[fonte.id]?.cerradas, erro: erros.length > antesErros || undefined });
+  avance.feitos++;
 }
+await avisa({ agora: null, fase: 'conferindo' });
 
 // Ciudad que el robô no entendió: el profesor la busca en el anuncio. Solo vale si el texto la nombra y existe en la lista de ciudades.
 // Lo que ya se buscó sin éxito en las últimas corridas no se pregunta de nuevo.
@@ -435,6 +448,7 @@ if (SITIOS_IA && !SOLO_TEXTOS && !ENSAIO) {
   const turno = ia.parada('pagina') ? [] : await q(`select * from empresas_sitios where lectura in ('pendiente', 'sin_pagina', 'formulario') and (revisado_em is null or revisado_em < now() - interval '30 days') order by revisado_em nulls first, id limit $1`, [MAX_REVISTOS]);
   for (const s of turno) {
     let lectura = s.lectura, vacancias = s.vacancias, nota = s.nota, leidas = null;
+    await avisa({ fase: 'procurando', agora: s.empresa });
     try {
       vacancias ||= enlaceEmpleo(await baixar(s.sitio), s.sitio);
       if (!vacancias) { lectura = 'sin_pagina'; nota = 'Sin página de empleo a la vista'; }
@@ -454,6 +468,7 @@ if (SITIOS_IA && !SOLO_TEXTOS && !ENSAIO) {
 await cerrarNavegador();
 
 let cargadas = 0, bloqueadas = 0, revision = 0;
+await avisa({ fase: 'publicando', agora: null });
 for (const x of inserir) {
   const bloq = (await q(`select job_blocked($1, null, $2, $3, $4) b`, [x.empresa, x.v.apply, x.v.url, x.fonte.nome]))[0].b;
   if (bloq) { bloqueadas++; conta(x.fonte.id, 'lista_no_publicar'); continue; }
@@ -469,6 +484,9 @@ for (const x of inserir) {
   } catch (err) { erros.push(`${x.fonte.id} «${x.titulo}»: ${err.message}`); conta(x.fonte.id, 'error_al_cargar'); }
 }
 
+for (const s of avance.sitios) s.pub = (ENSAIO ? resumo[s.id]?.cargaria : resumo[s.id]?.cargadas) || 0;
+await avisa({ fase: 'textos', publicadas: cargadas - revision, revisao: revision, publicado_em: new Date().toISOString() });
+if (REAL) await avisarEquipe(q, avisoResultado({ publicadas: cargadas - revision, revisao: revision, sitios: avance.sitios, erros: erros.length }));
 if (!ENSAIO) await q(`update robo_execucoes set resumo = $2 where id = $1`, [exec, JSON.stringify(resumo)]);   // el panel ya puede decir cuántas entraron
 
 // ---------------------------------------------------------------- resumen de cada vacancia
@@ -487,8 +505,9 @@ async function resumirAnuncios() {
       where status = 'published' and source = 'daily' and expires_at > now() and source_url is not null and source_url !~ 'linkedin\.com' and description ~ 'postulación están en el anuncio original'
         and coalesce(ingest_meta->'texto'->>'estado', '') not in ('sin_datos', 'otro_pais', 'alerta') and coalesce((ingest_meta->'texto'->>'intentos')::int, 0) < 3) j
     order by ${ENSAIO ? "title <> 'Operador de Robot', case when source_name = 'Busco Trabajo Paraguay' then rn / 8 else rn end, source_name" : `(source_name = 'Busco Trabajo Paraguay'), created_at desc`} limit $1`, [limite]);
-  let seguidos = 0;
+  let seguidos = 0, feitos = 0;
   for (const v of filas) {
+    await avisa({ textos: { feitos: feitos++, total: filas.length } });
     let r, texto = '', hi = null, jornada = null;
     const t0 = Date.now();
     try {
@@ -527,6 +546,7 @@ async function resumirAnuncios() {
 try { await resumirAnuncios(); } catch (err) { erros.push(`resúmenes: ${err.message}`); }
 
 if (usadas.size) await q(`update robo_regras set usos = usos + 1, ultimo_uso = now() where id = any($1)`, [[...usadas]]);
+await avisa({ fase: SOLO_TEXTOS ? 'pronta' : 'revisando' });
 await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(ENSAIO ? { ...resumo, muestras, sitios: sitiosVistos } : resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
 console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, cerradas: fechadas.length, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, profesor: ia.uso, por_fuente: resumo, errores: erros }, null, 2));
 await db.end();

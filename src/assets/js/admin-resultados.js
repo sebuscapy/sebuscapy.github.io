@@ -1,6 +1,7 @@
 // Início, resultados clicáveis e relatório do painel da equipe (em português).
-import { adminRelatorio, adminRobo, siteCountries, adminPainel, adminMetaSalvar, adminBuscas, adminLinkedin, linkedinPosts, adminVagasLote } from './api.js';
+import { adminRelatorio, siteCountries, adminPainel, adminMetaSalvar, adminBuscas, adminLinkedin, linkedinPosts, adminVagasLote } from './api.js';
 import { vagasProntas, tituloPorSlug, loadVagas } from './admin-vagas.js';
+import { acompanhaBusca } from './admin-robo.js';
 import { mapHTML } from './stats.js';
 import { $, $$, esc, toast } from './lib.js';
 
@@ -315,11 +316,7 @@ export function loadInicio() {
       + `<button type="button" class="stat stat-btn" data-ir="vag"><span>Vagas no ar</span><b>${num(r.agora.no_ar)}</b><small class="muted">${esc(plural(r.agora.vencem_3d, 'vence', 'vencem'))} em 3 dias</small><i>Ver vagas ›</i></button>`;
   }).catch(() => { $('#inicio-numeros').innerHTML = ERRO; });
   carregaPainel().catch(() => { $('#metas').innerHTML = '<p class="muted">Não foi possível carregar as metas.</p>'; });
-  adminRobo().then((d) => {
-    const u = d.execucoes[0];
-    const erros = u?.erros?.length || 0;
-    $('#inicio-robo').innerHTML = u ? `<strong>Robô de vagas:</strong> última corrida em ${esc(new Date(u.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}${erros ? `, com ${plural(erros, 'erro', 'erros')}` : ', sem erros'}. ${plural(d.cargadas_7d, 'vaga carregada', 'vagas carregadas')} em 7 dias.` : '<strong>Robô de vagas:</strong> nenhuma corrida registrada.';
-  }).catch(() => { $('#inicio-robo').textContent = 'Não foi possível ler o estado do robô.'; });
+  acompanhaBusca();
 }
 export const METAS = [['cliques', 'Cliques por semana', 'nos últimos 7 dias'], ['visitas', 'Visitas por semana', 'nos últimos 7 dias'], ['empresas', 'Empresas aprovadas', 'no total'], ['boletim', 'Inscritos no boletim', 'no total']];
 let painel = null;

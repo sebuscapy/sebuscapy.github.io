@@ -4,6 +4,7 @@
 <!--#head-->
 <title>Painel de administração | Se Busca PY</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="Painel PY">
 </head>
 <body>
 <div class="app sem-acesso">
@@ -67,6 +68,8 @@
     <section data-panel="inicio">
       <h1 style="font-size:30px">Início do painel</h1>
       <div id="inicio-alertas"></div>
+      <div class="card" id="inicio-robo" style="margin-top:16px" data-busca="curto"><p class="muted">Carregando…</p></div>
+      <div class="card" data-painel-app="inicio" hidden style="margin-top:12px;font-size:14px"></div>
       <h2 style="font-size:20px;margin:16px 0 10px" id="inicio-filas-t">Carregando…</h2><div class="stats" id="inicio-filas"></div>
       <h2 style="font-size:20px;margin:26px 0 10px">Últimos 7 dias</h2><div class="stats" id="inicio-numeros"><p class="muted">Carregando…</p></div>
       <div class="card" style="margin-top:16px"><div class="detalhe-topo"><h2 style="font-size:18px">Metas</h2><button type="button" class="btn btn-line btn-sm" id="metas-editar" data-so="gestor" hidden>Mudar</button></div><div id="metas" style="margin-top:10px"><p class="muted">Carregando…</p></div>
@@ -76,7 +79,6 @@
           <label class="f">Empresas aprovadas<input class="input" name="empresas" type="number" min="0" max="1000000" inputmode="numeric"></label>
           <label class="f">Inscritos no boletim<input class="input" name="boletim" type="number" min="0" max="1000000" inputmode="numeric"></label></div>
           <p class="muted nota">Deixe vazio para não acompanhar.</p><span class="row" style="gap:8px"><button class="btn btn-dark btn-sm">Salvar metas</button><button type="button" class="btn btn-line btn-sm" id="metas-cancelar">Cancelar</button></span></form></div>
-      <div class="card" id="inicio-robo" style="margin-top:16px;font-size:14px">Carregando…</div>
       <p class="row" style="margin-top:16px;gap:8px"><button type="button" class="btn btn-dark btn-sm" data-ir="rel">Abrir o relatório</button><button type="button" class="btn btn-line btn-sm" data-ir="add">Adicionar vaga</button><a class="btn btn-line btn-sm" href="../" target="_blank" rel="noopener">Ver o site ↗</a></p>
     </section>
     <section data-panel="aprov" hidden>
@@ -241,7 +243,8 @@
     <section data-panel="robo" hidden>
       <h1 style="font-size:30px">Robô de vagas</h1>
       <p class="muted">Roda sozinho no GitHub às 10h47 e 17h47 (Paraguai), de graça. Lê sites públicos de vagas e os sites das empresas que permitem (respeita o robots.txt), carrega as vagas novas com texto próprio e passa pela lista «não publicar». Depois de cada busca, o Gemini revisa as vagas, os textos e o chat e ensina o robô. Ele também aprende quando você ou o Claude corrigem uma vaga. Para corrigir uma vaga do robô, basta editar ou retirar a vaga: a correção vira regra.</p>
-      <div class="card" id="robo-buscar" style="margin-top:14px"><div class="row" style="gap:12px;align-items:center"><span style="flex:1 1 260px"><strong style="font-size:18px">Novas vagas</strong><br><span id="robo-busca-estado" role="status" aria-live="polite" style="font-size:14px">Carregando…</span></span><button type="button" class="btn btn-dark" id="b-buscar" data-so="gestor" disabled>Buscar vagas agora</button></div></div>
+      <div class="card" id="robo-buscar" style="margin-top:14px" data-busca="tudo"><p class="muted">Carregando…</p></div>
+      <div id="robo-erros"></div>
       <div id="robo-resumo" style="margin-top:12px"></div>
       <h2 style="font-size:20px;margin:22px 0 10px">Últimas corridas</h2><div id="robo-execucoes" style="display:flex;flex-direction:column;gap:8px"></div>
       <h2 style="font-size:20px;margin:22px 0 10px">Memória (regras)</h2><div id="robo-regras" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -255,6 +258,7 @@
         <div class="card"><strong>Banco ativo</strong><br><span class="muted">A atualização a cada 30 minutos consulta o banco e evita que o plano grátis do Supabase pause o projeto.</span></div>
         <div class="card"><strong>Páginas das vagas para o Google</strong><br><span class="muted">Geradas a cada 30 minutos, com dados para o Google Vagas e imagem para o WhatsApp. Vagas vencidas saem do site e do Google.</span></div>
         <div class="card"><strong>Código do celular no painel</strong><br><span class="muted" id="mfa-estado"></span><br><button type="button" class="btn btn-line btn-sm" id="mfa-botao" data-mfa-ativar hidden style="margin-top:8px">Ativar</button></div>
+        <div class="card" data-painel-app="sistema"></div>
         <div class="card"><strong>Avisos por e-mail</strong><br><span class="muted">Quando chega empresa para aprovar, vaga em revisão, denúncia ou recurso, a equipe recebe um e-mail (no máximo um por hora) e, se ainda houver pendências, um lembrete por dia às 8h. O e-mail traz só as quantidades e o link do painel. Também chega um aviso se o robô de vagas parar ou se as visitas caírem muito e, toda segunda-feira às 8h, o resumo da semana.</span><br><label style="display:flex;gap:8px;align-items:center;margin-top:8px;min-height:44px"><input type="checkbox" id="avisos-email" disabled> Receber os avisos no meu e-mail</label><span class="muted" id="avisos-estado" role="status"></span></div>
         <div class="card"><strong>Proteção contra robôs</strong><br><span class="muted" id="turnstile"></span></div>
       </div>

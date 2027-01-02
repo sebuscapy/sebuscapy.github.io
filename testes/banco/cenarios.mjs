@@ -764,6 +764,19 @@ r = await como(SUPER, 'select admin_robo_buscar() x');
 ok('Não aceita dois pedidos ao mesmo tempo', /em andamento/.test(r.erro || ''), r.erro);
 const ex = (await sys(`insert into robo_execucoes (modo) values ('real') returning id`)).rows[0].id;
 ok('Painel mostra que está buscando', (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x.estado === 'buscando');
+{
+  const ep = 'https://web.push.apple.com/abc', ativa = (quem, e = ep) => como(quem, 'select admin_push_ativar($1, $2, $3) x', [e, 'B'.repeat(87), 'a'.repeat(22)]);
+  ok('Visitante e empresa não ativam avisos do painel', !!(await ativa(anon)).erro && !!(await ativa({ ...a, aal: 'aal1' })).erro && !!(await como(anon, 'select admin_push_teste($1)', [ep])).erro);
+  ok('Equipe ativa avisos; endereço estranho é recusado', (await ativa(SUPER)).rows?.[0]?.x === 'ok' && !(await ativa(SUPER)).erro && !!(await ativa(SUPER, 'https://malo.example/x')).erro && (await um(null, 'select count(*)::int n from push_equipe')).n === 1);
+  ok('Teste do aviso: um por minuto', (await como(SUPER, 'select admin_push_teste($1) x', [ep])).rows?.[0]?.x === 'ok' && (await como(SUPER, 'select admin_push_teste($1) x', [ep])).rows?.[0]?.x === 'espera');
+  ok('Ninguém lê a lista de aparelhos da equipe', !!(await como(anon, 'select * from push_equipe')).erro && !!(await como(SUPER, 'select * from push_equipe')).erro);
+  ok('Desativar tira o aparelho', (await como(SUPER, 'select admin_push_ativo($1) x', [ep])).rows?.[0]?.x === true && !(await como(SUPER, 'select admin_push_sair($1)', [ep])).erro && (await um(null, 'select count(*)::int n from push_equipe')).n === 0);
+}
+await sys(`update robo_execucoes set andamento = jsonb_build_object('fase', 'lendo', 'agora', 'Agrotec', 'em', now()), erros = '{"emp-x: HTTP 403"}' where id = $1`, [ex]);
+r = (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x;
+ok('Painel acompanha a busca ao vivo e os erros', r.estado === 'buscando' && r.ultima.andamento.agora === 'Agrotec' && r.ultima.erros.length === 1, JSON.stringify(r));
+await sys(`update robo_execucoes set andamento = jsonb_build_object('fase', 'lendo', 'em', now() - interval '21 minutes') where id = $1`, [ex]);
+ok('Busca que parou no meio não fica como «buscando»', (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x.estado === 'parou');
 await sys(`update robo_execucoes set fim = now(), resumo = '{"buscotrabajo":{"cargadas":3}}' where id = $1`, [ex]);
 r = (await como(SUPER, 'select admin_robo_estado() x')).rows[0].x;
 ok('Painel mostra o resultado da busca', r.estado === 'pronta' && r.execucao.resumo.buscotrabajo.cargadas === 3, JSON.stringify(r));
