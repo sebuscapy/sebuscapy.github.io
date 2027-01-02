@@ -30,7 +30,7 @@ async function conecta() {
       const s = B.makeWASocket({ auth: state, logger: mudo, syncFullHistory: false, markOnlineOnConnect: false });
       let pediu = false;
       const limite = setTimeout(() => { s.end?.(); fim({ codigo: 408 }); }, 200000);
-      s.ev.on('creds.update', async (c) => { if (c.registered) di({ passo: 'codigo aceptado' }); await saveCreds(); });
+      s.ev.on('creds.update', async (c) => { if (c?.registered) di({ passo: 'codigo aceptado' }); await saveCreds(); });
       s.ev.on('connection.update', async (u) => {
         if (u.qr && p.telefone && !pediu && !state.creds.registered) {
           pediu = true;
