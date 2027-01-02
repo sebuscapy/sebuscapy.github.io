@@ -91,7 +91,7 @@ export function recomendar(d, vacancias, { max = 12, deptoDe = () => null, cerca
     if (cerca && p.ciudad && !misma && !depto && j.modality !== 'remoto') continue;
     const cT = conceptos(j.title), delTitulo = conArea(cT), deIa = conArea((f?.oficios || []).filter((c) => OFICIO[c]));
     // Si el título no dice el oficio («Gestor», «Operador de Robot»), lo dice la ficha que hizo la IA leyendo el anuncio.
-    const oficios = [...new Set([...delTitulo, ...(delTitulo.length ? deIa.slice(0, 1) : deIa)])], comunes = oficios.filter((c) => p.peso[c] >= 0.45);
+    const oficios = [...new Set([...delTitulo, ...deIa.slice(0, delTitulo.length ? 1 : 2)])], comunes = oficios.filter((c) => p.peso[c] >= 0.45);
     const nivel = cT.filter((c) => !OFICIO[c].area && p.peso[c] >= 0.55);
     const mejor = Math.max(0, ...comunes.map((c) => p.peso[c]));
     const enTitulo = [...t].filter((w) => p.titulos.has(w) && !['senior', 'junior'].includes(w));
