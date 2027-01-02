@@ -1,0 +1,73 @@
+// Mensaje positivo del día: una imagen para Telegram, WhatsApp y las historias de Instagram. Son frases propias del sitio (sin citas de nadie ni promesas).
+// Para enseñarle más al robô: agregar una línea [frase de la imagen, texto que la acompaña, dibujo de arte.mjs]. Salen en orden y vuelven a empezar.
+export const FRASES = [
+  ['Cada currículum que enviás es una puerta que tocás', 'Hoy tocá una más. La que se abre puede ser la próxima.', 'puerta'],
+  ['Un «no» de hoy no decide tu mañana', 'Respirá, ajustá lo que haga falta y seguí. Tu camino no termina en una respuesta.', 'sol'],
+  ['Los pasos chicos también avanzan', 'Actualizar un dato, mandar un correo, practicar una respuesta: todo suma.', 'escalera'],
+  ['La suerte te encuentra más fácil en movimiento', 'Mirá vacancias nuevas, hablá con un conocido, animate a preguntar.', 'trebol'],
+  ['Aprender algo nuevo nunca es tiempo perdido', 'Quince minutos por día cambian mucho en un año. ¿Qué vas a aprender hoy?', 'libros'],
+  ['Nadie empezó sabiendo todo', 'Toda persona con experiencia tuvo un primer día. El tuyo también cuenta.', 'semilla'],
+  ['Descansar también es parte del camino', 'Buscar trabajo cansa. Tomate un tereré, cargá energía y volvé con ganas.', 'terere'],
+  ['Tu experiencia vale, aunque no tenga título', 'Cuidar, vender, organizar, resolver: eso también se cuenta en un currículum.', 'estrella'],
+  ['Preparate hoy para la entrevista de mañana', 'Pensá en dos logros tuyos y practicá contarlos en voz alta.', 'globos'],
+  ['No te compares: tu ritmo también llega', 'Cada historia tiene sus tiempos. Mirá cuánto avanzaste vos.', 'montana'],
+  ['La constancia abre más puertas que la prisa', 'Un rato cada día rinde más que un solo día entero.', 'agenda'],
+  ['Pedir ayuda también es de valientes', 'Contá que estás buscando trabajo. Mucha gente quiere dar una mano.', 'megafono'],
+  ['Hoy es un buen día para empezar', 'No hace falta tener todo listo. Hace falta el primer paso.', 'cohete'],
+  ['Lo que sembrás hoy crece aunque no lo veas', 'Seguí regando: los resultados llevan su tiempo.', 'planta'],
+  ['Tu próximo logro empieza con un intento', 'Animate a esa vacancia que te gustó. Lo peor que puede pasar es aprender algo.', 'blanco'],
+  ['Caerse es parte, quedarse no', 'Levantate a tu manera y a tu ritmo, pero levantate.', 'montana'],
+  ['Mostrá lo que sabés hacer', 'Un ejemplo concreto dice más que diez adjetivos en tu currículum.', 'portafolio'],
+  ['Cuidá tu ánimo como cuidás tu currículum', 'Dormí bien, movete un poco y hablá con alguien que te haga bien.', 'corazon'],
+  ['Las oportunidades también se construyen', 'Ladrillo a ladrillo: un curso, un contacto, una postulación.', 'casco'],
+  ['Hoy alguien busca lo que vos sabés hacer', 'Hacé que te encuentre: revisá tus datos y postulate.', 'lupa'],
+  ['El esfuerzo de hoy es la confianza de mañana', 'Cada práctica te deja con más seguridad.', 'escalera'],
+  ['Una buena actitud también se nota', 'Saludar, escuchar y cumplir abre puertas en cualquier trabajo.', 'sol'],
+  ['Cambiar de rumbo no es volver a cero', 'Todo lo que aprendiste viaja con vos.', 'brujula'],
+  ['Celebrá los avances, no solo la llegada', '¿Terminaste tu currículum? ¿Te llamaron? ¿Aprendiste algo? Eso se festeja.', 'trofeo'],
+  ['Seguí: el día difícil también pasa', 'Mañana se mira distinto. Por hoy, hacé lo que puedas.', 'sol'],
+  ['Una habilidad nueva, una puerta más', 'Planillas, idiomas, atención al cliente: elegí una y empezá esta semana.', 'puerta'],
+  ['La paciencia trabaja en silencio', 'Muchas respuestas tardan. Mientras tanto, seguí moviéndote.', 'semilla'],
+  ['Sos más que tu último trabajo', 'También sos lo que aprendiste, lo que superaste y lo que querés lograr.', 'estrella'],
+  ['Hacé una lista corta y cumplila', 'Tres tareas simples por día y la búsqueda avanza sin abrumarte.', 'agenda'],
+  ['El miedo se achica cuando das el paso', 'Mandá ese mensaje, hacé esa llamada, entrá a esa entrevista.', 'cohete'],
+  ['Tu historia sigue, y la escribís vos', 'Un capítulo difícil no es el libro entero.', 'libros'],
+  ['Compartir una vacancia puede cambiar una vida', 'Si no es para vos, puede ser para alguien que conocés.', 'megafono'],
+  ['Trabajar en equipo multiplica', 'Sumá, escuchá y reconocé a quien te ayuda.', 'engranajes'],
+  ['La puntualidad es una carta de presentación', 'Llegar diez minutos antes también habla de vos.', 'agenda'],
+  ['Elegí un objetivo claro para esta semana', 'Cuando sabés a dónde vas, es más fácil decidir el próximo paso.', 'blanco'],
+  ['Lo que hoy practicás mañana te sale solo', 'Repetir no es aburrido: es entrenar.', 'herramientas'],
+  ['Hay días de subida y días de mirador', 'Si hoy cuesta, seguí despacio. La vista llega.', 'montana'],
+  ['Buscá con ganas, elegí con calma', 'Leé bien cada anuncio y desconfiá de quien te pida dinero.', 'lupa'],
+  ['Una sonrisa en la entrevista también suma', 'Respirá hondo, escuchá la pregunta y contá tu historia.', 'globos'],
+  ['Ponele fecha a tus sueños', 'Un plan sencillo con fecha avanza más que una gran idea sin comenzar.', 'agenda'],
+  ['Tu esfuerzo no es invisible', 'Aunque nadie lo diga hoy, cada paso que das cuenta.', 'estrella'],
+  ['Probá de nuevo, con lo que ahora sabés', 'El segundo intento no empieza de cero: empieza con experiencia.', 'brujula'],
+  ['Un saludo puede ser el primer contacto', 'Retomá una charla, contá qué hacés y qué estás buscando.', 'globos'],
+  ['Cuidá tus finanzas, cuidás tu tranquilidad', 'Anotar los gastos de la semana ya es un gran comienzo.', 'cartera'],
+  ['Todo oficio hecho con cariño se nota', 'Hacé bien lo simple. La gente lo recuerda.', 'herramientas'],
+  ['La curiosidad es una gran herramienta', 'Preguntá, investigá, probá. Así se crece en cualquier área.', 'lupa'],
+  ['No esperes sentirte listo para postularte', 'Si cumplís con lo principal, animate. Lo demás también se aprende.', 'cohete'],
+  ['Regalate una hora para vos', 'Una caminata, música o silencio. Después se piensa mejor.', 'sol'],
+  ['Lo importante es no soltar el camino', 'Podés parar, podés doblar, podés pedir ayuda. Lo importante es seguir.', 'brujula'],
+  ['Hoy podés mejorar una línea de tu currículum', 'Cambiá una tarea por un resultado: qué hiciste y qué se logró.', 'portafolio'],
+  ['La suerte y el trabajo se llevan bien', 'Preparate, postulate y dale una oportunidad a lo inesperado.', 'trebol'],
+  ['Agradecer abre caminos', 'Un mensaje de gracias después de la entrevista deja una buena impresión.', 'corazon'],
+  ['Cada meta grande se parte en pedacitos', 'Elegí el pedacito de hoy y empezá por ahí.', 'escalera'],
+  ['Tu lugar también se construye', 'Con paciencia, aprendizaje y buena gente alrededor.', 'casco'],
+  ['Un error enseña lo que un libro no cuenta', 'Anotá qué aprendiste y usalo la próxima vez.', 'pizarra'],
+  ['Creé en vos antes de que otros lo hagan', 'Hacé una lista de cinco cosas que te salen bien. Leela seguido.', 'trofeo'],
+  ['Hoy sumá, aunque sea poquito', 'Poquito todos los días, al final del mes, es mucho.', 'planta'],
+  ['Nunca es tarde para aprender un oficio', 'A los 20 o a los 50, empezar sigue siendo una buena idea.', 'herramientas'],
+  ['Rodeate de gente que te impulse', 'Y sé esa persona para alguien más.', 'corazon'],
+  ['Mañana vas a agradecer lo que hagas hoy', 'Elegí una sola cosa pendiente y terminala.', 'sol'],
+];
+// Día de Paraguay (UTC-3): 'AAAA-MM-DD'.
+export const diaPY = (ahora = Date.now(), mas = 0) => new Date(ahora - 3 * 3600e3 + mas * 86400e3).toISOString().slice(0, 10);
+export const numeroDia = (dia) => Math.round(Date.parse(`${dia}T00:00:00Z`) / 86400e3);
+export function fraseDelDia(dia) { const [titulo, texto, dibujo] = FRASES[numeroDia(dia) % FRASES.length]; return { titulo, texto, dibujo }; }
+export const rutaFrase = (dia, red) => `assets/img/frases/${dia}-${red}.jpg`;   // red: whatsapp (cuadrada), telegram (4:5) o historia (9:16)
+export const textoFrase = (dia, red, site) => {
+  const f = fraseDelDia(dia), url = `${site.replace(/\/$/, '')}/vacancias.html?utm_source=${red}`;
+  return red === 'telegram' ? [`✨ <b>${f.titulo}</b>`, '', f.texto, '', `<a href="${url}">Ver las vacancias de hoy</a>`].join('\n') : [`✨ *${f.titulo}*`, '', f.texto, '', `Vacancias de hoy: ${url}`].join('\n');
+};

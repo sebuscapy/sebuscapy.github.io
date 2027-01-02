@@ -2,6 +2,7 @@
 // Todo sale de la vacancia (su dirección decide la combinación): la misma vacancia da siempre la misma imagen. Sin servicios de afuera ni costo.
 // Para enseñarle más: agregar un tono en TONOS, un motivo en MOTIVOS o un dibujo en DIBUJOS (caja de 400x400) y nombrarlo en PALABRAS o POR_AREA.
 import { readFileSync } from 'node:fs';
+import { fraseDelDia, numeroDia } from './frases.mjs';
 import { soloRemota, placeName, MODALITY } from '../src/assets/js/job-view.js';
 import { salaryLabel } from '../src/assets/js/salary.js';
 
@@ -109,6 +110,21 @@ export const DIBUJOS = {
   cartera: ({ a, b, o, w }) => R(44, 108, 300, 220, 26, a) + R(84, 72, 220, 130, 10, w) + L('M112 104h96M112 130h60', b, 10) + C(264, 118, 22, b) + P('M44 168h300v134a26 26 0 0 1-26 26H70a26 26 0 0 1-26-26z', a) + R(258, 216, 112, 62, 18, o) + C(290, 247, 11, w) + C(92, 330, 32, b) + C(92, 330, 18, w),
   pais: ({ a, b, o, w }) => C(200, 190, 146, w) + L('M62 150c80 26 196 26 276 0M62 232c80-26 196-26 276 0M200 46c-76 84-76 204 0 290M200 46c76 84 76 204 0 290', mezcla(b, w, 0.45), 8) + P('M200 88a78 78 0 0 1 78 78c0 58-78 142-78 142s-78-84-78-142a78 78 0 0 1 78-78z', a) + C(200, 166, 32, w) + R(130, 346, 140, 16, 8, o),
 };
+// Dibujos de los mensajes positivos.
+Object.assign(DIBUJOS, {
+  sol: ({ a, b, o, w }) => veces(7, (i) => G(`translate(200 210) rotate(${i * 30 - 90})`, R(-9, -172, 18, 46, 9, i % 2 ? w : a))) + C(200, 210, 98, a) + P('M20 300c60-46 120-46 180 0s120 46 180 0v60H20z', b) + P('M20 330c60-30 120-30 180 0s120 30 180 0v40H20z', o),
+  montana: ({ a, b, o, w }) => C(92, 96, 40, a) + P('M20 350L158 130l74 118 40-60 108 162z', o) + P('M158 130l-42 67 24 14 20-18 22 20 18-14z', w) + P('M150 350l122-162 108 162z', b) + L('M272 188V78', o, 9) + P('M276 78h74l-20 24 20 24h-74z', a) + L('M60 350c60-10 30-50 90-58s40-46 84-52', w, 7),
+  escalera: ({ a, b, o, w }) => [0, 1, 2, 3].map((i) => R(40 + i * 80, 290 - i * 62, 80, 64 + i * 62, 6, [b, a, b, a][i]) + R(40 + i * 80, 290 - i * 62, 80, 14, 4, w)).join('') + R(24, 348, 352, 14, 7, o) + P('M320 18l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3z', o),
+  trebol: ({ a, b, o, w }) => L('M204 210c10 70 40 110 74 138', o, 16) + [0, 90, 180, 270].map((g) => G(`translate(200 184) rotate(${g + 45})`, P('M0-4C-30-34-66-54-58-92c6-30 42-36 58-10 16-26 52-20 58 10 8 38-28 58-58 88z', g % 180 ? a : b) + L('M0-18v-46', w, 5))).join('') + C(200, 184, 12, w),
+  puerta: ({ a, b, o, w }) => R(86, 44, 228, 306, 10, o) + R(108, 66, 184, 284, 4, w) + C(200, 190, 46, b) + P('M108 300c50-40 120-50 184-20v70H108z', mezcla(b, w, 0.5)) + P('M108 66l110 30v262l-110-8z', a) + C(198, 240, 10, w) + R(40, 346, 320, 14, 7, o),
+  estrella: ({ a, b, o, w }) => P('M200 40l46 100 109 13-81 74 22 108-96-54-96 54 22-108-81-74 109-13z', a) + L('M200 96l24 56 60 8', w, 12) + [[66, 90, 14, b], [340, 84, 20, o], [350, 300, 13, b], [52, 290, 18, w]].map(([x, y, r, c]) => C(x, y, r, c)).join(''),
+  cohete: ({ a, b, o, w }) => G('rotate(35 200 200)', P('M200 30c56 46 70 120 52 206H148C130 150 144 76 200 30z', w) + P('M200 30c26 22 43 49 51 80H149c8-31 25-58 51-80z', a) + C(200, 156, 27, o) + C(200, 156, 15, b) + P('M146 176l-44 54v44l50-38zM254 176l44 54v44l-50-38z', a) + R(160, 236, 80, 20, 6, o) + P('M172 262h56c2 40-14 62-28 90-14-28-30-50-28-90z', b)) + [[70, 90, 9], [320, 300, 11], [110, 50, 6], [350, 210, 7]].map(([x, y, r]) => C(x, y, r, w)).join(''),
+  semilla: ({ a, b, o, w }) => P('M104 244h192l-22 98a18 18 0 0 1-18 14H144a18 18 0 0 1-18-14z', a) + R(88, 220, 224, 40, 12, o) + L('M200 220V112', b, 12) + hoja(200, 176, -62, 0.98, b) + hoja(200, 146, 58, 1.05, w) + C(84, 82, 30, a),
+  blanco: ({ a, b, o, w }) => C(190, 216, 140, a) + C(190, 216, 106, w) + C(190, 216, 72, b) + C(190, 216, 36, w) + L('M190 216L330 76', o, 12) + P('M310 96l4-46 36-32 6 36 36 6-34 38z', o),
+  trofeo: ({ a, b, o, w }) => L('M122 92H70c0 62 24 98 72 104M278 92h52c0 62-24 98-72 104', o, 16) + P('M112 62h176c4 96-20 164-88 176-68-12-92-80-88-176z', a) + P('M200 92l14 30 33 4-24 23 6 32-29-16-29 16 6-32-24-23 33-4z', w) + R(184, 236, 32, 54, 4, o) + R(130, 286, 140, 60, 10, b) + R(108, 338, 184, 18, 8, o),
+  brujula: ({ a, b, o, w }) => C(200, 206, 150, o) + C(200, 206, 120, w) + [0, 90, 180, 270].map((g) => G(`rotate(${g} 200 206)`, R(194, 98, 12, 26, 5, o))).join('') + G('rotate(38 200 206)', P('M200 116l28 90h-56z', a) + P('M200 296l28-90h-56z', b)) + C(200, 206, 13, o) + R(178, 26, 44, 34, 10, a),
+  portafolio: ({ a, b, o, w }) => G('rotate(-6 200 200)', R(84, 44, 232, 308, 18, w) + R(84, 44, 232, 86, 18, a) + C(140, 130, 38, o) + C(140, 130, 29, b) + L('M200 158h86M112 200h174M112 232h174M112 264h110', mezcla(o, w, 0.55), 11)) + C(304, 308, 50, b) + L('M282 310l16 16 30-34', w, 13),
+});
 // El cargo manda; si no dice nada conocido, decide el área.
 const PALABRAS = [
   [/\b(chofer|conductor|repartidor|reparto|delivery|transporte|flota|motorista|driver)/, ['camion']],
@@ -240,4 +256,10 @@ export const resumenPortada = (n) => vertical({ e: estiloResumen(n - 1), titulo:
 export function avisoArte({ titulo, sello, dibujo: d, semilla, pie }, alto = 1350) {
   const n = (k, m) => numero(`${k} ${semilla}`) % m;
   return vertical({ e: { tono: tonoDe(semilla), motivo: NM[n('motivo', NM.length)], dibujo: DIBUJOS[d] ? d : GENERALES[n('dibujo', GENERALES.length)], forma: n('forma', 4), semilla }, titulo, sello: sello || 'Se Busca PY', pie, alto });
+}
+// Mensaje positivo del día, con la medida de cada red: cuadrada (1080) para WhatsApp, 1350 para Telegram y 1920 para las historias.
+export function fraseArte(dia, alto = 1350) {
+  const f = fraseDelDia(dia), n = numeroDia(dia), formas = alto < 1200 ? [0, 2, 3] : [0, 1, 2, 3];
+  return vertical({ e: { tono: NT[(n * 5) % NT.length], motivo: NM[(n * 4) % NM.length], dibujo: f.dibujo, forma: formas[n % formas.length], semilla: dia }, titulo: f.titulo, sello: 'Para vos', alto,
+    pie: ['Mensaje del día', alto > 1500 ? 'Vacancias nuevas: enlace en el perfil' : 'sebuscapy.github.io'] });
 }

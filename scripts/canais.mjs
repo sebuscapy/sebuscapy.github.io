@@ -1,11 +1,12 @@
 // Publica en los canales (y grupos) de Telegram y WhatsApp, o conecta WhatsApp si alguien lo pidió en el panel.
-// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes y trece vacancias sueltas por día, una publicación por hora (WhatsApp recibe solo seis de las sueltas). Sin nada pendiente, no publica.
+// Lo que toca publicar está en agendador.canal_agenda: tres resúmenes, el mensaje del día (7h) y doce vacancias sueltas, una publicación por hora (WhatsApp recibe solo seis de las sueltas). Sin nada pendiente, no publica.
 // El registro del GitHub es público: aquí no se escriben números, códigos ni textos de error de terceros.
 // Ensayo: CANAIS_ENSAIO=true muestra los textos y no envía nada.
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { elegir, textoWhatsapp, textoTelegram, sortear, avulsaWhatsapp, avulsaTelegram } from '../src/assets/js/canal-post.js';
 import { resumenDeTurno, tonoDe } from './arte.mjs';
+import { diaPY, rutaFrase, textoFrase } from './frases.mjs';
 import { avisarEquipe } from './avisa-equipe.mjs';
 import { whatsapp } from './whatsapp.mjs';
 
@@ -64,7 +65,7 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     if (!r.grupo) process.exitCode = 1;
   }
 } else {
-  const agenda = ENSAIO ? [{ tipo: 'resumo', whatsapp: true }, { tipo: 'avulsa', whatsapp: true }] : await q(`update agendador.canal_agenda set feito_em = now() where feito_em is null and em between now() - interval '90 minutes' and now() returning tipo, whatsapp`);
+  const agenda = ENSAIO ? [{ tipo: 'resumo', whatsapp: true }, { tipo: 'avulsa', whatsapp: true }, { tipo: 'frase', whatsapp: true }] : await q(`update agendador.canal_agenda set feito_em = now() where feito_em is null and em between now() - interval '90 minutes' and now() returning tipo, whatsapp`);
   const tipos = [...new Set(agenda.map((x) => x.tipo))], sueltaNoWa = agenda.some((x) => x.tipo === 'avulsa' && x.whatsapp);
   if (!tipos.length) console.log('No hay nada en la agenda para este horario.');
   const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;
@@ -105,6 +106,17 @@ if (s.estado === 'pedido' && s.telefone && Date.now() - new Date(s.pedido_em) < 
     for (const { destino } of noWhatsapp) await registra('whatsapp', destino, tipo, vagas, r[destino] === 'ok' ? null : r.caiu ? 'O WhatsApp desconectou o número' : `WhatsApp (${destino}): ${r[destino] || r.erro || 'sem resposta'}`);
   }
 
+  if (tipos.includes('frase')) {
+    // Mensaje positivo: una vez por día, con la imagen a la medida de cada red.
+    const dia = diaPY(), foto = (red) => `${SITE}/${rutaFrase(dia, red)}`;
+    const [ya] = ENSAIO ? [] : await q(`select 1 from canal_posts where erro is null and tipo = 'frase' and em > now() - interval '12 hours'`);
+    if (ya) console.log('Mensaje del día: ya salió.');
+    else if (!(await existe(foto('whatsapp')))) falhas.push('A imagem do dia ainda não está no site');
+    else {
+      await telegram('frase', { texto: textoFrase(dia, 'telegram', SITE), vagas: [] }, foto('telegram'));
+      await noWa('frase', textoFrase(dia, 'whatsapp', SITE), [], foto('whatsapp'));
+    }
+  }
   if (tipos.includes('resumo')) {
     // Nunca dos resúmenes seguidos en el mismo canal, aunque la tarea corra dos veces.
     const recentes = new Set(ENSAIO ? [] : (await q(`select canal from canal_posts where erro is null and tipo = 'resumo' and em > now() - interval '2 hours'`)).map((x) => x.canal));

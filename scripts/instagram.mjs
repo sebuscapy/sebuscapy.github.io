@@ -8,6 +8,7 @@ import pg from 'pg';
 import { elegir, sortear } from '../src/assets/js/canal-post.js';
 import { textoInstagram, textoInstagramSuelta } from '../src/assets/js/instagram-post.js';
 import { resumenDeTurno, tonoDe } from './arte.mjs';
+import { diaPY, rutaFrase } from './frases.mjs';
 import { avisarEquipe } from './avisa-equipe.mjs';
 
 // Horas de Paraguay de los generales y las historias; lo que falla sale en la vuelta siguiente.
@@ -48,7 +49,7 @@ try {
     }
     const [rec] = await q(`select 1 from instagram_posts where erro is null and not extra and em > now() - interval '40 minutes'`);
     const [hoy] = await q(`select extract(hour from l)::int hora, (select count(*) from instagram_posts where erro is null and not extra and tipo = 'general' and em >= d)::int generales,
-      (select count(*) from instagram_posts where erro is null and not extra and tipo = 'suelta' and em >= d)::int sueltas, (select count(*) from instagram_posts where erro is null and not extra and tipo = 'historia' and em >= d)::int historias
+      (select count(*) from instagram_posts where erro is null and not extra and tipo = 'suelta' and em >= d)::int sueltas, (select count(*) from instagram_posts where erro is null and not extra and tipo = 'historia' and em >= d)::int historias, (select count(*) from instagram_posts where erro is null and tipo = 'frase' and em >= d)::int frases
       from (select l, (date_trunc('day', l) + interval '3 hours') at time zone 'UTC' d from (select (now() at time zone 'UTC') - interval '3 hours' l) a) b`);
     const faltan = (horas, hechas) => hechas < horas.filter((h) => h <= hoy.hora).length;
     const existe = async (u) => process.env.SEM_REDE === 'true' || !!(await fetch(u, { method: 'HEAD' }).catch(() => null))?.ok;
@@ -71,9 +72,10 @@ try {
       if (!eu) throw new Error(`o token não dá acesso à conta ${CONTA}`);
       return eu;
     };
+    const frase = `${SITE}/${rutaFrase(diaPY(), 'historia')}`;   // el mensaje positivo del día sale como historia: la API no publica notas
     async function publicar(tipo, vagas) {
       const texto = tipo === 'general' ? textoInstagram(vagas) : tipo === 'suelta' ? textoInstagramSuelta(vagas[0]) : '';
-      if (ENSAIO) return console.log(`--- Instagram: ${tipo} (${vagas.length}) ---\n${texto}\n${vagas.map(img).join('\n')}`);
+      if (ENSAIO) return console.log(`--- Instagram: ${tipo} (${vagas.length}) ---\n${texto}\n${tipo === 'frase' ? frase : vagas.map(tipo === 'historia' ? vertical : img).join('\n')}`);
       let erro = null;
       try {
         const eu = await cuenta(), filhos = [];
@@ -81,7 +83,7 @@ try {
         if (tipo === 'general') for (const u of [capa, ...vagas.map(img)]) filhos.push((await ig(`${eu}/media`, { image_url: u, is_carousel_item: 'true' })).id);
         const pai = (await ig(`${eu}/media`, tipo === 'general' ? { media_type: 'CAROUSEL', children: filhos.join(','), caption: texto }
           : tipo === 'suelta' ? { image_url: img(vagas[0]), caption: texto }
-            : { media_type: 'STORIES', image_url: (await existe(vertical(vagas[0]))) ? vertical(vagas[0]) : img(vagas[0]) })).id;
+            : { media_type: 'STORIES', image_url: tipo === 'frase' ? frase : (await existe(vertical(vagas[0]))) ? vertical(vagas[0]) : img(vagas[0]) })).id;
         for (let i = 0; i < 12; i++) { const c = (await ig(pai, { metodo: 'GET', campos: 'status_code' })).status_code; if (c === 'FINISHED') break; if (c === 'ERROR' || i === 11) throw new Error('as imagens não foram aceitas'); await espera(10000); }
         await ig(`${eu}/media_publish`, { creation_id: pai });
       } catch (e) { erro = `Instagram: ${e.code === 190 ? 'a autorização venceu, é preciso gerar outro token' : e.message}`; }
@@ -96,6 +98,7 @@ try {
       else if (hoy.sueltas < SUELTAS) vagas.push(...await una(tipo, []));
       if (vagas.length >= (tipo === 'general' ? 2 : 1)) await publicar(tipo, vagas); else console.log(`Instagram: nada para publicar (${tipo}).`);
       if (faltan(HISTORIAS, hoy.historias)) { const h = await una('historia', vagas.map((v) => v.id)); if (h.length) await publicar('historia', h); }
+      else if (hoy.hora >= 8 && !hoy.frases && (await existe(frase))) await publicar('frase', []);
     }
   }
 } finally { await db.end(); }
