@@ -583,6 +583,19 @@ export async function siteCountries() {
   const c = await sb();
   return must(await c.rpc('site_countries', { days: 90 }));
 }
+// Relatórios estratégicos do painel (supabase/migrations/20270102000101).
+export async function adminEstrategico(dias) {
+  if (DEMO) return structuredClone(globalThis.demoEstrategico || (await import('./demo-estrategico.js')).demoEstrategico(dias, demoCasos, demoPremissas));
+  const c = await sb();
+  return must(await c.rpc('admin_estrategico', { p_dias: dias }));
+}
+const demoCasos = []; let demoPremissas = null;
+export async function adminPremissas(dados) { if (DEMO) { demoPremissas = dados; return; } const c = await sb(); must(await c.rpc('admin_relatorio_premissas', { p_dados: dados })); }
+export async function adminCaso(tipo, nota, relato, publicar) {
+  if (DEMO) { demoCasos.unshift({ id: demoCasos.length + 1, tipo, nota, relato, publicar, quando: new Date().toISOString().slice(0, 10) }); return; }
+  const c = await sb(); must(await c.rpc('admin_relatorio_caso', { p_tipo: tipo, p_nota: nota, p_relato: relato, p_publicar: publicar }));
+}
+export async function adminCasoApagar(id) { if (DEMO) { demoCasos.splice(demoCasos.findIndex((x) => x.id === id), 1); return; } const c = await sb(); must(await c.rpc('admin_relatorio_caso_apagar', { p_id: id })); }
 // Números do painel (início, resultados e relatório). dias = 0: desde a primeira visita.
 export async function adminRelatorio(dias) {
   if (DEMO) return demoRelatorio(dias);

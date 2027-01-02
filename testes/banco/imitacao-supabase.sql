@@ -28,11 +28,15 @@ create schema cron; create table cron.job (jobid bigserial, jobname text unique,
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$
   insert into cron.job (jobname, schedule, command) values (n, s, c) on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
 create function cron.unschedule(n text) returns boolean language sql as $$ delete from cron.job where jobname = n returning true $$;
+create table cron.job_run_details (jobid bigint, status text, start_time timestamptz);
 grant usage on schema cron to owner; grant all on all tables in schema cron to owner; grant all on all sequences in schema cron to owner; grant execute on all functions in schema cron to owner;
 
 create schema net; create table net.chamadas (id bigserial, url text, body jsonb, headers jsonb);
 create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
   returns bigint language sql as $$ insert into net.chamadas (url, body, headers) values (url, body, headers) returning id $$;
+create function net.http_get(url text, params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+  returns bigint language sql as $$ insert into net.chamadas (url, headers) values (url, headers) returning id $$;
+create table net._http_response (id bigint, status_code int, timed_out boolean, error_msg text, created timestamptz default now());
 grant usage on schema net to owner; grant all on all tables in schema net to owner; grant all on all sequences in schema net to owner; grant execute on all functions in schema net to owner;
 
 create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);

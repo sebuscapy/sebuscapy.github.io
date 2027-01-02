@@ -6,6 +6,7 @@ import { AREAS, waNumber, safeHref } from './job-view.js';
 import { cityCombobox, loadCities } from './cities.js';
 import { CONFIG } from './config.js';
 import { loadInicio, loadResultados, loadRelatorio, loadLinkedin, loadLinks } from './admin-resultados.js';
+import { loadEstrategicos } from './admin-estrategicos.js';
 import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
@@ -38,6 +39,7 @@ function tab(name, { historico = true } = {}) {
   if (name === 'inicio') loadInicio();
   if (name === 'res') loadResultados();
   if (name === 'rel') loadRelatorio();
+  if (name === 'est') loadEstrategicos();
   if (name === 'li') loadLinkedin();
   if (name === 'links') loadLinks();
   $('#menu-aba').textContent = $(`[data-tab=${name}]`).firstChild.textContent.trim();

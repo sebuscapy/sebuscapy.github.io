@@ -4,19 +4,19 @@ import { vagasProntas, tituloPorSlug, loadVagas } from './admin-vagas.js';
 import { mapHTML } from './stats.js';
 import { $, $$, esc, toast } from './lib.js';
 
-const ORIGEM = { linkedin: 'LinkedIn', google: 'Google', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', directo: 'Direto ou não identificado', otros: 'Outros sites' };
+export const ORIGEM = { linkedin: 'LinkedIn', google: 'Google', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', directo: 'Direto ou não identificado', otros: 'Outros sites' };
 const MOTIVO = ['Pediram dinheiro, depósito ou curso pago', 'A empresa não existe ou não responde', 'Informação falsa ou enganosa', 'Requisitos discriminatórios', 'Outro motivo', 'A vaga já fechou', 'Dados errados (cidade, salário, contato)'];
 const SITUACAO = { published: 'No ar', review: 'Em revisão', rejected: 'Recusada', removed: 'Retirada', expired: 'Vencida', closed: 'Encerrada' };
 const CONTA = { pending: 'Aguardando', approved: 'Aprovada', rejected: 'Recusada', blocked: 'Bloqueada' };
-const COR = { cliques: '#C2410C', visitas: '#0C8599', leituras: '#0C8599', vagas: '#10204A', envios: '#C2410C' };
+export const COR = { cliques: '#C2410C', visitas: '#0C8599', leituras: '#0C8599', vagas: '#10204A', envios: '#C2410C' };
 const PERIODOS = [[7, '7 dias'], [30, '30 dias'], [90, '90 dias'], [0, 'Tudo']];
 
-const num = (v) => Number(v || 0).toLocaleString('pt-BR');
-const pct = (a, b) => (b ? `${(a / b * 100).toLocaleString('pt-BR', { maximumFractionDigits: a / b < 0.1 ? 1 : 0 })}%` : '–');
-const soma = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
+export const num = (v) => Number(v || 0).toLocaleString('pt-BR');
+export const pct = (a, b) => (b ? `${(a / b * 100).toLocaleString('pt-BR', { maximumFractionDigits: a / b < 0.1 ? 1 : 0 })}%` : '–');
+export const soma = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
 // A série vem como «2027-01-01»: sem passar por Date, para o dia não mudar com o fuso do aparelho.
 const diaBR = (d) => d.slice(0, 10).split('-').slice(1).reverse().join('/');
-const dataBR = (d) => new Date(d).toLocaleDateString('pt-BR');
+export const dataBR = (d) => new Date(d).toLocaleDateString('pt-BR');
 const plural = (n, um, varios) => `${num(n)} ${n === 1 ? um : varios}`;
 
 // ---------- dados (um pedido por período; «Atualizar» pede de novo) ----------
@@ -40,7 +40,7 @@ function variacao(r, k) {
   const v = Math.round((b - a) / a * 100);
   return v === 0 ? 'igual ao período anterior' : `${v > 0 ? '▲' : '▼'} ${num(Math.abs(v))}% · antes: ${num(a)}`;
 }
-function barras(rows, { nome = 'nome', valor, cor, abre, rotulo = (x) => x, limite = 8 }) {
+export function barras(rows, { nome = 'nome', valor, cor, abre, rotulo = (x) => x, limite = 8 }) {
   const l = rows.filter((r) => Number(r[valor]) > 0);
   if (!l.length) return '<p class="muted">Ainda sem dados neste período.</p>';
   const max = Math.max(...l.map((r) => Number(r[valor])));
@@ -76,9 +76,9 @@ function mostraColuna(e) {
   const g = e.target.closest?.('.colunas g[data-n]');
   if (g) g.closest('.colunas').querySelector('.colunas-leitura').textContent = g.dataset.n;
 }
-function tabela(cols, rows, { vazio = 'Nada neste período.', limite = 15 } = {}) {
+export function tabela(cols, rows, { vazio = 'Nada neste período.', limite = 15 } = {}) {
   if (!rows.length) return `<p class="muted">${esc(vazio)}</p>`;
-  const linha = (r) => `<tr>${cols.map(([, f, n]) => `<td${n ? ' class="n"' : ''}>${f(r)}</td>`).join('')}</tr>`;
+  const linha = (r) => `<tr>${cols.map(([, f, n]) => { const t = f(r); return `<td${n ? ' class="n"' : String(t).replace(/<[^>]*>/g, '').length > 50 ? ' class="larga"' : ''}>${t}</td>`; }).join('')}</tr>`;
   return `<div class="tabela"><table class="t"><thead><tr>${cols.map(([t, , n]) => `<th${n ? ' class="n"' : ''}>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, limite).map(linha).join('')}</tbody></table></div>${rows.length > limite ? `<p class="muted nota">Mostrando ${limite} de ${num(rows.length)}.</p>` : ''}`;
 }
 const vagaLink = (v) => (v.no_ar ? `<a href="../vacancia/${encodeURIComponent(v.slug)}/" target="_blank" rel="noopener">${esc(v.title)}</a>` : `${esc(v.title)} <span class="muted">(${esc((SITUACAO[v.status] === 'No ar' ? 'Vencida' : SITUACAO[v.status] || v.status).toLowerCase())})</span>`);
@@ -139,7 +139,7 @@ const DETALHE = {
 };
 const COL_PAG = [['Página', (p) => esc(p.pagina)], ['Visitas', (p) => num(p.n), 1]];
 const COL_FONTE = [['Fonte', (f) => esc(f.nome)], ['Novas', (f) => num(f.novas), 1], ['No ar', (f) => num(f.no_ar), 1], ['Leituras', (f) => num(f.leituras), 1], ['Cliques', (f) => num(f.cliques), 1], ['Retiradas', (f) => num(f.retiradas), 1]];
-const ficha = (l, v) => `<div class="stat"><span>${esc(l)}</span><b>${typeof v === 'string' ? esc(v) : num(v)}</b></div>`;
+export const ficha = (l, v) => `<div class="stat"><span>${esc(l)}</span><b>${typeof v === 'string' ? esc(v) : num(v)}</b></div>`;
 function grupo(r, n, campo, lista) {
   const g = r[lista].find((x) => x.nome === n) || { no_ar: 0, leituras: 0, cliques: 0 };
   const v = r.vagas.filter((x) => x[campo] === n);
@@ -151,7 +151,7 @@ function paginas(ps) {
   return [...m].map(([pagina, n]) => ({ pagina, n })).sort((a, b) => b.n - a.n);
 }
 const PAG = { '/': 'Página inicial', '/index.html': 'Página inicial', '/vacancias.html': 'Lista de vagas', '/guia.html': 'Guia', '/empresas.html': 'Para empresas', '/empresa/registro.html': 'Cadastro de empresa', '/legal.html': 'Termos e privacidade', '/seguridad.html': 'Segurança', '/ciudades.html': 'Cidades', '/enviar-curriculum.html': 'Enviar currículo' };
-function nomePagina(p) {
+export function nomePagina(p) {
   if (PAG[p]) return PAG[p];
   const v = p.match(/^\/vacancia\/([^/]+)/);
   return v ? `Vaga: ${v[1].replace(/-[0-9a-f]{6}$/, '').replace(/-/g, ' ')}` : p;
@@ -272,7 +272,7 @@ export function loadRelatorio(novo = false) {
   }, novo);
 }
 // Planilha: ponto e vírgula e BOM, para o Excel em português abrir as colunas e os acentos certos.
-const celula = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export const celula = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function planilha(r) {
   const l = [['Relatório do Se Busca PY', periodo(r)], [], ['Dia', 'Visitas', 'Leituras', 'Cliques', 'Vagas novas'], ...r.serie.map((d) => [d.dia, d.visitas, d.leituras, d.cliques, d.vagas]),
     [], ['Cidade', 'No ar', 'Leituras', 'Cliques'], ...r.cidades.map((c) => [c.nome, c.no_ar, c.leituras, c.cliques]),
@@ -320,7 +320,7 @@ export function loadInicio() {
     $('#inicio-robo').innerHTML = u ? `<strong>Robô de vagas:</strong> última corrida em ${esc(new Date(u.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}${erros ? `, com ${plural(erros, 'erro', 'erros')}` : ', sem erros'}. ${plural(d.cargadas_7d, 'vaga carregada', 'vagas carregadas')} em 7 dias.` : '<strong>Robô de vagas:</strong> nenhuma corrida registrada.';
   }).catch(() => { $('#inicio-robo').textContent = 'Não foi possível ler o estado do robô.'; });
 }
-const METAS = [['cliques', 'Cliques por semana', 'nos últimos 7 dias'], ['visitas', 'Visitas por semana', 'nos últimos 7 dias'], ['empresas', 'Empresas aprovadas', 'no total'], ['boletim', 'Inscritos no boletim', 'no total']];
+export const METAS = [['cliques', 'Cliques por semana', 'nos últimos 7 dias'], ['visitas', 'Visitas por semana', 'nos últimos 7 dias'], ['empresas', 'Empresas aprovadas', 'no total'], ['boletim', 'Inscritos no boletim', 'no total']];
 let painel = null;
 async function carregaPainel() {
   painel = await adminPainel();

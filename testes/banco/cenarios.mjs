@@ -1077,6 +1077,59 @@ titulo('Painel: países, lista «no publicar», regras do robô, chat e contatos
   await sys(`delete from contact_messages where email = 'ana@panel.test'`); await sys('delete from chat_duvidas where id = $1', [dv?.id]);
 }
 
+titulo('Relatórios estratégicos');
+{
+  const est = async (d = 90) => (await um(SUPER, 'select admin_estrategico($1) x', [d]))?.x;
+  for (const f of ['admin_estrategico(30)', "admin_relatorio_premissas('{}')", "admin_relatorio_caso('entrevista', null, 'x', false)", 'admin_relatorio_caso_apagar(1)']) {
+    ok(`Visitante não usa ${f.split('(')[0]}`, !!(await como(anon, `select ${f}`)).erro);
+    ok(`Empresa não usa ${f.split('(')[0]}`, !!(await como(a, `select ${f}`)).erro);
+    ok(`Sem o código do celular não usa ${f.split('(')[0]}`, !!(await como(SUPER_SEM_CODIGO, `select ${f}`)).erro);
+  }
+  for (const t of ['medicoes', 'disponibilidade', 'relatorio_textos', 'relatorio_casos']) ok(`Tabela ${t} fechada para quem não é da equipe`, !!(await como(anon, `select * from ${t}`)).erro && !!(await como(a, `select * from ${t}`)).erro);
+  const e0 = await como(SUPER, 'select admin_estrategico(90) x'), r0 = e0.rows?.[0]?.x;
+  ok('Monta os dados', !!r0?.vagas && Array.isArray(r0.meses) && r0.meses.length >= 1, e0.erro);
+  const j = await um(null, `select id, slug from jobs where status = 'published' and expires_at > now() limit 1`);
+  await sys(`insert into events (kind, job_id, page, country) select 'job_view', $1, '/x', p from unnest(array['US','US','PY']) p`, [j.id]);
+  const r1 = await est(), v = r1.vagas.find((x) => x.slug === j.slug);
+  ok('Leitura dos EUA fica separada', r1.total.leituras === r0.total.leituras + 1 && r1.total.leituras_eua === r0.total.leituras_eua + 2 && v.eua >= 2, JSON.stringify([r0.total, r1.total]));
+  ok('Vagas no ar iguais às do site', r1.vagas.filter((x) => x.no_ar).length === (await um(null, 'select count(*)::int n from public_jobs')).n);
+  ok('Nada de pessoa nos dados', !/@[a-z0-9-]+\.(test|com)/i.test(JSON.stringify(r1)));
+  await como(SUPER, `select admin_relatorio_premissas('{"preco": 1}')`);
+  await como(SUPER, `select admin_relatorio_caso('nps_candidato', 9, 'Encontré trabajo', true)`);
+  ok('Nota fora de 0 a 10 é recusada', !!(await como(SUPER, `select admin_relatorio_caso('nps_candidato', 11, '', false)`)).erro);
+  ok('Contratação não leva nota', !!(await como(SUPER, `select admin_relatorio_caso('contratacao', 5, '', false)`)).erro);
+  const r2 = await est();
+  ok('Premissas e casos aparecem', r2.textos.premissas?.preco === 1 && r2.casos.length === 1 && r2.casos[0].nota === 9);
+  await como(SUPER, 'select admin_relatorio_caso_apagar($1)', [r2.casos[0].id]);
+  ok('Caso apagado some', (await est()).casos.length === 0);
+  // Site no ar: cada passada anota a resposta da anterior.
+  await sys('select agendador.disponibilidade()');
+  const ped = async () => (await um(null, 'select pedido from agendador.disponibilidade_pedido')).pedido;
+  await sys('insert into net._http_response (id, status_code) values ($1, 200)', [await ped()]); await sys('select agendador.disponibilidade()');
+  await sys('insert into net._http_response (id, status_code, timed_out) values ($1, null, true)', [await ped()]); await sys('select agendador.disponibilidade()');
+  await sys('select agendador.disponibilidade()'); // sem resposta ainda: não conta
+  const da = await um(null, 'select checagens, no_ar from disponibilidade');
+  ok('Conta as checagens e as quedas', da?.checagens === 2 && da?.no_ar === 1, JSON.stringify(da));
+  // Medição dos cookies, combinada com a migração 20270102000001: aqui com números conhecidos.
+  await sys(`create table if not exists visitantes_dia (dia date, anterior date, primera date, idioma text, pais text, aparato text, fuente text, perfil text, n int)`);
+  await sys(`create table if not exists paginas_dia (dia date, pagina text, idioma text, aparato text, n int, segundos bigint, lcp_b int, lcp_m int, lcp_r int, inp_b int, inp_m int, inp_r int, cls_b int, cls_m int, cls_r int)`);
+  await sys('alter table visitantes_dia owner to owner'); await sys('alter table paginas_dia owner to owner');
+  await sys('delete from visitantes_dia'); await sys('delete from paginas_dia');
+  const H = `(now() at time zone 'America/Asuncion')::date`;
+  const ins = await sys(`insert into visitantes_dia (dia, anterior, primera, idioma, pais, aparato, fuente, perfil, n) values
+    (${H} - 10, null, ${H} - 10, 'es', 'PY', 'celular', 'linkedin', 'persona', 10),
+    (${H} - 2, ${H} - 10, ${H} - 10, 'es', 'PY', 'celular', 'directo', 'persona', 4),
+    (${H} - 1, ${H} - 2, ${H} - 10, 'pt', 'BR', 'computadora', 'directo', 'persona', 3),
+    (${H} - 1, null, ${H} - 1, 'es', 'PY', 'celular', 'google', 'persona', 2)`);
+  const eau = await como(SUPER, 'select admin_estrategico(90) x'), au = eau.rows?.[0]?.x?.audiencia; if (eau.erro) console.log(eau.erro);
+  ok('DAU, WAU e MAU sem contar a mesma pessoa duas vezes', !ins.erro && au?.dau === 5 && au?.wau === 6 && au?.mau === 12 && au?.unicos === 12, JSON.stringify([ins.erro, au]));
+  const r7 = au?.retorno?.find((x) => x.dias === 7 && x.perfil === 'persona');
+  ok('Volta após 7 dias sobre quem já teve 7 dias', r7?.base === 10 && r7?.voltaram === 4, JSON.stringify(r7));
+  ok('Novos e recorrentes', au?.novos === 12 && au?.recorrentes === 0);
+  const au7 = (await est(7)).audiencia;
+  ok('Recorrentes num período curto', au7?.novos === 2 && au7?.recorrentes === 4, JSON.stringify(au7));
+}
+
 // ---------------------------------------------------------------- resultado
 const falhas = res.filter((x) => !x.ok);
 let atual = '';

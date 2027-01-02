@@ -22,6 +22,7 @@
     <button type="button" data-tab="add">Adicionar vaga da busca diária</button>
     <button type="button" data-tab="res">Resultados do teste</button>
     <button type="button" data-tab="rel">Relatório</button>
+    <button type="button" data-tab="est">Relatórios estratégicos</button>
     <button type="button" data-tab="li">Posts do LinkedIn</button>
     <button type="button" data-tab="links">Links das vagas</button>
     <button type="button" data-tab="contas" data-so="gestor" hidden>Contas e equipe</button>
@@ -190,6 +191,15 @@
         <div class="seg" data-periodos role="group" aria-label="Período" style="margin-top:12px;width:fit-content"></div>
         <p class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn btn-dark btn-sm" data-relatorio-acao="imprimir" disabled>Imprimir ou salvar em PDF</button><button type="button" class="btn btn-line btn-sm" data-relatorio-acao="planilha" disabled>Baixar planilha</button></p></div>
       <div id="relatorio" style="margin-top:16px"></div>
+    </section>
+    <section data-panel="est" hidden>
+      <div class="nao-imprime"><h1 style="font-size:30px">Relatórios estratégicos</h1>
+        <div id="est-lista"><p class="muted">Toque num relatório para abrir, imprimir ou baixar. Só aparece número medido de verdade: o que ainda não existe diz o que falta para medir.</p>
+          <div id="est-resumo" style="margin-top:14px"></div>
+          <label class="f" style="margin-top:14px;max-width:420px">Procurar relatório<input class="input" type="search" id="est-busca" autocomplete="off"></label></div>
+        <div class="seg" id="est-periodos" role="group" aria-label="Período" style="margin-top:12px;width:fit-content"><button type="button" data-est-dias="7">7 dias</button><button type="button" data-est-dias="30">30 dias</button><button type="button" data-est-dias="90">90 dias</button><button type="button" data-est-dias="0">Tudo</button></div>
+        <p class="row" id="est-acoes" style="gap:8px;margin-top:12px" hidden><button type="button" class="btn btn-line btn-sm" data-est-acao="voltar">‹ Todos os relatórios</button><button type="button" class="btn btn-dark btn-sm" data-est-acao="imprimir">Imprimir ou salvar em PDF</button><button type="button" class="btn btn-line btn-sm" data-est-acao="planilha">Baixar planilha</button></p></div>
+      <div id="est-corpo" style="margin-top:16px"></div>
     </section>
     <section data-panel="contas" hidden>
       <h1 style="font-size:30px">Contas e equipe</h1>

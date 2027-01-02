@@ -395,6 +395,31 @@ const titulo = (t) => { secao = t; };
   const [arq] = await Promise.all([p.waitForEvent('download'), p.click('[data-relatorio-acao=planilha]')]);
   ok('Baixa a planilha', /^relatorio-se-busca-py-.*\.csv$/.test(arq.suggestedFilename()));
   ok('Resultados mostram o que as pessoas buscam', /chofer camión/.test(await p.locator('#buscas').textContent()));
+  // relatórios estratégicos
+  await p.click('[data-tab=est]'); await p.waitForSelector('.est-linha');
+  const nEst = () => p.locator('.est-linha').count(), corpoEst = () => p.locator('#est-corpo').innerText();
+  ok('Os 55 relatórios estratégicos aparecem', (await nEst()) === 55, String(await nEst()));
+  await p.fill('#est-busca', 'golpes'); await p.waitForTimeout(200);
+  ok('Procurar relatório filtra a lista', (await nEst()) > 0 && (await nEst()) < 10); await p.fill('#est-busca', ''); await p.waitForTimeout(200);
+  for (const g of ['frentes', 'investidores', 'empresas', 'parceiros', 'candidatos', 'tecnica', 'gestao']) {
+    await p.click(`[data-est-grupo=${g}]`); await p.waitForSelector('.est-folha'); const t = await corpoEst();
+    ok(`Grupo «${g}» abre sem buraco nos textos`, !/undefined|NaN|\[object|Infinity|Não foi possível montar/.test(t), (t.match(/.{30}(undefined|NaN|\[object|Infinity|Não foi possível).{20}/) || [''])[0]);
+    await p.click('[data-est-acao=voltar]'); await p.waitForSelector('.est-linha');
+  }
+  await p.click('[data-est="1"]'); await p.waitForSelector('.est-folha');
+  const [csvEst] = await Promise.all([p.waitForEvent('download'), p.click('[data-est-acao=planilha]')]);
+  ok('Relatório estratégico baixa a planilha', /\.csv$/.test(csvEst.suggestedFilename()) && /Resumo executivo mensal/.test(require('fs').readFileSync(await csvEst.path(), 'utf8')));
+  await p.evaluate(() => { window.imprimiu = 0; window.print = () => { window.imprimiu++; }; }); await p.click('[data-est-acao=imprimir]'); await p.waitForTimeout(200);
+  ok('Relatório estratégico abre a impressão', await p.evaluate(() => window.imprimiu) === 1);
+  await p.click('[data-est-dias="7"]'); await p.waitForTimeout(400); ok('Trocar o período mantém o relatório aberto', (await p.locator('.est-folha').count()) === 1 && await p.locator('[data-est-dias="7"]').getAttribute('aria-pressed') === 'true');
+  await p.click('[data-est-acao=voltar]'); await p.click('[data-est=E2]'); await p.waitForSelector('[data-caso]');
+  await p.selectOption('[data-caso] [name=tipo]', 'entrevista'); await p.fill('[data-caso] [name=relato]', 'Relato de teste <b>x</b>'); await p.click('[data-caso] button'); await p.waitForTimeout(500);
+  ok('Anota um caso real, com o texto escapado', /Relato de teste <b>x<\/b>/.test(await corpoEst()));
+  await p.locator('[data-caso-apagar]').first().click(); ok('Apagar pede confirmação', /Toque de novo/.test(await corpoEst())); await p.locator('[data-caso-apagar]').first().click(); await p.waitForTimeout(500); ok('Apaga o caso', !/Relato de teste/.test(await corpoEst()));
+  await p.click('[data-est-acao=voltar]'); await p.click('[data-est=E3]'); await p.click('.est-folha summary'); const antesE3 = await corpoEst();
+  await p.fill('[data-premissas] [name="0-preco"]', '50000'); await p.click('[data-premissas] button'); await p.waitForTimeout(500);
+  ok('Mudar as premissas refaz a conta', /50\.000/.test(await corpoEst()) && antesE3 !== await corpoEst());
+  await p.click('[data-est-acao=voltar]');
   // vagas: filtros, várias de uma vez e edição
   await p.click('[data-tab=vag]'); await p.waitForTimeout(300);
   const linhas = () => p.locator('#vagas .vaga-linha').count();
@@ -448,7 +473,7 @@ const titulo = (t) => { secao = t; };
   await p.click('#menu-abrir'); ok('O botão abre o menu', await p.locator('[data-tab=res]').isVisible());
   await p.click('[data-tab=res]'); await p.waitForTimeout(300);
   ok('Escolher fecha o menu e mostra a aba', !(await p.locator('[data-tab=rel]').isVisible()) && /Resultados/.test(await p.locator('#menu-aba').textContent()));
-  for (const t of ['vag', 'li', 'links', 'rel', 'inicio']) { await p.click('#menu-abrir'); await p.click(`[data-tab=${t}]`); await p.waitForTimeout(200); const w = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(`«${t}» cabe na tela`, w <= 0, String(w)); }
+  for (const t of ['vag', 'li', 'links', 'rel', 'est', 'inicio']) { await p.click('#menu-abrir'); await p.click(`[data-tab=${t}]`); await p.waitForTimeout(200); const w = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(`«${t}» cabe na tela`, w <= 0, String(w)); }
   await p.context().close();
 
   titulo('Equipe: analista');
