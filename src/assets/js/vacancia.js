@@ -1,7 +1,7 @@
 // Página de una vacancia: postular, compartir, copiar enlace y denunciar
 import { boot, loggedIn } from './app.js';
 import { getJob, listJobs, vacanciaCerrada, report, requestTakedown, track } from './api.js';
-import { jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
+import { cityLabel, jobPageBody, expiresLabel, esc, titleWithPlace, parecidas, parecidasBody, soloRemota } from './job-view.js';
 import { t, applyI18n } from './i18n.js';
 import { toast, storage } from './lib.js';
 import { mia, marcar, quitar } from './mis.js';
@@ -30,13 +30,13 @@ function avisoCerrada(v) {
   if (lugar) q.set('c', lugar);
   return `<div class="wrap section" style="padding-bottom:36px"><div class="empty cerrada">
     <span class="tag" data-i18n>Vacancia cerrada</span>
-    <h1>${v?.title ? `${esc(v.title)}${lugar ? ` <small>${esc(lugar === 'Remoto' ? t('Remoto') : lugar)}</small>` : ''}` : `<span data-i18n>Esta vacancia ya no está disponible</span>`}</h1>
+    <h1>${v?.title ? `${esc(v.title)}${lugar ? ` <small>${esc(lugar === 'Remoto' ? t('Remoto') : cityLabel(lugar, t))}</small>` : ''}` : `<span data-i18n>Esta vacancia ya no está disponible</span>`}</h1>
     <p data-i18n>${v?.title ? 'Estuvo abierta en Se Busca PY, pero la empresa la cerró o venció el plazo. Ya no se puede postular.' : 'Puede haber vencido o la empresa la cerró.'}</p>
     <div class="row" style="gap:10px">${v ? `<a class="btn btn-dark" href="${ROOT()}boletin.html?${esc(String(q))}" data-i18n>Avisarme si sale otra parecida</a>` : ''}<a class="btn ${v ? 'btn-line' : 'btn-dark'}" href="${ROOT()}vacancias.html" data-i18n>Ver vacancias abiertas</a></div>
   </div></div>`;
 }
 async function showUnavailable() {
-  document.title = `${t('Esta vacancia ya no está disponible')} | Se Busca PY`;
+  document.title = 'Esta vacancia ya no está disponible | Se Busca PY';   // applyI18n() lo traduce
   const box = document.getElementById('vacancia'), slug = slugFromAddress();
   const v = slug ? await Promise.race([vacanciaCerrada(slug).catch(() => null), new Promise((r) => setTimeout(r, 4000, null))]) : null;
   box.innerHTML = avisoCerrada(v) + (v ? '<p class="wrap muted" id="buscando" data-i18n>Buscando otras parecidas…</p>' : '');
@@ -86,7 +86,9 @@ const jobId = await ensureRendered();
 if (jobId) {
   const url = location.origin + location.pathname;
   countOnce('job_view', jobId);
-  document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
+  const vence = () => document.querySelectorAll('[data-expires]').forEach((el) => { el.querySelector('.exp-label').textContent = expiresLabel(el.dataset.expires, t); });
+  vence();
+  document.addEventListener('langchange', vence);
   // Guardar o marcar como postulada: queda solo en este navegador.
   const barra = document.getElementById('mia'), slugMia = slugFromAddress();
   if (barra && slugMia) {

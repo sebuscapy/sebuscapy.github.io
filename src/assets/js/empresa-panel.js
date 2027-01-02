@@ -76,7 +76,7 @@ async function load() {
   pagina.title = t('Las vacancias nuevas aparecen en la página en hasta 30 minutos.');
   const ask = jobs.filter((j) => ['expired', 'closed'].includes(j.status) && !j.hire && daysSince(j.expires_at) <= 30);
   $('#preguntas').innerHTML = ask.map((j) => `<section class="band grain" style="border-radius:14px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;position:relative" data-q="${j.id}">
-      <span style="flex:1 1 320px"><strong style="font-family:var(--display);font-size:19px;display:block">«${esc(j.title)}» ${esc(t(j.status === 'closed' ? 'fue cerrada' : 'venció'))}</strong><span style="font-size:14px;color:#C5CDE2">${esc(t('¿Contrataste a alguien que llegó por Se Busca PY? Tu respuesta es anónima en las estadísticas.'))}</span></span>
+      <span style="flex:1 1 320px"><strong style="font-family:var(--display);font-size:19px;display:block">«${esc(j.title)}» <span>${esc(t(j.status === 'closed' ? 'fue cerrada' : 'venció'))}</span></strong><span style="font-size:14px;color:#C5CDE2">${esc(t('¿Contrataste a alguien que llegó por Se Busca PY? Tu respuesta es anónima en las estadísticas.'))}</span></span>
       <span class="row" style="gap:8px"><button class="btn btn-bright btn-sm" data-hire="si">${esc(t('Sí, contraté'))}</button><button class="btn btn-sm" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="no">${esc(t('No'))}</button><button class="btn btn-sm" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4)" data-hire="aun">${esc(t('Todavía no sé'))}</button></span></section>`).join('');
 }
 

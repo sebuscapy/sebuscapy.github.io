@@ -29,7 +29,7 @@ export function mercadoBody(jobs, root, paginas = new Map(), hoy = new Date()) {
   return `
 <section class="web-bg" style="background-color:#fff;border-bottom:1px solid var(--line)">
   <div class="wrap" style="padding-top:clamp(28px,4vw,56px);padding-bottom:28px">
-    <nav class="crumbs" aria-label="Ruta" style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / ${I('Retrato del mercado')}</nav>
+    <nav class="crumbs" aria-label="Ruta" data-i18n-aria style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / ${I('Retrato del mercado')}</nav>
     <h1 style="margin-top:14px;max-width:820px;font-weight:800;font-size:clamp(30px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em">${I('Quién contrata hoy en Paraguay, y dónde')}</h1>
     <p style="margin:14px 0 0;max-width:680px;font-size:17px;line-height:1.55;color:var(--ink-2)">${I('Estas cuentas salen de las vacancias abiertas en Se Busca PY. No son todas las del país, pero muestran hacia dónde mirar.')}</p>
     <p class="muted" style="margin:10px 0 0;font-size:14px">${I('Actualizado el')} ${esc(fecha)} ${I('(hora de Paraguay)')}</p>

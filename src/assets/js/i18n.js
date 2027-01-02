@@ -4,7 +4,9 @@ import PT from './pt.js';
 import { salaryLabel } from './salary.js';
 
 export function lang() { return document.documentElement.dataset.lang || 'es'; }
-export function t(es) { return lang() === 'pt' ? (PT[es] ?? es) : es; }
+// Cada texto que pasa por t() queda anotado con su original, para poder traducirlo si cambian el idioma con la página abierta.
+const origen = new Map();
+export function t(es) { const x = lang() === 'pt' ? (PT[es] ?? es) : es; if (typeof es === 'string') origen.set(x, es); return x; }
 
 // Título da aba: o original em espanhol fica guardado; em português usa o dicionário ou, nas páginas de vagas
 // e de empresas, troca só as palavras fixas («en» → «em»). O cargo é texto da vaga e não se traduz.
@@ -38,6 +40,14 @@ export function applyI18n(root = document) {
     if (!el.dataset.esAria) el.dataset.esAria = el.getAttribute('aria-label') || '';
     el.setAttribute('aria-label', pt ? (PT[el.dataset.esAria] ?? el.dataset.esAria) : el.dataset.esAria);
   });
+  root.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    if (!el.dataset.esTitle) el.dataset.esTitle = el.title;
+    el.title = pt ? (PT[el.dataset.esTitle] ?? el.dataset.esTitle) : el.dataset.esTitle;
+  });
+  // Frases con partes que no se traducen: «{Vence en} 5 {días}». Solo cambia lo que va entre llaves.
+  root.querySelectorAll('[data-i18n-frase]').forEach((el) => {
+    el.textContent = el.dataset.i18nFrase.replace(/\{([^{}]+)\}/g, (m, es) => (pt ? (PT[es] ?? es) : es));
+  });
   root.querySelectorAll('[data-i18n-alt]').forEach((el) => {
     if (!el.dataset.esAlt) el.dataset.esAlt = el.getAttribute('alt') || '';
     el.setAttribute('alt', pt ? (PT[el.dataset.esAlt] ?? el.dataset.esAlt) : el.dataset.esAlt);
@@ -53,6 +63,27 @@ export function applyI18n(root = document) {
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang())));
 }
 
+// Al cambiar el idioma: lo que el navegador ya había escrito con t() (avisos, formularios abiertos, listas de opciones)
+// se vuelve a escribir en el otro idioma sin perder lo que la persona completó. No toca los textos de las vacancias ni lo que ella escribió.
+const AJENO = '[data-i18n],[data-i18n-frase],[data-only],[lang]:not(html),h1,.prose,.job-main strong,#chat-sbpy,script,style,textarea';
+function retraducir() {
+  const otro = (x) => { const es = origen.get(x.trim()); return es === undefined ? null : t(es); };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const n = w.currentNode, m = /^([\s.:,]*)([^]*?)(\s*)$/.exec(n.data);
+    if (!m[2] || n.parentElement.closest(AJENO)) continue;
+    const x = otro(m[2]);
+    if (x !== null && x !== m[2]) n.data = m[1] + x + m[3];
+  }
+  for (const a of ['aria-label', 'placeholder', 'title', 'label']) {
+    document.querySelectorAll(`[${a}]:not([data-i18n-aria],[data-i18n-ph],[data-i18n-title])`).forEach((el) => {
+      if (el.closest('#chat-sbpy,[data-only]')) return;
+      const x = otro(el.getAttribute(a));
+      if (x !== null) el.setAttribute(a, x);
+    });
+  }
+}
+
 export function initLang() {
   const q = new URLSearchParams(location.search).get('lang');
   const saved = q || storage('sebuscapy-lang') || ((navigator.language || '').startsWith('pt') ? 'pt' : 'es');
@@ -64,6 +95,7 @@ export function initLang() {
     document.documentElement.dataset.lang = b.dataset.lang;
     storage('sebuscapy-lang', b.dataset.lang);
     applyI18n();
+    retraducir();
     document.dispatchEvent(new CustomEvent('langchange'));
   });
 }

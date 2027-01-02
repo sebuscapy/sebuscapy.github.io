@@ -27,7 +27,7 @@ const cabecera = (root, migas, h1, extra = '') => `
 <section class="web-bg" style="background-color:#fff;border-bottom:1px solid var(--line);position:relative;overflow:hidden">
   <div class="glow deco" aria-hidden="true" style="width:520px;height:520px;right:-140px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.18),rgba(12,133,153,.10) 50%,transparent 72%)"></div>
   <div class="wrap" style="padding-top:clamp(28px,4vw,56px);padding-bottom:28px;position:relative">
-    <nav class="crumbs" aria-label="Ruta" style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / ${migas}</nav>
+    <nav class="crumbs" aria-label="Ruta" data-i18n-aria style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / ${migas}</nav>
     <h1 style="margin-top:14px;font-weight:800;font-size:clamp(30px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em">${h1}</h1>${extra}
   </div>
 </section>`;

@@ -94,20 +94,26 @@ export const hasCompanyPage = (j) => !!(j.verified && !j.confidential && j.compa
 export const tienePagina = (j) => hasCompanyPage(j) || !!j.pagina_empresa;
 export function companyUrl(name, root = '') { return `${root}empresas/${companySlug(name)}/`; }
 
+// Las tarjetas que arma scripts/build.mjs salen en español: estas marcas dejan que applyI18n() las pase al portugués.
+// Las que arma el navegador ya llegan traducidas por t() y no las necesitan.
+const marca = (t) => (t === id ? ' data-i18n' : '');
+const frase = (t, texto) => (t === id ? ` data-i18n-frase="${esc(texto)}"` : '');
+const lugarSuelto = (j) => (soloRemota(j) ? '{Remoto}' : j.city === SIN_CIUDAD ? `{${SIN_CIUDAD}}` : j.city);
+
 export function jobRow(j, root = '', t = id) {
-  const doc = DOCS[j.documents];
+  const doc = DOCS[j.documents], m = marca(t);
   return `<a class="job-row" href="${jobUrl(j, root)}">${avatar(j)}
-    <span class="job-main"><strong>${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}, ${esc(jobPlace(j, t))}</span></span>
-    <span class="tags">${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}<span class="tag">${esc(t(MODALITY[j.modality]))}</span></span>
+    <span class="job-main"><strong>${esc(j.title)}</strong><span${frase(t, `${companyLabel(j)}, ${lugarSuelto(j)}`)}>${esc(companyLabel(j, t))}, ${esc(jobPlace(j, t))}</span></span>
+    <span class="tags">${j.wants_portuguese ? `<span class="tag tag-teal"${m}>${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}"${m}>${esc(t(doc.label))}</span>` : ''}<span class="tag"${m}>${esc(t(MODALITY[j.modality]))}</span></span>
     <span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
 
 export function jobCard(j, root = '', t = id) {
-  const doc = DOCS[j.documents];
+  const doc = DOCS[j.documents], m = marca(t), dias = Math.ceil((new Date(j.expires_at) - Date.now()) / 86400000);
   return `<a class="job-card" href="${jobUrl(j, root)}">${avatar(j)}
     <span class="job-main"><strong style="font-size:19px">${esc(j.title)}</strong><span>${esc(companyLabel(j, t))}</span>
-      <span class="meta"><span>${esc(jobPlace(j, t))}</span>${soloRemota(j) ? '' : `<span>${esc(t(MODALITY[j.modality]))}</span>`}${JORNADA[j.jornada] ? `<span>${esc(t(JORNADA[j.jornada]))}</span>` : ''}<span>${esc(j.salary ? salaryLabel(j.salary, t) : t(noSalary(j)))}</span><span>${esc(expiresLabel(j.expires_at, t))}</span></span>
-      <span class="tags"><span class="tag">${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal">${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}">${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok">${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange">${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
+      <span class="meta"><span${frase(t, lugarSuelto(j))}>${esc(jobPlace(j, t))}</span>${soloRemota(j) ? '' : `<span${m}>${esc(t(MODALITY[j.modality]))}</span>`}${JORNADA[j.jornada] ? `<span${m}>${esc(t(JORNADA[j.jornada]))}</span>` : ''}<span${j.salary ? (m && ` data-salary="${esc(j.salary)}"`) : m}>${esc(j.salary ? salaryLabel(j.salary, t) : t(noSalary(j)))}</span><span${dias > 1 ? frase(t, `{Vence en} ${dias} {días}`) : m}>${esc(expiresLabel(j.expires_at, t))}</span></span>
+      <span class="tags"><span class="tag"${m}>${esc(t(j.area))}</span>${j.wants_portuguese ? `<span class="tag tag-teal"${m}>${esc(t('Pide portugués'))}</span>` : ''}${doc ? `<span class="tag ${doc.cls}"${m}>${esc(t(doc.label))}</span>` : ''}${j.verified ? `<span class="tag tag-ok"${m}>${esc(t('Publicada por la empresa'))}</span>` : `<span class="tag tag-orange"${frase(t, `{Fuente}: ${j.source_name || ''}`)}>${esc(t('Fuente'))}: ${esc(j.source_name || '')}</span>`}</span>
     </span><span class="when">${esc(whenLabel(j.published_at, t))}</span></a>`;
 }
 
@@ -231,7 +237,7 @@ export function jobPageBody(j, root, rosette = '') {
   <div class="glow" aria-hidden="true" style="width:520px;height:520px;right:-80px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.22),transparent 70%)"></div>
   ${rosette ? `<svg viewBox="0 0 600 600" width="460" aria-hidden="true" style="position:absolute;right:-140px;top:-120px;opacity:.16">${rosette}</svg>` : ''}
   <div style="max-width:1200px;margin:0 auto;position:relative">
-    <nav class="crumbs" aria-label="Ruta"><a href="${root}">${I('Inicio')}</a> / <a href="${root}vacancias.html?area=${encodeURIComponent(j.area)}">${I(j.area)}</a> / <span>${esc(j.title)}</span></nav>
+    <nav class="crumbs" aria-label="Ruta" data-i18n-aria><a href="${root}">${I('Inicio')}</a> / <a href="${root}vacancias.html?area=${encodeURIComponent(j.area)}">${I(j.area)}</a> / <span>${esc(j.title)}</span></nav>
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
       ${avatar(j).replace('class="avatar"', 'class="avatar" style="flex-basis:64px;height:64px;font-size:28px;border-radius:18px"').replace(/style="([^"]*)" style="/, 'style="$1;')}
       <div style="flex:1;min-width:240px"><h1>${esc(j.title)}</h1>
@@ -306,7 +312,7 @@ export function companyPageBody(name, jobs, root, url, publica = false) {
 <section class="web-bg" style="background-color:#fff;border-bottom:1px solid var(--line);position:relative;overflow:hidden">
   <div class="glow deco" aria-hidden="true" style="width:520px;height:520px;right:-140px;top:-200px;background:radial-gradient(circle,rgba(247,103,7,.18),rgba(12,133,153,.10) 50%,transparent 72%)"></div>
   <div class="wrap" style="padding-top:clamp(28px,4vw,56px);padding-bottom:28px;position:relative">
-    <nav class="crumbs" aria-label="Ruta" style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / <a href="${root}vacancias.html" style="color:var(--ink-2)">${I('Vacancias')}</a> / <span>${esc(name)}</span></nav>
+    <nav class="crumbs" aria-label="Ruta" data-i18n-aria style="color:var(--muted)"><a href="${root}" style="color:var(--ink-2)">${I('Inicio')}</a> / <a href="${root}vacancias.html" style="color:var(--ink-2)">${I('Vacancias')}</a> / <span>${esc(name)}</span></nav>
     <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px">
       <span class="avatar" style="flex-basis:64px;height:64px;border-radius:18px;background:#10204A;color:#fff;font-family:var(--display);font-weight:800;font-size:28px" aria-hidden="true">${esc((String(name).match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase())}</span>
       <div style="flex:1;min-width:240px">

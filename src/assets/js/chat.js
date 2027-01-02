@@ -254,6 +254,13 @@ export function iniciarChat() {
     <div class="chat-aviso">${esc(l.nada)}</div>
   </div>`;
   document.body.append(box);
+  document.addEventListener('langchange', () => {
+    const n = L(), q = (s) => box.querySelector(s), nombre = (s, x) => q(s).setAttribute('aria-label', x);
+    q('.chat-botao span').textContent = n.abrir; nombre('.chat-botao', n.abrir);
+    q('.chat-topo strong').textContent = n.titulo; q('.chat-topo small').textContent = n.sub; nombre('.chat-painel', n.titulo); nombre('.chat-fechar', n.cerrar);
+    q('.chat-entrada input').placeholder = n.placeholder; nombre('.chat-entrada input', n.placeholder); q('.chat-entrada button').textContent = n.enviar; q('.chat-aviso').textContent = n.nada;
+    if (faq && log && !log.querySelector('.chat-eu,.chat-form')) { log.innerHTML = ''; bolha(esc(n.hola)); rapidas(); }   // sin conversación todavía: el saludo también cambia
+  });
   box.querySelector('.chat-botao').addEventListener('click', abrir);
   // En el celular el botón se aparta mientras «Postularme» está a la vista, para no taparlo.
   const postular = document.getElementById('postular');
