@@ -9,6 +9,8 @@
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { permitido, UA } from './robots.mjs';
+import { cerrarNavegador, enlaceEmpleo, huella, leerSitio, recorte } from './pagina-empresa.mjs';
+import { profesor } from './professor-pedir.mjs';
 import { deHimalayas, textoAnuncio, urlHimalayas } from './texto-anuncio.mjs';
 
 const ENSAIO = process.env.ROBO_ENSAIO === 'true';
@@ -19,6 +21,8 @@ const DIAS_EMPRESA = 90;                                    // en el sitio de la
 const SOLO_TEXTOS = process.env.ROBO_SO_TEXTOS === 'true';    // no busca vacancias nuevas: solo mejora los textos
 const MAX_TEXTOS = Number(process.env.ROBO_TEXTOS || (ENSAIO ? 20 : 150));   // resúmenes con IA por día (cada uno usa 2 a 4 pedidos del cupo gratis)
 const PAUSA_IA_MS = 9000;                                   // el cupo gratis permite 15 pedidos por minuto
+const SITIOS_IA = process.env.ROBO_SITIOS_IA !== 'false';      // páginas de empresas sin datos ordenados: las lee el profesor (Gemini)
+const MAX_REVISTOS = Number(process.env.ROBO_REVISTOS ?? 10);   // sitios sin página de empleo que se vuelven a mirar por corrida
 const PAUSA_MS = Number(process.env.ROBO_PAUSA_MS ?? 2500); // entre pedidos al mismo sitio
 const AREAS = ['Compras y logística', 'Ventas', 'Administración', 'Atención al cliente', 'Tecnología', 'Producción y maquila', 'Salud', 'Educación', 'Construcción', 'Gastronomía y turismo', 'Otros'];
 
@@ -30,6 +34,7 @@ const norm = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0
 
 const exec = (await q(`insert into robo_execucoes (modo) values ($1) returning id`, [ENSAIO ? 'ensaio' : 'real']))[0].id;
 const resumo = {}, pendentes = [], erros = [];
+const ia = profesor(q, { max: 70 });
 const conta = (fonte, k, n = 1) => { resumo[fonte] ||= {}; resumo[fonte][k] = (resumo[fonte][k] || 0) + n; };
 
 // ---------------------------------------------------------------- memoria
@@ -216,6 +221,60 @@ async function* sitioEmpresa(fonte) {
     };
   }
 }
+// Página de empleo sin datos ordenados: la IA dice qué vacancias abiertas hay (con controles y segunda lectura, en professor-ia).
+// Si la página no cambió desde la última vez, vale lo que ya se leyó y no se gasta cupo.
+const HOY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Asuncion' });
+const esParaguay = (s) => s.solo_paraguay ?? (/\.py$/.test(new URL(s.vacancias).hostname) || /paraguay/i.test(s.vacancias) || [197, 258].includes(s.id));
+const ranura = (t) => norm(t).replace(/ /g, '-').slice(0, 80);
+async function leerConIA(s) {
+  const pag = await leerSitio(s.vacancias, baixar), h = huella(pag.texto);
+  if (s.huella === h && s.leidas) return { pag, vacancias: s.leidas.filter((v) => !v.cierre || v.cierre >= HOY), igual: true };
+  const r = await ia.preguntar('pagina', { empresa: s.empresa, texto: pag.texto, hoy: HOY, solo_paraguay: esParaguay(s) });
+  if (!r) throw new Error(`la IA no respondió (${ia.uso.ultima || 'cupo de la corrida'})`);
+  const veces = new Map(); for (const v of r.vacancias) veces.set(v.enlace, (veces.get(v.enlace) || 0) + 1);
+  const vacancias = r.vacancias.map((v) => {
+    const u = v.enlace && pag.enlaces[v.enlace], propio = u && veces.get(v.enlace) === 1 && u.replace(/[#?].*$/, '') !== s.vacancias.replace(/[#?].*$/, '');
+    return { cargo: v.cargo, ciudad: v.ciudad, cierre: v.cierre, url: propio ? u : `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`, propio: !!propio };
+  });
+  if (!ENSAIO) await q(`update empresas_sitios set huella = $2, leidas = $3, leido_em = now() where id = $1`, [s.id, h, JSON.stringify(vacancias)]);
+  return { pag, vacancias, descartadas: r.descartadas };
+}
+async function* sitioConIA(fonte) {
+  const s = fonte.sitio;
+  let lec;
+  try { lec = await leerConIA(s); } catch (err) {
+    if (err.bloqueado) {   // el sitio no deja leer: queda para Claude, no se insiste
+      conta(fonte.id, 'bloqueado');
+      if (!ENSAIO) await q(`update empresas_sitios set lectura = 'claude', nota = left('El sitio no deja leer al robô: ' || $2, 500), revisado_em = now() where id = $1`, [s.id, err.message]);
+    }
+    throw err;
+  }
+  conta(fonte.id, 'en_la_lista', lec.vacancias.length);
+  if (lec.igual) conta(fonte.id, 'sin_cambios');
+  if (ENSAIO) sitiosVistos.push({ empresa: s.empresa, url: s.vacancias, modo: lec.pag.modo, letras: lec.pag.texto.length, vacancias: lec.vacancias, descartadas: lec.descartadas, muestra: lec.pag.texto.slice(0, 700) });
+  // Sigue abierta la que figura en la lista leída o, si la IA la pasó por alto, la que la página todavía nombra.
+  const t = norm(lec.pag.texto.replace(/\[\d+\]/g, ' '));
+  const antes = await q(`select source_url, ingest_meta->>'titulo' titulo from jobs where status = 'published' and ingest = 'robo' and ingest_meta->>'fonte' = $1`, [fonte.id]);
+  fonte.abiertas = new Set([...lec.vacancias.map((v) => v.url), ...antes.filter((a) => a.titulo && ` ${t} `.includes(` ${norm(a.titulo)} `)).map((a) => a.source_url)]);
+  fonte.leida = true;
+  for (const v of lec.vacancias) {
+    if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); continue; }
+    let jp = null, texto = '', url = v.url, apply = v.url;
+    if (v.propio) {
+      try { const h = await baixar(v.url); jp = jobPosting(h) || microdatos(h) || hiringRoom(h); texto = textoAnuncio(h, jp); } catch { /* la página de la vacancia no se pudo leer: alcanza con la lista */ }
+      if (!jp && !` ${norm(texto)} `.includes(` ${norm(v.cargo)} `)) { url = `${s.vacancias.split('#')[0]}#${ranura(`${v.cargo} ${v.ciudad}`)}`; if (URLS.has(url)) { conta(fonte.id, 'ya_estaban'); continue; } fonte.abiertas.add(url); texto = ''; }   // el enlace lleva a un formulario
+      if (jp?.validThrough && Date.parse(jp.validThrough) < Date.now()) { conta(fonte.id, 'vencida'); continue; }
+      if (jp?.datePosted && Date.now() - Date.parse(jp.datePosted) > DIAS_EMPRESA * 864e5) { conta(fonte.id, 'vieja'); continue; }
+      const pais = norm([jp?.jobLocation].flat()[0]?.address?.addressCountry?.name || [jp?.jobLocation].flat()[0]?.address?.addressCountry);
+      if (pais && !/^(py|pry)$|paraguay/.test(pais)) { conta(fonte.id, 'fuera_de_paraguay'); continue; }
+    }
+    texto ||= recorte(lec.pag.texto, v.cargo);
+    const loc = [jp?.jobLocation].flat()[0]?.address || {};
+    const { titulo, ciudad: delCargo } = ciudadEntreParentesis(v.cargo);
+    yield { url, titulo, empresa: s.empresa, cidade: delCargo || v.ciudad || [loc.addressLocality, loc.addressRegion].filter(Boolean).join(', '), modalidade: '', dias: 0, validThrough: v.cierre || jp?.validThrough, apply, propia: true, texto };
+  }
+}
+const sitiosVistos = [];
 const GENERICO = /banco de (talento|dato|cv|curr)|base de datos general|(postulaci[oó]n|candidatura) espont[aá]nea|talent (pool|community)|cv a base|no encontraste/i;   // no es una vacancia
 
 const FONTES = [
@@ -227,6 +286,11 @@ for (const r of regra('fonte')) {   // fuentes nuevas enseñadas por Claude: val
   // sitio de una empresa: {"tipo":"empresa","empresa":"Nombre","listas":["URL de la lista"],"enlace":"regex del camino","max_novas":12,"solo_paraguay":true si la empresa publica solo de Paraguay,"ciudad":"si el sitio no la dice","sede":"ciudad de la casa central"}
   try { const f = JSON.parse(r.valor); if (f.tipo === 'empresa' && Array.isArray(f.listas) && f.enlace && f.empresa) { FONTES.push({ ...f, id: r.padrao, nome: `Sitio de ${f.empresa}` }); usa(r); } else if (f.tipo === 'jsonld' && (Array.isArray(f.listas) || f.sitemap) && f.enlace) { FONTES.push({ ...f, id: r.padrao }); usa(r); } else erros.push(`fuente ${r.padrao}: configuración incompleta`); }
   catch { erros.push(`fuente ${r.padrao}: JSON inválido`); }
+}
+
+if (SITIOS_IA && !SOLO_TEXTOS) {
+  const filas = await q(`select * from empresas_sitios where lectura = any($1) and vacancias is not null order by revisado_em nulls first, id`, [ENSAIO && process.env.ROBO_SITIOS_CLAUDE === 'true' ? ['ia', 'claude'] : ['ia']]);
+  for (const s of filas) FONTES.push({ id: `sitio-${s.id}`, nome: `Sitio de ${s.empresa}`.slice(0, 120), tipo: 'ia', sitio: s, empresa: s.empresa, max_novas: 12 });
 }
 
 // ---------------------------------------------------------------- interpretar
@@ -290,44 +354,44 @@ const MOD_TXT = { presencial: '', hibrido: ', con modalidad híbrida', remoto: '
 // ---------------------------------------------------------------- correr
 for (const r of ja) anota(r.title, r.source_company, r.city);
 let novas = 0, novasEmpresas = 0;
-const fechadas = [];
-const inserir = [];
+const fechadas = [], inserir = [], sinCiudad = [], daFonte = {};
+// Decide qué hacer con una vacancia leída. Devuelve false cuando la fuente ya llegó a su tope en esta corrida.
+function procesar(fonte, v, ciudadIA) {
+  if (v.propia && GENERICO.test(v.titulo)) { conta(fonte.id, 'no_es_vacancia'); return true; }
+  if ((v.propia ? novasEmpresas >= MAX_EMPRESAS : novas >= MAX_TOTAL) || (daFonte[fonte.id] || 0) >= (fonte.max_novas || MAX_TOTAL)) { conta(fonte.id, 'tope_por_corrida'); return false; }
+  if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); return true; }
+  if (!v.titulo || v.titulo.length < 3) { conta(fonte.id, 'sin_cargo'); return true; }
+  const rt = TITULO.get(v.titulo); if (rt) usa(rt);
+  const titulo = (rt?.valor || (v.propia ? limpaSucursal(limpaTitulo(semEmpresa(v.titulo, v.empresa))) : limpaTitulo(v.titulo))).slice(0, 120);
+  const empresa = v.empresa?.slice(0, 120);
+  if (!empresa) { conta(fonte.id, 'sin_empresa'); return true; }
+  const ie = IGN_EMPRESA.get(norm(empresa).replace(/\b(s ?a ?e ?c ?a|s ?a|s ?r ?l|ltda)\b/g, '').trim()) || IGN_EMPRESA.get(norm(empresa));
+  if (ie) { usa(ie); conta(fonte.id, 'empresa_ignorada'); return true; }
+  const it = IGN_TITULO.find((x) => x.re.test(titulo)); if (it) { usa(it.r); conta(fonte.id, 'cargo_ignorado'); return true; }
+  const mod = modalidade(v.modalidade, v.titulo);
+  const dt = v.propia && cidadeDoTitulo(v.titulo, fonte.sede), c = ciudadIA ? { cidade: ciudadIA } : dt ? { cidade: dt } : cidade(v.cidade, mod === 'remoto');
+  if (c.ignorar) { conta(fonte.id, 'ciudad_ignorada'); return true; }
+  if (!c.cidade) { conta(fonte.id, 'ciudad_desconocida'); sinCiudad.push({ fonte, v, titulo }); return true; }
+  const chave = `${titulo.toLowerCase()}|${empresa.toLowerCase()}|${c.cidade.toLowerCase()}`;
+  if (CHAVES.has(chave) || (v.propia && repetida(titulo, empresa, c.cidade))) { conta(fonte.id, 'ya_estaban'); return true; }
+  const a = area(titulo);
+  if (a.duvida) pendentes.push({ tipo: 'area', titulo, empresa, url: v.url });
+  const descricao = `${empresa} busca personal para el puesto de «${titulo}»${mod === 'remoto' ? '' : ` en ${c.cidade}`}${MOD_TXT[mod]}. Vacancia publicada en ${v.propia ? 'el sitio de empleo de la propia empresa' : fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
+  const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + (v.propia ? 21 : Math.max(3, 21 - (v.dias ?? 0))) * 864e5);
+  URLS.add(v.url); CHAVES.add(chave); anota(titulo, empresa, c.cidade); if (v.propia) novasEmpresas++; else novas++; daFonte[fonte.id] = (daFonte[fonte.id] || 0) + 1;
+  inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
+  return true;
+}
 for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
   if (FONTES_OFF.has(fonte.id)) { conta(fonte.id, 'fuente_desactivada'); continue; }
-  const gen = fonte.tipo === 'buscotrabajo' ? buscoTrabajo(fonte) : fonte.tipo === 'empresa' ? sitioEmpresa(fonte) : jsonld(fonte);
-  let daFonte = 0;
+  const gen = { buscotrabajo: buscoTrabajo, empresa: sitioEmpresa, ia: sitioConIA }[fonte.tipo]?.(fonte) || jsonld(fonte);
   try {
-    for await (const v of gen) {
-      conta(fonte.id, 'leidas');
-      if (v.propia && GENERICO.test(v.titulo)) { conta(fonte.id, 'no_es_vacancia'); continue; }
-      if ((v.propia ? novasEmpresas >= MAX_EMPRESAS : novas >= MAX_TOTAL) || daFonte >= (fonte.max_novas || MAX_TOTAL)) { conta(fonte.id, 'tope_por_corrida'); break; }
-      if (URLS.has(v.url)) { conta(fonte.id, 'ya_estaban'); continue; }
-      if (!v.titulo || v.titulo.length < 3) { conta(fonte.id, 'sin_cargo'); continue; }
-      const rt = TITULO.get(v.titulo); if (rt) usa(rt);
-      const titulo = (rt?.valor || (v.propia ? limpaSucursal(limpaTitulo(semEmpresa(v.titulo, v.empresa))) : limpaTitulo(v.titulo))).slice(0, 120);
-      const empresa = v.empresa?.slice(0, 120);
-      if (!empresa) { conta(fonte.id, 'sin_empresa'); continue; }
-      const ie = IGN_EMPRESA.get(norm(empresa).replace(/\b(s ?a ?e ?c ?a|s ?a|s ?r ?l|ltda)\b/g, '').trim()) || IGN_EMPRESA.get(norm(empresa));
-      if (ie) { usa(ie); conta(fonte.id, 'empresa_ignorada'); continue; }
-      const it = IGN_TITULO.find((x) => x.re.test(titulo)); if (it) { usa(it.r); conta(fonte.id, 'cargo_ignorado'); continue; }
-      const mod = modalidade(v.modalidade, v.titulo);
-      const dt = v.propia && cidadeDoTitulo(v.titulo, fonte.sede), c = dt ? { cidade: dt } : cidade(v.cidade, mod === 'remoto');
-      if (c.ignorar) { conta(fonte.id, 'ciudad_ignorada'); continue; }
-      if (!c.cidade) { conta(fonte.id, 'ciudad_desconocida'); pendentes.push({ tipo: 'cidade', texto: v.cidade, titulo, url: v.url }); continue; }
-      const chave = `${titulo.toLowerCase()}|${empresa.toLowerCase()}|${c.cidade.toLowerCase()}`;
-      if (CHAVES.has(chave) || (v.propia && repetida(titulo, empresa, c.cidade))) { conta(fonte.id, 'ya_estaban'); continue; }
-      const a = area(titulo);
-      if (a.duvida) pendentes.push({ tipo: 'area', titulo, empresa, url: v.url });
-      const descricao = `${empresa} busca personal para el puesto de «${titulo}»${mod === 'remoto' ? '' : ` en ${c.cidade}`}${MOD_TXT[mod]}. Vacancia publicada en ${v.propia ? 'el sitio de empleo de la propia empresa' : fonte.nome}: las funciones, los requisitos y la postulación están en el anuncio original.`;
-      const validade = v.validThrough && Date.parse(v.validThrough) > Date.now() ? new Date(Math.min(Date.parse(v.validThrough), Date.now() + 30 * 864e5)) : new Date(Date.now() + (v.propia ? 21 : Math.max(3, 21 - (v.dias ?? 0))) * 864e5);
-      URLS.add(v.url); CHAVES.add(chave); anota(titulo, empresa, c.cidade); if (v.propia) novasEmpresas++; else novas++; daFonte++;
-      inserir.push({ fonte, v, titulo, empresa, cidade: c.cidade, mod, area: a.area, descricao, validade });
-    }
+    for await (const v of gen) { conta(fonte.id, 'leidas'); if (!procesar(fonte, v)) break; }
   } catch (err) {
     erros.push(`${fonte.id}: ${err.message}`);
   }
   // Sitio de empresa leído entero: lo que salió de la lista se cerró; lo que sigue y está por vencer se renueva (hasta 90 días, si el aviso no trae plazo).
-  if (fonte.abiertas?.size && !ENSAIO) {
+  if ((fonte.abiertas?.size || fonte.leida) && !ENSAIO) {
     const lista = [...fonte.abiertas];
     const f = await q(`update jobs set status = 'expired', admin_note = 'robô: salió del sitio de la empresa' where status = 'published' and ingest = 'robo' and ingest_meta->>'fonte' = $1 and not (source_url = any($2)) returning id`, [fonte.id, lista]);
     const n = await q(`update jobs set expires_at = now() + interval '14 days' where status = 'published' and ingest = 'robo' and ingest_meta->>'fonte' = $1 and source_url = any($2) and expires_at < now() + interval '4 days' and created_at > now() - interval '90 days' and ingest_meta->>'plazo' is null returning id`, [fonte.id, lista]);
@@ -335,6 +399,43 @@ for (const fonte of SOLO_TEXTOS ? [] : FONTES) {
     if (n.length) conta(fonte.id, 'renovadas', n.length);
   }
 }
+
+// Ciudad que el robô no entendió: el profesor la busca en el anuncio. Solo vale si el texto la nombra y existe en la lista de ciudades.
+for (let i = 0; i < sinCiudad.length; i += 12) {
+  const lote = sinCiudad.slice(i, i + 12);
+  const datos = lote.map(({ v, titulo }, n) => { const h = paginas.get(v.url); return { i: n, cargo: v.titulo || titulo, dato: v.cidade || '', texto: (v.texto || (h ? textoAnuncio(h, jobPosting(h)) : '')).slice(0, 1500) }; });
+  const r = await ia.preguntar('ubicar', { vacancias: datos });
+  for (const [n, { fonte, v, titulo }] of lote.entries()) {
+    const c = CIDADE_POR_NORM.get(norm(r?.ciudades?.find((x) => x.i === n)?.ciudad));
+    if (!c) { pendentes.push({ tipo: 'cidade', texto: v.cidade, titulo, url: v.url }); continue; }
+    conta(fonte.id, 'ciudad_por_el_profesor'); procesar(fonte, v, c);
+    // El dato de la fuente nombraba la ciudad de una forma que el robô no conocía: queda aprendido.
+    if (!ENSAIO && norm(v.cidade) && norm(v.cidade).includes(norm(c)) && norm(v.cidade).length <= 80) await q(`insert into robo_regras (tipo, padrao, valor, origem, nota) values ('cidade', $1, $2, 'gemini', 'la encontró en el anuncio') on conflict (tipo, padrao) do nothing`, [norm(v.cidade), c]);
+  }
+}
+
+// Sitios sin página de empleo conocida: por turnos, mira si ahora tienen una y, si muestra vacancias, pasa a leerla siempre.
+if (SITIOS_IA && !SOLO_TEXTOS && !ENSAIO) {
+  const turno = await q(`select * from empresas_sitios where lectura in ('pendiente', 'sin_pagina', 'formulario') and (revisado_em is null or revisado_em < now() - interval '30 days') order by revisado_em nulls first, id limit $1`, [MAX_REVISTOS]);
+  for (const s of turno) {
+    let lectura = s.lectura, vacancias = s.vacancias, nota = s.nota, leidas = null;
+    try {
+      vacancias ||= enlaceEmpleo(await baixar(s.sitio), s.sitio);
+      if (!vacancias) { lectura = 'sin_pagina'; nota = 'Sin página de empleo a la vista'; }
+      else {
+        const l = await leerConIA({ ...s, vacancias, huella: null }); leidas = l.vacancias.length;
+        if (leidas) { lectura = 'ia'; nota = `El robô encontró ${leidas} vacancias; las lee desde la próxima corrida`; }
+        else { lectura = 'formulario'; nota = 'Tiene página de empleo, sin vacancias a la vista'; }
+      }
+    } catch (err) {
+      if (ia.uso.seguidas) break;   // sin IA no se decide nada: queda para la próxima
+      lectura = err.bloqueado || err.robots ? 'bloqueado' : lectura; nota = `No se pudo leer: ${err.message}`;
+    }
+    conta('sitios_revistos', leidas ? 'con_vacancias' : 'sin_vacancias');
+    await q(`update empresas_sitios set lectura = $2, vacancias = $3, nota = left($4, 500), revisado_em = now() where id = $1`, [s.id, lectura, vacancias, nota]);
+  }
+}
+await cerrarNavegador();
 
 let cargadas = 0, bloqueadas = 0, revision = 0;
 for (const x of inserir) {
@@ -377,7 +478,7 @@ async function resumirAnuncios() {
         hi = await baixar(urlHimalayas(v.titulo_bruto, v.source_company)).then((t) => deHimalayas(t, v.titulo_bruto, v.source_company)).catch((err) => { conta('textos', 'himalayas_sin_respuesta'); erros.push(`himalayas: ${err.message}`); return null; });
       }
       if (hi) { texto = hi.texto; jornada = jornadaDe(hi.jornada); }
-      else { const h = await baixar(v.source_url), jp = jobPosting(h); texto = textoAnuncio(h, jp); jornada = jornadaDe(jp?.employmentType); }
+      else { const h = await baixar(v.source_url), jp = jobPosting(h); texto = textoAnuncio(h, jp); if (v.source_url.includes('#')) texto = recorte(texto, v.titulo_bruto); jornada = jornadaDe(jp?.employmentType); }
       if (hi?.fuera) r = { estado: 'otro_pais', motivo: 'Himalayas no acepta postulantes de Paraguay' };
       else if (texto.length < 80) r = { estado: 'sin_datos', motivo: 'página sin texto' };
       else {
@@ -408,7 +509,7 @@ async function resumirAnuncios() {
 try { await resumirAnuncios(); } catch (err) { erros.push(`resúmenes: ${err.message}`); }
 
 if (usadas.size) await q(`update robo_regras set usos = usos + 1, ultimo_uso = now() where id = any($1)`, [[...usadas]]);
-await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(ENSAIO ? { ...resumo, muestras } : resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
-console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, cerradas: fechadas.length, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, por_fuente: resumo, errores: erros }, null, 2));
+await q(`update robo_execucoes set fim = now(), resumo = $2, pendentes = $3, erros = $4 where id = $1`, [exec, JSON.stringify(ENSAIO ? { ...resumo, muestras, sitios: sitiosVistos } : resumo), JSON.stringify(pendentes.slice(0, 200)), erros.slice(0, 100)]);
+console.log(JSON.stringify({ modo: ENSAIO ? 'ensayo' : 'real', cargadas, cerradas: fechadas.length, a_revision: revision, lista_no_publicar: bloqueadas, reglas_usadas: usadas.size, pendientes: pendentes.length, profesor: ia.uso, por_fuente: resumo, errores: erros }, null, 2));
 await db.end();
 process.exit(erros.length && !cargadas && !ENSAIO ? 1 : 0);
