@@ -83,6 +83,12 @@ const titulo = (t) => { secao = t; };
     ok('Sugere vagas parecidas e diz por quê', /Analista de compras bilingüe/.test(await q.locator('.cv-vac').first().textContent()) && /Compras/.test(await q.locator('.cv-motivo').first().textContent()) && /En tu ciudad/.test(await q.locator('.cv-motivo').first().textContent()));
     const todasVac = await q.locator('.cv-vac').count(); await q.check('#cv-cerca input'); await q.waitForTimeout(300);
     ok('Só perto da cidade reduz a lista', (await q.locator('.cv-vac').count()) < todasVac && (await q.locator('.cv-vac').count()) > 0); await q.uncheck('#cv-cerca input');
+    ok('Cruza experiência, formação e lugar', /Experiencia: \d+ años en Compras/.test(await q.locator('.cv-motivo').first().textContent()));
+    { const t1 = await q.locator('.cv-vac').first().locator('a.job-card').getAttribute('href'); await q.locator('.cv-vac').first().locator('[data-voto=sirve]').click(); ok('«Me sirve» agradece', /Gracias/.test(await q.locator('.cv-vac').first().textContent()));
+      const ult = q.locator('.cv-vac').last(), h = await ult.locator('a.job-card').getAttribute('href'); await ult.locator('[data-voto=no]').click(); await ult.locator('[data-voto=oficio]').click(); await q.waitForTimeout(400);
+      ok('«No me sirve» tira essa vaga e mantém a boa', !(await q.locator(`.cv-vac a[href="${h}"]`).count()) && (await q.locator(`.cv-vac a[href="${t1}"]`).count()) === 1);
+      const c0 = await q.inputValue('[name=cargo]'); await q.fill('[name=cargo]', 'Malabarista'); await q.click('#cv-buscar-vac'); await q.waitForTimeout(400);
+      ok('Oferece ensinar um trabalho desconhecido', /puede usar ese nombre/.test(await q.locator('.cv-ensenar').textContent())); await q.click('[data-ensenar]'); ok('Depois de ensinar, some', !(await q.locator('.cv-ensenar').count())); await q.fill('[name=cargo]', c0); await q.click('#cv-buscar-vac'); await q.waitForTimeout(400); }
     await sobe('cv.docx', '', word);
     ok('Word preenche os campos, sem virar código', (await q.inputValue('[name=nombre]')) === 'Carmen Villalba Duré' && (await q.inputValue('#cv-exp [data-k=lugar]')) === 'Casa <b>Sol' && (await q.locator('#cv-hoja b').count()) === 0);
     await q.click('[data-deshacer]'); ok('Desfazer volta ao que estava', (await q.inputValue('[name=nombre]')) === 'Diego Martínez Ayala');

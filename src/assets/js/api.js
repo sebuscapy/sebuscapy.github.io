@@ -142,6 +142,10 @@ export async function track(kind, { jobId = null, page = null, source = null } =
 }
 
 // ---------- avisos en el celular ----------
+// Lo que el robô aprendió para «Armá tu currículum», y las respuestas que la persona elige dar (oficios, nunca el currículum).
+export async function cvAprendido() { if (DEMO) return null; const c = await sb(); return must(await c.rpc('cv_aprendido')); }
+export async function cvVotar(perfil, vaga, motivo) { if (DEMO) return; const c = await sb(); must(await c.rpc('cv_votar', { p_perfil: perfil, p_vaga: vaga, p_motivo: motivo })); }
+export async function cvEnsenar(frase) { if (DEMO) return; const c = await sb(); must(await c.rpc('cv_ensenar', { p_frase: frase })); }
 export async function pushChave() { if (DEMO) return null; const c = await sb(); return must(await c.rpc('push_chave')); }
 export async function pushInscrever(s, f) {
   if (DEMO) return 'ok';

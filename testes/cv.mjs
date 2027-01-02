@@ -1,6 +1,6 @@
 // Lectura del currículum y vacancias sugeridas (src/assets/js/cv-*.js). Uso: node testes/cv.mjs. Las personas son inventadas.
 import { entender, titulo, fechas, anosDeExperiencia } from '../src/assets/js/cv-entender.js';
-import { recomendar, anosPedidos } from '../src/assets/js/cv-vacancias.js';
+import { recomendar, anosPedidos, estudiosPedidos } from '../src/assets/js/cv-vacancias.js';
 import { readFileSync } from 'node:fs';
 const PY = JSON.parse(readFileSync(new URL('../src/data/distritos.json', import.meta.url)));
 const ciudades = Object.values(PY).flat();
@@ -189,6 +189,17 @@ ok('solo cerca', tit('fechaPrimero', { cerca: true }).includes('Chofer Corporati
 ok('recursos humanos', tit('titulosPrimero')[0], 'Asistente de Nómina'); ok('administración', tit('canva')[0], 'Auxiliar de administración'); ok('primer empleo: sale de la presentación', tit('sinTitulos'), ['Auxiliar de Limpieza']);
 ok('sin datos no inventa', tit('vacio'), []);
 ok('años pedidos', ['Mínimo 3 años de experiencia', 'Experiencia de dos años', 'Tener 18 años o más', 'Entre 4 a 10 años de experiencia', 'Se valoran hasta 2 años de experiencia'].map((x) => anosPedidos(V('x', 'Otros', 'y', { requirements: x }))), [3, 2, null, 4, null]);
+{ // Cruce de experiencia, estudios y lugar, y lo que se aprende
+  const yo = { cargo: 'Auxiliar administrativo', ciudad: 'Luque', exp: [{ puesto: 'Auxiliar administrativo', desde: '2020', hasta: '2024' }], est: [{ puesto: 'Licenciatura en Contabilidad', lugar: 'UNA', hasta: 'en curso' }] };
+  const L = [V('Auxiliar administrativo A', 'Administración', 'Luque', { requirements: 'Estudiante de Contabilidad' }), V('Auxiliar administrativo B', 'Administración', 'Encarnación'), V('Auxiliar administrativo C', 'Administración', 'Luque', { requirements: 'Título universitario en Contabilidad' }), V('Gomero', 'Otros', 'Luque'), V('Gestor', 'Otros', 'Luque')];
+  const r = (x = {}, q = yo) => recomendar(q, L, { deptoDe: (c) => dep[c] || null, ...x }), de = (l, n) => l.find((y) => y.j.title.endsWith(n));
+  const a = r(); ok('cruza los tres', [a[0].j.title, a[0].experiencia, a[0].estudios.que, a[0].lugar, de(a, 'B').lugar, de(a, 'C').estudios.que], ['Auxiliar administrativo A', { oficio: 'Administración', anos: 4 }, 'carrera', 'ciudad', 'lejos', 'falta']);
+  ok('estudios pedidos', ['Estudiante o egresado de Derecho', 'Bachillerato concluido\nEstudios universitarios', 'Secundaria completa\nSe valora título universitario', 'Estudiante o egresado de bachillerato técnico', 'Buen trato'].map((x) => estudiosPedidos({ requirements: x })), [3, 4, 1, 2, null]);
+  ok('la ficha de la IA dice qué oficio es', [!!de(a, 'Gestor'), !!de(r({ aprendido: { fichas: { GestorLuque: { oficios: ['administracion'] } } } }), 'Gestor')], [false, true]);
+  const g = { ...yo, cargo: 'Chapista', exp: [{ puesto: 'Chapista', desde: '2020', hasta: '2022' }], est: [] };
+  const M = [V('Auxiliar Mecánico', 'Otros', 'Luque')]; ok('una palabra aprendida alcanza', [recomendar(g, M).length, recomendar(g, M, { aprendido: { palabras: { chapista: 'mecanica' } } }).length], [0, 1]);
+  ok('las respuestas mueven el puntaje', de(r({ aprendido: { afinidad: { 'administracion>administracion': -10 } } }), 'A').puntos, a[0].puntos - 10);
+}
 const mal = casos.filter(([, a, b]) => a !== b);
 mal.forEach(([n, a, b]) => console.log(`FALLA ${n}: ${a} en vez de ${b}`));
 console.log(`${casos.length - mal.length} de ${casos.length} pruebas de currículum OK`);

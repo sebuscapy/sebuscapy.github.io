@@ -1,6 +1,6 @@
 // Qué vacancias abiertas se parecen a un currículum. Todo se calcula en el navegador: al sitio solo se le piden las vacancias, iguales para todos.
 import { norm } from './lib.js';
-import { conceptos, OFICIO } from './cv-oficios.js';
+import { conceptos, ensenar, OFICIO } from './cv-oficios.js';
 import { anosDeExperiencia } from './cv-entender.js';
 import { soloRemota, companyLabel } from './job-view.js';
 
@@ -24,6 +24,36 @@ export function anosPedidos(j) {
   return min;
 }
 
+
+// ---------- estudios ----------
+export const ESTUDIOS = { ninguno: 0, secundaria: 1, tecnico: 2, universitario_curso: 3, universitario: 4 };
+// Lo que la persona estudió: el nivel más alto y si lo terminó.
+export function nivelEstudios(est) {
+  let max = null;
+  for (const e of est || []) {
+    const n = norm(`${e.puesto} ${e.lugar}`), curso = /curso|cursando|actual/.test(norm(e.hasta)) || /\b(en curso|cursando|em andamento|estudiante|\d(?:er|do|ro|to)? (?:ano|semestre)|inconclus|incomplet|trunco)\b/.test(n);
+    const v = /\b(licenciad|licenciatura|lic\b|ingenier|engenhar|universi|universitari|facultad|faculdade|abogad|contador|medicina|arquitect|maestria|mestrado|posgrado|grado en|bacharel|administracao de empresas|psicolog|derecho|direito|economia)/.test(n) ? (curso ? 3 : 4)
+      : /\b(tecnic|tecnolog|superior en)/.test(n) ? (curso ? 1 : 2) : /\b(bachiller|secundari|ensino medio|media completa|colegio|liceo)/.test(n) ? (curso ? 0 : 1) : null;
+    if (v != null) max = Math.max(max ?? 0, v);
+  }
+  return max;
+}
+// Lo que pide la vacancia. Lo que «se valora» no cuenta como pedido. La ficha que hizo la IA manda; si no hay, se lee el texto.
+export function estudiosPedidos(j, ficha) {
+  if (ficha?.estudios && ficha.estudios in ESTUDIOS) return ESTUDIOS[ficha.estudios];
+  let v = null;
+  for (const l of norm(j.requirements).split(/[\n;]|\.\s/)) {
+    if (/valora|deseable|preferente/.test(l)) continue;
+    const secund = /\b(bachiller|secundari|ensenanza media|nivel medio)/.test(l);
+    const x = !secund && /\b(estudiante|cursando|en curso|ultimos? anos?|estudios en)\b/.test(l) ? 3
+      : /\b(titulo|egresad|graduad|licenciad|licenciatura|profesional universitari|formacion universitaria|estudios universitarios|ingenier[oa])\b/.test(l) && !/tecnico en|secundari|bachiller/.test(l) ? 4
+        : /\b(formacion tecnica|estudios tecnicos|bachiller(?:ato)? tecnico|tecnico en|tecnicatura)\b/.test(l) ? 2 : secund ? 1 : null;
+    if (x != null) v = Math.max(v ?? 0, x);
+  }
+  return v;
+}
+const carrerasPedidas = (j, ficha) => new Set([...(ficha?.carreras || []).flatMap((c) => conceptos(c)), ...norm(j.requirements).split('\n').filter((l) => /(titulo|egresad|licenciat|graduad|carrera|formacion|estudi|cursando)/.test(l)).flatMap((l) => conceptos(l))].filter((c) => OFICIO[c].area));
+
 export function perfilDe(d, deptoDe = () => null) {
   const peso = {};   // oficio → cuánto pesa
   const sumar = (s, p) => { for (const c of conceptos(s || '')) peso[c] = Math.max(peso[c] || 0, p); };
@@ -36,24 +66,32 @@ export function perfilDe(d, deptoDe = () => null) {
   const areas = {};
   for (const [c, p] of Object.entries(peso)) { const a = OFICIO[c].area; if (a) areas[a] = Math.max(areas[a] || 0, p); }
   const todo = [d.cargo, d.perfil, d.habilidades, ...(d.exp || []).flatMap((e) => [e.puesto, e.detalle]), ...(d.est || []).map((e) => e.puesto)].join('\n');
+  // Cuántos años trabajó la persona en cada oficio, según las fechas; y de qué oficios hablan sus estudios.
+  const porOficio = {}, anosEn = {}, estudio = new Set((d.est || []).flatMap((e) => conArea(conceptos(e.puesto))));
+  for (const e of d.exp || []) for (const c of conArea([...new Set([...conceptos(e.puesto)])])) (porOficio[c] ||= []).push(e);
+  for (const [c, l] of Object.entries(porOficio)) anosEn[c] = anosDeExperiencia(l);
   const idiomas = norm(`${d.idiomas || ''}\n${d.habilidades || ''}\n${(d.est || []).map((e) => e.puesto).join('\n')}`);
   const ciudad = (d.ciudad || '').trim();
-  return { peso, areas, fichas: fichas(todo), titulos: fichas([d.cargo, ...(d.exp || []).map((e) => e.puesto)].join(' ')),
+  return { peso, areas, anosEn, estudio, estudios: nivelEstudios(d.est), fichas: fichas(todo), titulos: fichas([d.cargo, ...(d.exp || []).map((e) => e.puesto)].join(' ')),
     ingles: /\bingl|\benglish/.test(idiomas), inglesBasico: /\bingl\w*[^\n]{0,25}(basic|elemental|inicial|principiante)/.test(idiomas), portugues: d.idioma === 'pt' || /\bportug/.test(idiomas),
     ciudad: norm(ciudad), depto: deptoDe(ciudad), anos: anosDeExperiencia(d.exp || []), sirve: Object.keys(areas).length > 0 || fichas(d.cargo || '').size > 0 };
 }
 
 // Devuelve [{ j, puntos, mucho, motivos: [texto], avisos: [texto] }] de mayor a menor.
-export function recomendar(d, vacancias, { max = 12, deptoDe = () => null, cerca = false } = {}) {
+export function recomendar(d, vacancias, { max = 12, deptoDe = () => null, cerca = false, aprendido = null } = {}) {
+  ensenar(aprendido?.palabras);
+  const fichasIa = aprendido?.fichas || {}, afin = aprendido?.afinidad || {}, F = { lejos: 1, nivel: 1, estudios: 1, ...aprendido?.factores };
   const p = perfilDe(d, deptoDe); if (!p.sirve) return [];
-  const textos = vacancias.map((j) => ({ j, t: fichas(j.title), x: fichas(texto(j)) })), df = new Map();
+  const textos = vacancias.map((j) => ({ j, f: fichasIa[j.slug] || null, t: fichas(`${j.title} ${(fichasIa[j.slug]?.equivalentes || []).join(' ')}`), x: fichas(texto(j)) })), df = new Map();
   for (const { t, x } of textos) for (const w of new Set([...t, ...x])) df.set(w, (df.get(w) || 0) + 1);
   const idf = (w) => Math.log((vacancias.length + 1) / ((df.get(w) || 0) + 0.5));
   const out = [];
-  for (const { j, t, x } of textos) {
+  for (const { j, f, t, x } of textos) {
     const local = !soloRemota(j), misma = local && p.ciudad && norm(j.city) === p.ciudad, depto = local && !misma && p.depto && deptoDe(j.city) === p.depto;
     if (cerca && p.ciudad && !misma && !depto && j.modality !== 'remoto') continue;
-    const cT = conceptos(j.title), oficios = conArea(cT), comunes = oficios.filter((c) => p.peso[c] >= 0.45);
+    const cT = conceptos(j.title), delTitulo = conArea(cT), deIa = conArea((f?.oficios || []).filter((c) => OFICIO[c]));
+    // Si el título no dice el oficio («Gestor», «Operador de Robot»), lo dice la ficha que hizo la IA leyendo el anuncio.
+    const oficios = [...new Set([...delTitulo, ...(delTitulo.length ? deIa.slice(0, 1) : deIa)])], comunes = oficios.filter((c) => p.peso[c] >= 0.45);
     const nivel = cT.filter((c) => !OFICIO[c].area && p.peso[c] >= 0.55);
     const mejor = Math.max(0, ...comunes.map((c) => p.peso[c]));
     const enTitulo = [...t].filter((w) => p.titulos.has(w) && !['senior', 'junior'].includes(w));
@@ -65,18 +103,30 @@ export function recomendar(d, vacancias, { max = 12, deptoDe = () => null, cerca
     if (!mejor && !(area >= 0.85 && (nivel.length || palabras.length >= 3)) && !(enTitulo.length >= 2)) continue;
     if (oficios.length && !mejor) s *= 0.7;   // el título pide otro oficio
     const avisos = [], motivos = [];
-    if (misma) s += 14; else if (depto) s += 8; else if (p.ciudad && local && j.city !== 'Ciudad no informada') s -= 12;
+    // Cruce 1, experiencia: los años en ese mismo oficio. Y lo que enseñaron las respuestas de la gente para ese par de oficios.
+    const enOficio = Math.max(0, ...comunes.map((c) => p.anosEn[c] || 0)), fuerte = [...comunes].sort((a, b) => p.peso[b] - p.peso[a])[0];
+    s += Math.min(enOficio, 5) * 1.4;
+    if (fuerte) { const mio = Object.keys(p.peso).filter((c) => OFICIO[c].area).sort((a, b) => p.peso[b] - p.peso[a])[0]; s += Math.max(-10, Math.min(10, afin[`${mio}>${fuerte}`] || 0)); }
+    // Cruce 2, estudios: si alcanza el nivel que piden y si la carrera es del tema.
+    const pideEst = estudiosPedidos(j, f), carreras = carrerasPedidas(j, f), carrera = [...p.estudio].find((c) => carreras.has(c)) || [...p.estudio].find((c) => oficios.includes(c)) || null;
+    let estudios = null;
+    if (pideEst != null && pideEst > 0 && p.estudios != null) { if (p.estudios >= pideEst) { estudios = 'alcanza'; s += 3; } else { estudios = 'falta'; s -= Math.min((pideEst - p.estudios) * 5, 14) * F.estudios; } }
+    if (carrera) { s += 7; estudios = estudios === 'falta' ? 'falta' : 'carrera'; }
+    // Cruce 3, lugar.
+    if (misma) s += 14; else if (depto) s += 8; else if (p.ciudad && local && j.city !== 'Ciudad no informada') s -= 12 * F.lejos;
     if (j.wants_portuguese) s += p.portugues ? 7 : -6;
     const pideIngles = enIngles(j) || /\bingles\b|\benglish\b/.test(norm(j.requirements));
     if (pideIngles && (!p.ingles || p.inglesBasico)) { s -= enIngles(j) ? 26 : /ingles[^\n]*(valora|deseable)|valora[^\n]*ingles/.test(norm(j.requirements)) ? 2 : 12; avisos.push('Puede pedir inglés'); }
-    const pide = anosPedidos(j); let masAlto = false;   // un puesto de mando para quien todavía no tuvo uno
-    if (pide != null && pide > 0 && p.anos != null && pide > p.anos + 0.5) { s -= Math.min((pide - p.anos) * 4, 20); avisos.push(`pide ${pide}`); } else if (pide && p.anos == null) { avisos.push(`pide ${pide}`); s -= Math.min(pide * 2, 12); }
+    const pide = anosPedidos(j) ?? f?.anos ?? null; let masAlto = false;   // un puesto de mando para quien todavía no tuvo uno
+    if (pide != null && pide > 0 && p.anos != null && pide > p.anos + 0.5) { s -= Math.min((pide - p.anos) * 4, 20) * F.nivel; avisos.push(`pide ${pide}`); } else if (pide && p.anos == null) { avisos.push(`pide ${pide}`); s -= Math.min(pide * 2, 12); }
     if (/\b(senior|sr|gerente|director|head|principal|jefe|jefa|manager)\b/.test(norm(j.title)) && !p.peso.jefatura) { s -= (p.anos ?? 0) >= 5 ? 4 : 14; masAlto = true; }
     else if (/\b(supervisor|supervisora|coordinador|lider|encargad|responsable)/.test(norm(j.title)) && !p.peso.jefatura && (p.anos ?? 0) < 5) { s -= 10; masAlto = true; }
     if ((j.jornada === 'pasantia' || /pasant|intern\b|trainee/.test(norm(j.title))) && (p.anos ?? 0) > 4) s -= 15;
     const nombres = [...new Set([...comunes, ...conArea(conceptos(texto(j))).filter((c) => p.peso[c] >= 0.45)])].sort((a, b) => p.peso[b] - p.peso[a]).slice(0, 3);
     if (nombres.length) motivos.push(...nombres.map((c) => OFICIO[c].nombre)); else if (area) motivos.push(j.area);
-    out.push({ j, puntos: Math.round(s), mucho: s >= 62 && mejor >= 0.6 && !masAlto, motivos, avisos, lugar: misma ? 'ciudad' : depto ? 'depto' : null });
+    out.push({ j, puntos: Math.round(s), mucho: s >= 66 && mejor >= 0.6 && !masAlto && estudios !== 'falta', motivos, avisos, lugar: misma ? 'ciudad' : depto ? 'depto' : soloRemota(j) ? 'remoto' : p.ciudad && j.city !== 'Ciudad no informada' ? 'lejos' : null,
+      experiencia: enOficio && fuerte ? { oficio: OFICIO[comunes.find((c) => p.anosEn[c] === enOficio) || fuerte].nombre, anos: enOficio } : null, estudios: estudios && { que: estudios, pide: pideEst, carrera: carrera && OFICIO[carrera].nombre },
+      par: fuerte ? { perfil: Object.keys(p.peso).filter((c) => OFICIO[c].area).sort((a, b) => p.peso[b] - p.peso[a])[0], vaga: fuerte } : null });
   }
   out.sort((a, b) => b.puntos - a.puntos || String(b.j.published_at).localeCompare(String(a.j.published_at)));
   const porEmpresa = {}, vistos = new Set();

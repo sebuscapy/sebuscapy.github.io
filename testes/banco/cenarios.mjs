@@ -899,6 +899,22 @@ titulo('Relatório do painel');
 }
 
 // ---------------------------------------------------------------- melhorias do painel
+titulo('Currículo: aprendizado sem dados pessoais');
+{
+  const J = async (p, sql, a = []) => { const r = await como(p, `select ${sql} r`, a); return r.erro ? { erro: r.erro } : r.rows[0].r; };
+  for (let i = 0; i < 6; i++) await como(anon, "select cv_votar('ventas', 'caja', 'sirve')");
+  for (let i = 0; i < 20; i++) await como(anon, "select cv_votar('ventas', 'chofer', $1)", [i < 6 ? 'oficio' : 'lejos']);
+  await como(anon, "select cv_votar('ana@correo.com', 'caja', 'sirve')"); await como(anon, "select cv_votar('ventas', 'caja', 'otra cosa')");
+  for (const f of ['  Gomero ', 'gomero', 'ana@correo.com', '0981 123 456', 'ab', '']) await como(anon, 'select cv_ensenar($1)', [f]);
+  const a1 = await J(anon, 'cv_aprendido()');
+  ok('Votos viram afinidade e peso da distância', a1.afinidad?.['ventas>caja'] === 6 && a1.afinidad?.['ventas>chofer'] === -6 && a1.factores?.lejos === 1.6 && a1.factores?.nivel === 1, JSON.stringify(a1));
+  const ps = (await c.query('select frase, n, estado from cv_palabras')).rows;
+  ok('Guarda só nomes de trabalho, sem e-mail nem telefone', ps.length === 1 && ps[0].frase === 'gomero' && ps[0].n === 2 && ps[0].estado === 'nueva' && !a1.palabras.gomero, JSON.stringify(ps));
+  await c.query("update cv_palabras set estado = 'aprendida', oficio = 'mecanica' where frase = 'gomero'");
+  ok('O que foi aprendido vale para todos', (await J(anon, 'cv_aprendido()')).palabras?.gomero === 'mecanica');
+  for (const t of ['cv_votos', 'cv_palabras', 'cv_fichas', 'cv_oficios']) ok(`Visitante não lê ${t}`, !!(await como(anon, `select * from ${t}`)).erro);
+}
+
 titulo('Painel: buscas, alertas, metas, lote e resumo');
 {
   const J = async (p, sql, a = []) => { const r = await como(p, `select ${sql} r`, a); return r.erro ? { erro: r.erro } : r.rows[0].r; };

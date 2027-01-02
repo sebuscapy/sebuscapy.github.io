@@ -8,15 +8,15 @@ const LISTA = [
   ['deposito', 'Depósito y stock', 'Compras y logística', /\bdeposito\b|\bdeposit(?:ero|era|ista)|\balmacen|\balmoxarif|\bestoque|\binventari|\bstock|\brepositor|\bpicking|\bwarehouse|\brepositor/],
   ['logistica', 'Logística', 'Compras y logística', /\blogistic|\bdistribucion\b|\bexpedicao|\bdespachos?\b|\bimportacion|\bexportacion|\bcomercio exterior|\bcomex\b|\bdespachante|\baduan|\bshipping/],
   ['chofer', 'Chofer y reparto', 'Compras y logística', /\bchofer|\bconductor|\bmotorista|\bmotoboy|\brepartidor|\bdelivery\b|\bcamioner|\bentregador|\bdriver\b/],
-  ['ventas', 'Ventas', 'Ventas', /\bvendedor|\bventas?\b|\bvendas\b|\bcomercial(?:es)?\b(?! exterior)|\bpreventista|\bsales\b|\baccount executive|\bbusiness development|\bpromotor|\bimpulsador|\btelemarketing|\btelevent/],
+  ['ventas', 'Ventas', 'Ventas', /\bvendedor|\bventas?\b|\bvendas\b|\bcomercial(?:es)?\b(?! exterior)|\bpreventista|\bsales\b|\baccount executive|\bbusiness development|\bingenieria comercial|\bpromotor|\bimpulsador|\btelemarketing|\btelevent/],
   ['caja', 'Caja', 'Ventas', /\bcajer|\bcaixa\b|\bcaja\b|\barqueo|\bcashier/],
   ['tienda', 'Tienda y salón', 'Ventas', /\bencargad\w+ de (?:tienda|sucursal|salon|local)|\bsucursal|\bsalon de venta|\btienda|\bloja\b|\brepositor|\bvitrin|\bmerchandis|\bretail/],
   ['marketing', 'Marketing', 'Ventas', /\bmarketing|\bcommunity manager|\bredes sociales|\bredes sociais|\bsocial media|\bpublicidad|\btrade\b|\bbrand\b|\bseo\b|\bpublicidade|\binfluencer/],
-  ['administracion', 'Administración', 'Administración', /\badministrativ|\badministracao|\badministracion\b|\badministrador|\bsecretari|\bauxiliar de oficina|\basistente de oficina|\boffice manager|\bescritorio\b|\badministrative|\barchivo\b/],
+  ['administracion', 'Administración', 'Administración', /\badministrativ|\badministracao|\badministracion\b|\badministrador|\bsecretari|\bauxiliar de oficina|\basistente de oficina|\bingenieria comercial|\boffice manager|\bescritorio\b|\badministrative|\barchivo\b/],
   ['contabilidad', 'Contabilidad', 'Administración', /\bcontab|\bcontador|\baccountant|\baccounting|\btributari|\bimpuestos|\bauditor|\bbalance\b|\bcontadur|\bfiscal\b/],
   ['finanzas', 'Finanzas', 'Administración', /\bfinanz|\bfinance|\bfinanceir|\btesorer|\bcreditos?\b|\bbancari|\bfinancier|\bcuentas a pagar|\bcontas a pagar/],
   ['facturacion', 'Facturación', 'Administración', /\bfactura|\bfaturamento|\bbilling/],
-  ['rrhh', 'Recursos humanos', 'Administración', /\brecursos humanos|\brr\.? ?hh|\btalento humano|\brecrut|\breclutamiento|\bseleccion de personal|\bhuman resources|\brecruiter|\bnomina\b|\bfolha de pagamento|\bpayroll|\bplanillas? de ips/],
+  ['rrhh', 'Recursos humanos', 'Administración', /\brecursos humanos|\brr\.? ?hh|\btalento humano|\brecrut|\breclutamiento|\bseleccion de personal|\bhuman resources|\brecruiter|\bnomina\b|\bfolha de pagamento|\bpayroll|\bplanillas? de ips|\bpsicologia (?:laboral|organizacional|del trabajo)/],
   ['legal', 'Derecho', 'Administración', /\babogad|\badvogad|\bjuridic|\bderecho\b|\bdireito\b|\blegal\b|\bescriban|\blawyer/],
   ['atencion', 'Atención al cliente', 'Atención al cliente', /\batencion al (?:cliente|publico)|\batencion a clientes|\batendimento|\batendente|\bcustomer (?:service|success|support|care)|\bcall ?center|\bservicio al cliente|\bteleoperador|\bcontact center|\bsac\b/],
   ['recepcion', 'Recepción', 'Atención al cliente', /\brecepcion(?:ista|es)?\b(?! de )|\brecepcao|\brecepcionista|\breceptionist|\bfront desk/],
@@ -58,4 +58,11 @@ const LISTA = [
   ['asesor', 'Asesor', null, /\basesor|\bejecutiv[oa]|\bconsultor|\bespecialista|\bagente|\brepresentante|\bgestor|\boperador/],
 ];
 export const OFICIO = Object.fromEntries(LISTA.map(([id, nombre, area]) => [id, { nombre, area }]));
-export function conceptos(s) { const n = norm(s); return LISTA.filter(([, , , re]) => re.test(n)).map(([id]) => id); }
+// Lo que el robô aprendió después (tabla cv_palabras): frases que también nombran un oficio, { «gomero»: 'mecanica' }.
+let aprendidas = [];
+export function ensenar(palabras) { aprendidas = Object.entries(palabras || {}).filter(([f, id]) => OFICIO[id] && f.length > 2).map(([f, id]) => [` ${norm(f).replace(/[^a-z0-9+#]+/g, ' ').trim()} `, id]); }
+export function conceptos(s) {
+  const n = norm(s), ids = LISTA.filter(([, , , re]) => re.test(n)).map(([id]) => id);
+  if (aprendidas.length) { const x = ` ${n.replace(/[^a-z0-9+#]+/g, ' ').trim()} `; for (const [f, id] of aprendidas) if (!ids.includes(id) && x.includes(f)) ids.push(id); }
+  return ids;
+}

@@ -1,13 +1,15 @@
 // Creador de currículum: todo pasa en el navegador, también la lectura del archivo que sube la persona y la comparación con las
-// vacancias. Nada se manda a ningún lado; solo queda guardado si la persona lo pide.
+// vacancias. El currículum no se manda a ningún lado; solo queda guardado si la persona lo pide. Lo único que sale, y solo si toca el
+// botón, es «me sirve / no me sirve» (dos claves de oficio) o el nombre de un oficio que el sitio no conoce.
 import { boot } from './app.js';
 import { t, lang, applyI18n } from './i18n.js';
 import { $, $$, esc, storage, toast } from './lib.js';
-import { listJobs } from './api.js';
+import { listJobs, cvAprendido, cvVotar, cvEnsenar } from './api.js';
 import { loadCities } from './cities.js';
 import { jobCard } from './job-view.js';
 import { entender } from './cv-entender.js';
 import { recomendar } from './cv-vacancias.js';
+import { conceptos } from './cv-oficios.js';
 
 boot({ page: 'guia' });
 const CLAVE = 'sebuscapy-cv';
@@ -109,7 +111,7 @@ const MOTIVO = {
 let antes = null, turno = 0, ver = null;   // ver(): vuelve a escribir el estado si cambia el idioma
 const mostrar = (fn) => { ver = fn; estado.hidden = !fn; estado.innerHTML = fn ? fn() : ''; };
 const contar = (n, uno, varios) => `${n} ${t(n === 1 ? uno : varios)}`;
-function limpiarLectura() { turno += 1; antes = null; zona.classList.remove('leyendo'); mostrar(null); hallazgos = null; pintarVacancias(); }
+function limpiarLectura() { turno += 1; antes = null; misAfin = {}; misFactores = {}; ocultas = new Set(); gustaron = new Set(); zona.classList.remove('leyendo'); mostrar(null); hallazgos = null; pintarVacancias(); }
 
 async function subir(file) {
   if (!file) return;
@@ -149,6 +151,8 @@ zona.addEventListener('drop', (e) => subir(e.dataTransfer?.files?.[0]));
 
 // ---------- vacancias para el perfil ----------
 // Se piden todas las abiertas, iguales para cualquiera, y se comparan acá: el sitio no se entera de qué dice el currículum.
+let aprendido = null, misAfin = {}, misFactores = {}, ocultas = new Set(), gustaron = new Set(), ensenados = new Set();
+const traerAprendido = () => (aprendido ??= Promise.race([cvAprendido(), new Promise((ok) => setTimeout(ok, 6000))]).catch(() => null));
 let todas = null, hallazgos = null;   // hallazgos: { lista, ciudad } | 'cargando' | 'error' | 'falta'
 function traerVacancias() {
   return (todas ??= (async () => {
@@ -157,17 +161,22 @@ function traerVacancias() {
   })().catch((e) => { todas = null; throw e; }));
 }
 const cerca = $('#cv-cerca'), listaVac = $('#cv-lista');
-async function buscarVacancias() {
-  const mio = turno; hallazgos = 'cargando'; pintarVacancias();
+async function buscarVacancias(ev) {
+  const mio = turno; if (ev !== 'callado') { hallazgos = 'cargando'; pintarVacancias(); }
   try {
-    const [jobs, py] = await Promise.all([traerVacancias(), loadCities()]);
+    const [jobs, py, general] = await Promise.all([traerVacancias(), loadCities(), traerAprendido()]);
     if (mio !== turno) return;
     const depto = new Map(py.ALL.map((c) => [c.key, c.dept === py.CAPITAL ? 'Central' : c.dept])),   // Asunción y Central son una sola zona para ir a trabajar
        clave = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), d = leer();
     const ciudad = py.ALL.find((c) => c.key === clave(d.ciudad))?.name || '';
-    const lista = recomendar(d, jobs, { deptoDe: (c) => depto.get(clave(c)) || null, cerca: !!ciudad && cerca.querySelector('input').checked });
+    // Lo aprendido con todos, más lo que esta persona ya contestó recién.
+    const suma = { ...general, afinidad: { ...general?.afinidad }, factores: { ...general?.factores } };
+    for (const [k, v] of Object.entries(misAfin)) suma.afinidad[k] = (suma.afinidad[k] || 0) + v;
+    for (const [k, v] of Object.entries(misFactores)) suma.factores[k] = Math.max(suma.factores[k] || 1, v);
+    const lista = recomendar(d, jobs.filter((j) => !ocultas.has(j.slug)), { aprendido: suma, deptoDe: (c) => depto.get(clave(c)) || null, cerca: !!ciudad && cerca.querySelector('input').checked });
     const falta = !d.cargo.trim() && !d.exp.length && !d.est.length && !d.habilidades.trim() && !d.perfil.trim();
-    hallazgos = falta ? 'falta' : { lista, ciudad };
+    const raros = [...new Set([d.cargo, ...d.exp.map((e) => e.puesto)].map((s) => String(s || '').trim().replace(/\s+/g, ' ')))].filter((s) => s.length > 2 && /^[\p{L}/().,ºª-]+( [\p{L}/().,ºª-]+){0,6}$/u.test(s) && s.length <= 60 && !conceptos(s).length && !ensenados.has(s)).slice(0, 3);
+    hallazgos = falta ? 'falta' : { lista, ciudad, raros };
   } catch { hallazgos = 'error'; }
   pintarVacancias();
 }
@@ -178,12 +187,31 @@ function pintarVacancias() {
   if (!h) { listaVac.innerHTML = ''; return; }
   if (!hay) { listaVac.innerHTML = `<p class="muted">${esc(t({ cargando: 'Buscando vacancias…', error: 'No pudimos traer las vacancias. Revisá tu conexión y probá de nuevo.', falta: 'Completá al menos el cargo que buscás o subí tu currículum.' }[h]))}</p>`; return; }
   const pie = `<p class="row" style="gap:10px;margin:16px 0 0"><a class="btn btn-line" href="vacancias.html" target="_blank">${esc(t('Ver todas las vacancias'))}</a><a class="btn btn-line" href="boletin.html" target="_blank">${esc(t('Avisarme cuando haya nuevas'))}</a></p>`;
-  if (!h.lista.length) { listaVac.innerHTML = `<p>${esc(t('Hoy no encontramos vacancias que se parezcan a tu perfil. Probá con otro cargo o pedí que te avisemos cuando aparezcan.'))}</p>${pie}`; return; }
+  const clase = h.raros.length ? `<div class="cv-ensenar"><p><strong>${esc(t('El robot todavía no conoce este trabajo.'))}</strong> ${esc(t('Si querés, enseñáselo para que mejore las sugerencias. Se manda solo el nombre del trabajo, sin ningún dato tuyo. Lo clasifica la inteligencia artificial gratuita de Google, que puede usar ese nombre para mejorar sus productos.'))}</p><div class="row" style="gap:8px">${h.raros.map((r) => `<button class="btn btn-line btn-sm" type="button" data-ensenar="${esc(r)}">${esc(t('Enseñar'))} «${esc(r)}»</button>`).join('')}</div></div>` : '';
+  if (!h.lista.length) { listaVac.innerHTML = `${clase}<p>${esc(t('Hoy no encontramos vacancias que se parezcan a tu perfil. Probá con otro cargo o pedí que te avisemos cuando aparezcan.'))}</p>${pie}`; return; }
   const aviso = (a) => { const m = /^pide (\d+)$/.exec(a); return m ? `${t('Pide')} ${contar(+m[1], 'año de experiencia', 'años de experiencia')}` : t(a); };
-  listaVac.innerHTML = `<p class="muted">${esc(contar(h.lista.length, 'vacancia parecida a tu perfil', 'vacancias parecidas a tu perfil'))}. ${esc(t('Es una sugerencia automática: leé cada anuncio antes de postularte.'))}</p>${h.lista.map(({ j, mucho, motivos, avisos, lugar }) => `<div class="cv-vac">${jobCard(j, '', t)}<p class="cv-motivo"><span class="tag ${mucho ? 'tag-ok' : ''}">${esc(t(mucho ? 'Coincide mucho' : 'Coincide en parte'))}</span>${motivos.length ? `<span>${esc(t('Por tu perfil en'))} ${esc(motivos.map((m) => t(m)).join(', '))}</span>` : ''}${lugar ? `<span>${esc(t(lugar === 'ciudad' ? 'En tu ciudad' : 'Cerca de tu ciudad'))}</span>` : ''}${avisos.map((a) => `<span class="cv-aviso">${esc(aviso(a))}</span>`).join('')}</p></div>`).join('')}${pie}`;
+  const ESTUDIA = { 1: 'Pide secundaria completa', 2: 'Pide formación técnica', 3: 'Pide estudios universitarios', 4: 'Pide título universitario' };
+  const cruce = ({ experiencia: x, estudios: e, lugar }) => [x && x.anos >= 0.5 && `${t('Experiencia')}: ${Math.round(x.anos) > 1 ? contar(Math.round(x.anos), 'año en', 'años en') : t('un año en')} ${t(x.oficio)}`, e && e.que === 'carrera' && `${t('Estudios')}: ${t(e.carrera)}`, e && e.que === 'alcanza' && t('Tus estudios alcanzan'), lugar && t({ ciudad: 'En tu ciudad', depto: 'Cerca de tu ciudad', remoto: 'Trabajo remoto', lejos: 'Queda en otra zona' }[lugar])].filter(Boolean);
+  const voto = (j) => (gustaron.has(j.slug) ? `<p class="cv-voto">${esc(t('Gracias, lo tendremos en cuenta.'))}</p>` : `<p class="cv-voto" data-slug="${esc(j.slug)}"><span>${esc(t('¿Te sirve esta sugerencia?'))}</span><button class="chip" type="button" data-voto="sirve">${esc(t('Sí, me sirve'))}</button><button class="chip" type="button" data-voto="no">${esc(t('No me sirve'))}</button></p>`);
+  listaVac.innerHTML = `${clase}<p class="muted">${esc(contar(h.lista.length, 'vacancia parecida a tu perfil', 'vacancias parecidas a tu perfil'))}. ${esc(t('Es una sugerencia automática: leé cada anuncio antes de postularte.'))}</p><p class="muted">${esc(t('Tus respuestas mejoran las sugerencias. Si tocás un botón, se mandan solo el oficio de tu perfil, el de la vacancia y tu respuesta: nada de tu currículum.'))}</p>${h.lista.map((r) => { const { j, mucho, motivos, avisos } = r; return `<div class="cv-vac">${jobCard(j, '', t)}<p class="cv-motivo"><span class="tag ${mucho ? 'tag-ok' : ''}">${esc(t(mucho ? 'Coincide mucho' : 'Coincide en parte'))}</span>${motivos.length ? `<span>${esc(t('Por tu perfil en'))} ${esc(motivos.map((m) => t(m)).join(', '))}</span>` : ''}${cruce(r).map((x) => `<span>${esc(x)}</span>`).join('')}${r.estudios?.que === 'falta' ? `<span class="cv-aviso">${esc(t(ESTUDIA[r.estudios.pide]))}</span>` : ''}${avisos.map((a) => `<span class="cv-aviso">${esc(aviso(a))}</span>`).join('')}</p>${voto(j)}</div>`; }).join('')}${pie}`;
   // En otra pestaña: al volver, el currículum sigue como estaba.
   listaVac.querySelectorAll('a.job-card').forEach((a) => { a.target = '_blank'; });
 }
+const NO = [['oficio', 'No es lo mío'], ['lejos', 'Queda lejos'], ['nivel', 'Pide más experiencia'], ['estudios', 'Pide otros estudios']];
+listaVac.addEventListener('click', (e) => {
+  const en = e.target.closest('[data-ensenar]');
+  if (en) { const f = en.dataset.ensenar; ensenados.add(f); cvEnsenar(f).catch(() => {}); hallazgos.raros = hallazgos.raros.filter((x) => x !== f); pintarVacancias(); toast(t('¡Gracias! El robot lo va a estudiar.')); return; }
+  const b = e.target.closest('[data-voto]'), caja = b?.closest('[data-slug]'), r = caja && hallazgos.lista?.find((x) => x.j.slug === caja.dataset.slug);
+  if (!r) return;
+  const v = b.dataset.voto;
+  if (v === 'no') { caja.innerHTML = `<span>${esc(t('¿Por qué?'))}</span>${NO.map(([k, txt]) => `<button class="chip" type="button" data-voto="${k}">${esc(t(txt))}</button>`).join('')}`; caja.querySelector('button').focus(); return; }
+  if (r.par) cvVotar(r.par.perfil, r.par.vaga, v).catch(() => {});
+  const par = r.par && `${r.par.perfil}>${r.par.vaga}`;
+  if (v === 'sirve') { gustaron.add(r.j.slug); if (par) misAfin[par] = Math.min((misAfin[par] || 0) + 2, 6); pintarVacancias(); return; }   // sin reordenar: la lista no salta
+  ocultas.add(r.j.slug);
+  if (v === 'oficio') { if (par) misAfin[par] = Math.max((misAfin[par] || 0) - 5, -15); } else misFactores[v] = Math.min((misFactores[v] || 1) + 0.5, 2.5);
+  toast(t('Listo, ajustamos las sugerencias.')); buscarVacancias('callado');
+});
 $('#cv-buscar-vac').addEventListener('click', buscarVacancias);
 cerca.querySelector('input').addEventListener('change', buscarVacancias);
 document.addEventListener('langchange', () => { if (ver) mostrar(ver); pintarVacancias(); });
