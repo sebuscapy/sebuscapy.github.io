@@ -567,16 +567,17 @@ export async function adminLinkedin() {
   const c = await sb();
   return must(await c.rpc('admin_linkedin'));
 }
-let demoCanal = [];
-export async function adminCanal() {
-  if (DEMO) return { ultimo: demoCanal.length ? new Date().toISOString() : null, vagas: DEMO_JOBS.filter((j) => !demoCanal.includes(j.id)) };
+let demoCanal = { estado: 'desligado' };
+export async function adminCanais() {
+  if (DEMO) { const w = { ...demoCanal }; if (w.estado === 'pedido') demoCanal = { estado: 'codigo', codigo: 'ABCD1234' }; return { whatsapp: w, posts: [{ canal: 'telegram', em: new Date().toISOString(), n: 8, erro: null }] }; }
   const c = await sb();
-  return must(await c.rpc('admin_canal'));
+  return must(await c.rpc('admin_canais'));
 }
-export async function adminCanalPublicado(ids) {
-  if (DEMO) { demoCanal = [...demoCanal, ...ids]; return 'ok'; }
-  const c = await sb();
-  return must(await c.rpc('admin_canal_publicado', { p_vagas: ids }));
+export async function adminCanalConectar(telefone) {
+  if (DEMO) { demoCanal = { estado: 'pedido' }; return 'ok'; }
+  const c = await sb(), { data, error } = await c.rpc('admin_canal_conectar', { p_telefone: telefone });
+  if (error) throw new Error(error.code === 'P0001' ? error.message : '');
+  return data;
 }
 // O registro dos posts sai do repositório e vai junto com o site (scripts/build.mjs).
 export async function linkedinPosts() {

@@ -1,40 +1,34 @@
-// Aba «Canal do WhatsApp»: o texto sai pronto, a pessoa copia, cola no canal e avisa que publicou.
-import { adminCanal, adminCanalPublicado } from './api.js';
+// Aba «Canais»: situação do Telegram e do WhatsApp, últimos posts e a conexão do WhatsApp (uma vez só).
+import { adminCanais, adminCanalConectar } from './api.js';
 import { CONFIG } from './config.js';
 import { $, esc, toast } from './lib.js';
-import { elegir, textoCanal } from './canal-post.js';
 
 const quando = (d) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Asuncion', dateStyle: 'short', timeStyle: 'short' }).format(new Date(d));
-let vagas = [], fora = new Set(), ultimo = null;
+const NOME = { telegram: 'Telegram', whatsapp: 'WhatsApp' };
+let timer = null;
+const abrir = (u) => (u ? ` <a href="${esc(u)}" target="_blank" rel="noopener">Abrir o canal</a>` : '');
 
-function pinta() {
-  const el = $('#canal-corpo'), lista = elegir(vagas.filter((v) => !fora.has(v.id)));
-  const topo = `<p class="muted">${ultimo ? `Último post marcado: ${quando(ultimo)}.` : 'Nenhum post marcado ainda.'} ${vagas.length} ${vagas.length === 1 ? 'vaga recente ainda não saiu' : 'vagas recentes ainda não saíram'} no canal.</p>`;
-  if (!lista.length) { el.innerHTML = `${topo}<div class="card" style="margin-top:16px">Nenhuma vaga nova para o canal agora. Volte depois da próxima busca.</div>`; return; }
-  el.innerHTML = `${topo}
-    <section class="card" style="margin-top:16px"><h2 style="font-size:18px">1. Confira as vagas</h2>
-      <ul style="list-style:none;margin:8px 0 0;padding:0">${lista.map((v) => `<li class="row" style="justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(v.title)}<br><span class="muted">${esc([v.modality === 'remoto' ? 'Remoto' : v.city, v.company_name].filter(Boolean).join(' · '))}</span></span><button type="button" class="btn btn-line btn-sm" data-canal-fora="${esc(v.id)}" aria-label="Trocar ${esc(v.title)}">Trocar</button></li>`).join('')}</ul></section>
-    <section class="card" style="margin-top:16px"><h2 style="font-size:18px">2. Copie e cole no canal</h2>
-      <label class="sr-only" for="canal-texto">Texto do post</label><textarea id="canal-texto" class="input" rows="14" style="margin-top:8px;width:100%;font-size:16px">${esc(textoCanal(lista, CONFIG.SITE_URL))}</textarea>
-      <p class="row" style="gap:8px;margin-top:10px"><button type="button" class="btn btn-dark" data-canal="copiar">Copiar texto</button>${CONFIG.WHATSAPP_CANAL ? `<a class="btn btn-line" href="${esc(CONFIG.WHATSAPP_CANAL)}" target="_blank" rel="noopener">Abrir o canal</a>` : ''}</p></section>
-    <section class="card" style="margin-top:16px"><h2 style="font-size:18px">3. Marque como publicado</h2><p class="muted">Assim estas vagas não se repetem no próximo post.</p>
-      <p style="margin-top:10px"><button type="button" class="btn btn-dark" data-canal="feito">Já publiquei no canal</button></p></section>`;
-  el.dataset.ids = lista.map((v) => v.id).join(',');
+function pinta(d) {
+  const w = d.whatsapp, ult = (c) => d.posts.find((p) => p.canal === c);
+  const linha = (c) => { const p = ult(c); return p ? (p.erro ? `<span class="tag" style="background:#FDE2E2;color:#9B1C1C">Falhou</span> ${quando(p.em)}: ${esc(p.erro)}` : `Último post: ${quando(p.em)}, com ${p.n} ${p.n === 1 ? 'vaga' : 'vagas'}.`) : 'Nenhum post ainda.'; };
+  const formulario = `<form data-canal-form class="row" style="gap:8px;margin-top:10px;align-items:flex-end" data-so="gestor"><label style="flex:1 1 200px">Número com código do país<input class="input" name="telefone" inputmode="tel" autocomplete="off" placeholder="595 9xx xxx xxx" required></label><button class="btn btn-dark">${w.estado === 'caiu' ? 'Conectar de novo' : 'Conectar'}</button></form><p class="muted" style="margin-top:6px">O número serve só para gerar o código e é apagado logo depois.</p>`;
+  const estadoWa = w.codigo ? `<p style="margin-top:8px">No WhatsApp desse número, abra <strong>Configurações &gt; Dispositivos conectados &gt; Conectar dispositivo &gt; Conectar com número de telefone</strong> e digite:</p><p id="canal-codigo" style="font-size:32px;font-weight:800;letter-spacing:.12em;margin-top:8px">${esc(w.codigo.slice(0, 4))}-${esc(w.codigo.slice(4))}</p>`
+    : ['pedido', 'codigo'].includes(w.estado) ? '<p style="margin-top:8px">Gerando o código. Leva cerca de 1 minuto: deixe esta tela aberta.</p>'
+      : w.estado === 'ligado' ? '<p style="margin-top:8px"><strong>Conectado.</strong> O robô publica sozinho.</p>'
+        : `<p style="margin-top:8px">${w.estado === 'caiu' ? '<strong>O WhatsApp desconectou o número.</strong> Se ele ainda funciona no celular, conecte de novo.' : 'Ainda não conectado.'}</p>${formulario}`;
+  $('#canal-corpo').innerHTML = `
+    <section class="card"><h2 style="font-size:18px">Telegram</h2><p style="margin-top:8px">${CONFIG.TELEGRAM_CANAL ? linha('telegram') : 'Falta criar o canal.'}${abrir(CONFIG.TELEGRAM_CANAL)}</p></section>
+    <section class="card" style="margin-top:16px"><h2 style="font-size:18px">WhatsApp</h2>${estadoWa}<p style="margin-top:8px">${linha('whatsapp')}${abrir(CONFIG.WHATSAPP_CANAL)}</p></section>
+    <section class="card" style="margin-top:16px"><h2 style="font-size:18px">Últimos posts</h2>${d.posts.length ? `<ul style="margin:8px 0 0;padding-left:20px;line-height:1.7">${d.posts.map((p) => `<li>${quando(p.em)}, ${NOME[p.canal]}: ${p.erro ? 'falhou' : `${p.n} ${p.n === 1 ? 'vaga' : 'vagas'}`}</li>`).join('')}</ul>` : '<p class="muted" style="margin-top:8px">Nenhum ainda.</p>'}</section>`;
+  clearTimeout(timer);
+  if (['pedido', 'codigo'].includes(w.estado)) timer = setTimeout(() => { if (!$('[data-panel=canal]').hidden) loadCanal(); }, 5000);
 }
 export async function loadCanal() {
-  try { const d = await adminCanal(); vagas = d.vagas || []; ultimo = d.ultimo; pinta(); }
-  catch { $('#canal-corpo').innerHTML = '<div class="alert alert-err">Não foi possível carregar. Recarregue a página.</div>'; }
+  try { pinta(await adminCanais()); } catch { $('#canal-corpo').innerHTML = '<div class="alert alert-err">Não foi possível carregar. Recarregue a página.</div>'; }
 }
-$('#canal-corpo').addEventListener('click', async (e) => {
-  const troca = e.target.closest('[data-canal-fora]')?.dataset.canalFora, b = e.target.closest('[data-canal]');
-  if (troca) { fora.add(troca); pinta(); return; }
-  if (!b) return;
-  if (b.dataset.canal === 'copiar') {
-    const t = $('#canal-texto');
-    try { await navigator.clipboard.writeText(t.value); toast('Texto copiado. Agora cole no canal.'); } catch { t.select(); toast('Selecionei o texto: toque em Copiar.'); }
-    return;
-  }
-  b.disabled = true;
-  try { await adminCanalPublicado($('#canal-corpo').dataset.ids.split(',')); toast('Marcado como publicado.'); await loadCanal(); }
-  catch { b.disabled = false; toast('Não foi possível marcar. Tente de novo.'); }
+$('#canal-corpo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true;
+  try { await adminCanalConectar(e.target.telefone.value); await loadCanal(); }
+  catch (err) { b.disabled = false; toast(err.message || 'Não foi possível conectar. Tente de novo.'); }
 });

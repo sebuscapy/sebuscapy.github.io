@@ -12,6 +12,7 @@ export default {
 "Aviso de cookies": "Aviso de cookies",
 "¿Podemos usar cookies para recordar tu idioma y tu ciudad y contar cuántas personas vuelven y desde qué ciudad aproximada? Sin publicidad y sin saber quién sos.": "Podemos usar cookies para lembrar seu idioma e cidade e contar quantas pessoas voltam e de que cidade aproximada? Sem publicidade e sem saber quem você é.",
 "Seguinos en WhatsApp": "Siga no WhatsApp",
+"Seguinos en Telegram": "Siga no Telegram",
 "Sobre las cookies": "Sobre os cookies",
 "Aceptar": "Aceitar",
 "Solo las necesarias": "Só os necessários",

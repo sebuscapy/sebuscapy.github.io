@@ -1,0 +1,36 @@
+# Resumen de vacancias nuevas en los canales de Telegram y WhatsApp, y conexión de WhatsApp pedida en el panel.
+# Lo dispara la base (pg_cron «github-canais»): 9h50, 14h50 y 17h50 de Paraguay.
+name: Canales
+on:
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: 'Ensayo: muestra los textos en el registro, sin enviar nada'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: canais
+  cancel-in-progress: false
+jobs:
+  canales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Solo este trabajo la usa, sin guiones de instalación y en un proceso sin secretos (scripts/canal-whatsapp.mjs).
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund baileys@7.4.0
+      - name: Publicar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CANAIS_ENSAIO: ${{ inputs.ensaio && 'true' || 'false' }}
+        run: node scripts/canais.mjs

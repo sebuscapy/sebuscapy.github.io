@@ -755,11 +755,11 @@ await gemini(`update jobs set city = 'Luque' where id = $1`, [p1]);
 ok('O Gemini corrige a cidade sem criar regra geral', !(await sys(`select 1 from robo_regras where tipo = 'cidade' and padrao = 'sucursal 9'`)).count);
 ok('O Gemini consegue reter uma vaga com o motivo', !(await gemini(`update jobs set status = 'review', admin_note = 'robô: o Gemini reteve, parece cobrar dinheiro do candidato' where id = $1`, [p1])));
 
-ok('Visitante e empresa não veem nem marcam o canal', !!(await como(anon, 'select admin_canal()')).erro && !!(await como({ ...a, aal: 'aal1' }, 'select admin_canal()')).erro && !!(await como({ ...a, aal: 'aal1' }, `select admin_canal_publicado(array[gen_random_uuid()])`)).erro && !!(await como({ ...a, aal: 'aal1' }, 'select * from canal_posts')).erro);
-r = (await como(SUPER, 'select admin_canal() x')).rows[0].x;
-ok('Painel recebe as vagas para o canal', r.vagas.length > 0 && !r.ultimo, JSON.stringify(r).slice(0, 200));
-await como(SUPER, `select admin_canal_publicado(array['${r.vagas[0].id}'::uuid])`);
-ok('Vaga já publicada no canal não se repete', await (async () => { const d = (await como(SUPER, 'select admin_canal() x')).rows[0].x; return d.ultimo && d.vagas.length === r.vagas.length - 1 && !d.vagas.some((v) => v.id === r.vagas[0].id); })());
+ok('Visitante e empresa não veem nem conectam os canais', !!(await como(anon, 'select admin_canais()')).erro && !!(await como({ ...a, aal: 'aal1' }, 'select admin_canais()')).erro && !!(await como({ ...a, aal: 'aal1' }, `select admin_canal_conectar('595981000000')`)).erro && !!(await como({ ...a, aal: 'aal1' }, 'select * from canal_posts')).erro && !!(await como(SUPER, 'select * from agendador.canal_sessao')).erro);
+ok('Número sem código do país não passa', !!(await como(SUPER, `select admin_canal_conectar('0981 000')`)).erro);
+r = await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`);
+ok('Equipe pede a conexão do WhatsApp', !r.erro && (await como(SUPER, 'select admin_canais() x')).rows[0].x.whatsapp.estado === 'pedido', r.erro);
+ok('Não pede duas vezes seguidas', !!(await como(SUPER, `select admin_canal_conectar('+595 981 000 000')`)).erro);
 
 await sys(`update robo_execucoes set fim = now() where fim is null`);
 ok('Visitante não pede busca de vagas', !!(await como(anon, 'select admin_robo_buscar()')).erro);
