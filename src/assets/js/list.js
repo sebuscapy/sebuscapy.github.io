@@ -1,5 +1,6 @@
 // Lista de vacancias con filtros (la dirección guarda los filtros, así se puede compartir)
 import { boot, loggedIn } from './app.js';
+import { recordarPreferencias } from './cookies.js';
 import { listJobs, counts, registrarBusca } from './api.js';
 import { jobCard, AREAS, SIN_CIUDAD, cityLabel, companyLabel, jobPlace } from './job-view.js';
 import { mias, mia, marcar, quitar, ocultas, ocultar, mostrar } from './mis.js';
@@ -52,6 +53,7 @@ const ULTIMA = 'sebuscapy-ultima', entro = [...P.keys()].some((k) => k !== 'demo
 const anterior = storage(ULTIMA) || '';
 function etiqueta(qs) { const p = new URLSearchParams(qs), c = p.getAll('c'), a = p.getAll('area'); return [p.get('q'), c.length > 2 ? `${c.length} ${t('ciudades')}` : c.map((x) => (x === 'Remoto' ? t('Remoto') : cityLabel(x, t))).join(', '), a.length > 2 ? `${a.length} ${t('áreas')}` : a.map((x) => t(x)).join(', ')].filter(Boolean).join(' · '); }
 function recordar(p) {
+  if (state.cities.length === 1) recordarPreferencias({ ciudad: state.cities[0], tipo: state.cities[0] === 'Remoto' ? 'remote' : 'city' });
   if (p.has('q') || p.has('c') || p.has('area')) storage(ULTIMA, String(p));
   const a = $('#ultima'), ver = !entro && !String(p) && etiqueta(anterior);
   a.hidden = !ver; if (ver) { a.href = `vacancias.html?${anterior}`; a.textContent = `${t('Tu última búsqueda')}: ${ver}`; }

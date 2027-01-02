@@ -1,5 +1,6 @@
 // Acceso a datos: Supabase en producción, datos de ejemplo en modo demostración.
 import { CONFIG, DEMO } from './config.js';
+import { borrarSesion } from './cookies.js';
 import { DEMO_JOBS } from './demo-data.js';
 import { norm } from './lib.js';
 import { conPalabra, palabras } from './busca.js';
@@ -215,7 +216,7 @@ export async function signOut() {
     const c = await Promise.race([sb(), new Promise((r) => setTimeout(r, 3000))]);
     if (c) await Promise.race([c.auth.signOut({ scope: 'local' }), new Promise((r) => setTimeout(r, 3000))]);
   } catch { /* se borra abajo */ }
-  try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* sin acceso al almacenamiento */ }
+  borrarSesion();
 }
 
 export async function myCompany() {

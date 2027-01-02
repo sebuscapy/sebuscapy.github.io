@@ -496,3 +496,20 @@ mark.flag{background:#FFE0C2;color:#7C2D12;border-radius:4px;padding:0 3px;font-
 /* Avisos: por correo o en el celular */
 .via{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .via h3{font-size:19px;font-weight:800}.via p{margin:0;font-size:14px;line-height:1.55}
+
+/* Cookies: aviso abajo y ventana para elegir (aviso-cookies.js) */
+.cookies-aviso{position:fixed;left:16px;bottom:16px;z-index:59;width:min(540px,calc(100vw - 32px));background:#fff;border:1.5px solid var(--ink);border-radius:16px;padding:16px 18px;box-shadow:0 12px 36px rgba(16,32,74,.22)}
+.cookies-aviso p{margin:0 0 12px;font-size:15px;line-height:1.5;color:var(--ink-2)}
+.cookies-botones{display:flex;flex-wrap:wrap;gap:8px}
+.cookies-ventana{width:min(480px,92vw);border:0;border-radius:18px;padding:24px;color:var(--ink)}
+.cookies-ventana::backdrop{background:rgba(16,32,74,.45)}
+.cookies-ventana h2{font-size:24px;font-weight:800}
+.cookies-ventana p{margin:10px 0 6px;color:var(--ink-2);font-size:15px}
+.cookies-ventana label{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.cookies-ventana input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--orange-btn)}
+.cookies-ventana small{display:block;font-size:14px;line-height:1.45;color:var(--muted)}
+.cookies-ventana .cookies-botones{margin-top:14px}
+@media (max-width:900px){body.con-aviso-cookies #chat-sbpy:not(.aberto){visibility:hidden}}
+@media (max-width:520px){.cookies-aviso{left:10px;right:10px;bottom:10px;width:auto;padding:14px}.cookies-aviso .btn{flex:1 1 auto}}
+@media print{.cookies-aviso{display:none}}
+@media (min-width:901px){.cookies-aviso{left:0;right:0;bottom:0;width:auto;border-width:1.5px 0 0;border-radius:0;padding:12px 24px;display:flex;align-items:center;justify-content:center;gap:24px}.cookies-aviso p{margin:0;max-width:760px}.cookies-botones{flex:none}body.con-aviso-cookies #chat-sbpy{bottom:92px}}

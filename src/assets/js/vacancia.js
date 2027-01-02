@@ -70,7 +70,7 @@ async function ensureRendered() {
   return job.id;
 }
 
-// Cada persona cuenta una vez por día en este navegador (sin cookies ni identificadores).
+// Cada persona cuenta una vez por día en este navegador (con una marca local, sin identificadores).
 // No cuentan quien tiene la sesión abierta (empresa o administrador) ni los robots de buscadores.
 function countOnce(kind, jobId) {
   if (loggedIn() || /bot|crawl|spider|lighthouse/i.test(navigator.userAgent)) return;

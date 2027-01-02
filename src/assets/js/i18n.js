@@ -1,5 +1,6 @@
 // Español (por defecto) y portugués. El texto en español es la clave.
 import { storage } from './lib.js';
+import { preferencias, recordarPreferencias } from './cookies.js';
 import PT from './pt.js';
 import { salaryLabel } from './salary.js';
 
@@ -86,7 +87,7 @@ function retraducir() {
 
 export function initLang() {
   const q = new URLSearchParams(location.search).get('lang');
-  const saved = q || storage('sebuscapy-lang') || ((navigator.language || '').startsWith('pt') ? 'pt' : 'es');
+  const saved = q || storage('sebuscapy-lang') || preferencias().idioma || ((navigator.language || '').startsWith('pt') ? 'pt' : 'es');
   document.documentElement.dataset.lang = saved === 'pt' ? 'pt' : 'es';
   applyI18n();
   document.addEventListener('click', (e) => {
@@ -94,6 +95,7 @@ export function initLang() {
     if (!b) return;
     document.documentElement.dataset.lang = b.dataset.lang;
     storage('sebuscapy-lang', b.dataset.lang);
+    recordarPreferencias({ idioma: b.dataset.lang });
     applyI18n();
     retraducir();
     document.dispatchEvent(new CustomEvent('langchange'));

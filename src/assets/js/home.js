@@ -4,6 +4,7 @@ import { jobRow, areaIcon, SIN_CIUDAD } from './job-view.js';
 import { cityCombobox } from './cities.js';
 import { t, applyI18n } from './i18n.js';
 import { esc, toast, storage } from './lib.js';
+import { preferencias, recordarPreferencias } from './cookies.js';
 import { mezclar, visitaAnterior, nuevasDesde } from './portada.js';
 
 boot({ page: 'inicio' });
@@ -72,11 +73,18 @@ document.addEventListener('langchange', render);
 const form = document.getElementById('buscar');
 const cityInput = document.getElementById('ciudad');
 cityCombobox(cityInput, { root: '' });
+// Con permiso, la ciudad de la última búsqueda ya viene escrita; se puede borrar o cambiar.
+const pref = preferencias();
+if (pref.ciudad && !cityInput.value) {
+  cityInput.value = pref.tipo === 'remote' ? t('Remoto o desde casa') : pref.tipo === 'dept' ? `${t('Todo')} ${pref.ciudad}` : pref.ciudad;
+  Object.assign(cityInput.dataset, { picked: cityInput.value, kind: pref.tipo || 'city', value: pref.ciudad });
+}
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   const p = new URLSearchParams();
   const q = form.q.value.trim(); if (q) p.set('q', q);
   if (cityInput.value.trim()) { p.set('ciudad', cityInput.dataset.value || cityInput.value.trim()); if (cityInput.dataset.kind) p.set('tipo', cityInput.dataset.kind); }
+  recordarPreferencias({ ciudad: p.get('ciudad'), tipo: p.get('tipo') });
   location.href = 'vacancias.html' + (p.toString() ? '?' + p : '');
 });
 

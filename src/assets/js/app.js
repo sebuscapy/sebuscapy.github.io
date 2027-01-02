@@ -3,6 +3,8 @@ import { initLang, applyI18n, t } from './i18n.js';
 import { trafficSource, storage } from './lib.js';
 import { track } from './api.js';
 import { DEMO, CONFIG } from './config.js';
+import { iniciarAviso } from './aviso-cookies.js';
+import { iniciarMedicion } from './medicion.js';
 
 // La sesión de la empresa queda guardada en este navegador hasta que toque «Salir».
 export function loggedIn() {
@@ -83,6 +85,9 @@ export function boot({ page } = {}) {
   const src = trafficSource();
   if (src) try { sessionStorage.setItem('sbpy-origen', src); } catch { /* sin almacenamiento */ }   // solo de dónde vino la visita; se borra al cerrar la pestaña
   if (src) track('view', { page: location.pathname, source: src });
+  let origen = src; try { origen = sessionStorage.getItem('sbpy-origen') || src; } catch { /* sin almacenamiento */ }
+  iniciarAviso();
+  iniciarMedicion({ fuente: origen, perfil: loggedIn() ? 'empresa' : 'persona' });
   // Asistente automático (chat): se carga después de la página, sin frenar nada.
   const chat = () => import('./chat.js').then((m) => m.iniciarChat()).catch(() => {});
   const contacto = () => import('./chat.js').then((m) => m.abrirContacto()).catch(() => {});

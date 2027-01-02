@@ -1,6 +1,7 @@
 import './noframe.js';
 import { boot, loggedIn } from './app.js';
 import { signIn, resetPassword, updatePassword, session } from './api.js';
+import { mantenerSesion } from './cookies.js';
 import { mountCaptcha } from './captcha.js';
 import { t } from './i18n.js';
 import { $, esc } from './lib.js';
@@ -32,6 +33,7 @@ f.addEventListener('submit', async (e) => {
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
   try {
     await signIn(f.email.value.trim(), f.password.value, captcha.token());
+    mantenerSesion(f.mantener.checked);
     location.href = 'panel.html';
   } catch (err) {
     captcha.reset(); btn.disabled = false;

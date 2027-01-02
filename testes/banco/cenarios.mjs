@@ -208,7 +208,7 @@ ok('Ataque de denúncias numa vaga não bloqueia denúncia em outra vaga', !outr
 r = await como(anon, `insert into reports (job_id, reason, status) values ($1, 0, 'archived')`, [vagaCaixa]);
 ok('Visitante não consegue registrar denúncia já arquivada', !!r.erro);
 r = await como(anon, `insert into events (kind, job_id, page, source) values ('job_view', $1, '/vacancia/x/', 'google')`, [vagaB]);
-ok('Visita é registrada (estatística sem cookies)', !r.erro, r.erro);
+ok('Visita é registrada (estatística sem identificar)', !r.erro, r.erro);
 
 titulo('8. Equipe: superadmin, administrador e analista');
 r = await como(SUPER_SEM_CODIGO, 'select my_role() papel, is_admin() equipe');
@@ -913,6 +913,28 @@ titulo('Currículo: aprendizado sem dados pessoais');
   await c.query("update cv_palabras set estado = 'aprendida', oficio = 'mecanica' where frase = 'gomero'");
   ok('O que foi aprendido vale para todos', (await J(anon, 'cv_aprendido()')).palabras?.gomero === 'mecanica');
   for (const t of ['cv_votos', 'cv_palabras', 'cv_fichas', 'cv_oficios']) ok(`Visitante não lê ${t}`, !!(await como(anon, `select * from ${t}`)).erro);
+}
+
+titulo('Cookies: medição com permissão');
+{
+  const H = (n) => `((now() at time zone 'America/Asuncion')::date - ${n})`;
+  const visita = (pri, ant, x = {}) => como(anon, `select visita_registrar(${pri == null ? 'null' : H(pri)}, ${ant == null ? 'null' : H(ant)}, $1, $2, $3, $4, $5)`, [x.idioma || 'es', x.pais === undefined ? 'PY' : x.pais, x.aparato || 'celular', x.fuente || 'google', x.perfil || 'persona']);
+  for (const a of [[null, null], [null, null], [1, 1], [40, 9]]) ok(`Visita aceita ${a}`, !(await visita(...a)).erro);
+  await visita(null, null, { pais: 'x; drop', fuente: 'www.estranho.com', idioma: 'pt' });
+  for (const a of [[3, 5], [0, 0], [null, 2], [2, null], [-3, -3], [300, 250]]) await visita(...a);
+  await visita(null, null, { idioma: 'xx' }); await visita(null, null, { aparato: 'ana@correo.com' }); await visita(null, null, { perfil: 'Ana' });
+  const v = (await c.query('select * from visitantes_dia')).rows, soma = (f) => v.filter(f).reduce((s, x) => s + x.n, 0);
+  ok('Soma quem aceitou e descarta datas impossíveis', soma(() => true) === 5 && v.length === 4, JSON.stringify(v));
+  ok('Texto estranho não é guardado', soma((x) => x.pais === '' && x.fuente === 'directo') === 1);
+  const semana = (await c.query(`select sum(n)::int n from visitantes_dia where dia between ${H(6)} and ${H(0)} and (anterior is null or anterior < ${H(6)})`)).rows[0].n;
+  ok('Pessoas distintas na semana saem das datas, sem identificador', semana === 4, semana);
+  const P = (...a) => como(anon, 'select pagina_medir($1, $2, $3, $4, $5, $6, $7, $8)', a);
+  await P('/vacancias.html', 'es', 'celular', 30, true, 'b', 'm', null); await P('/vacancias.html', 'es', 'celular', 999999, false, 'r', 'r', 'r');
+  await P('/pagina?correo=ana@correo.com', 'es', 'celular', 5, true, null, null, null); await P('/', 'es', 'computadora', 5, false, null, null, null);
+  const g = (await c.query('select * from paginas_dia')).rows;
+  ok('Página: tempo com teto e velocidade só na primeira vez', g.length === 1 && g[0].n === 1 && Number(g[0].segundos) === 1830 && g[0].lcp_b === 1 && g[0].lcp_r === 0 && g[0].inp_m === 1 && g[0].cls_r === 0, JSON.stringify(g));
+  for (const t of ['visitantes_dia', 'paginas_dia']) ok(`Visitante e empresa não leem nem escrevem ${t}`, !!(await como(anon, `select * from ${t}`)).erro && !!(await como(a, `select * from ${t}`)).erro && !!(await como(anon, `insert into ${t} (dia) values (current_date)`)).erro);
+  ok('O chat explica os cookies', (await c.query("select texto from chat_ia_fontes where chave = 'privacidad'")).rows[0].texto.includes('Elegir cookies'));
 }
 
 titulo('Painel: buscas, alertas, metas, lote e resumo');

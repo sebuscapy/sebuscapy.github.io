@@ -10,6 +10,7 @@ import { bindSalary, readSalary } from './salary.js';
 import { mountCaptcha } from './captcha.js';
 import PT from './pt.js';
 import { $, $$, esc, toast, storage, isSuspended } from './lib.js';
+import { mantenerSesion } from './cookies.js';
 import { vazada } from './senha.js';
 import { loadVagas } from './admin-vagas.js';
 
@@ -276,7 +277,7 @@ if (!(await session())) {
       }
       return;
     }
-    try { await signIn(f.email.value, f.password.value, captcha.token()); location.reload(); }
+    try { await signIn(f.email.value, f.password.value, captcha.token()); mantenerSesion(f.mantener.checked); location.reload(); }
     catch (err) { captcha.reset(); erro(/captcha/i.test(String(err?.message)) ? FALHOU : 'E-mail ou senha incorretos.'); }
   });
 } else if ((await mfaState()).askCode) {

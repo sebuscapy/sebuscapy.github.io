@@ -236,7 +236,7 @@ export function loadResultados(novo = false) {
   adminBuscas(d).then((b) => { if (d === dias) $('#buscas').innerHTML = blocoBuscas(b); }).catch(() => { $('#buscas').innerHTML = '<p class="muted">Não foi possível carregar as buscas.</p>'; });
   return carrega($('#kpis'), (r) => {
     const ini = r.primeira_visita && new Date(r.primeira_visita);
-    $('#dia').textContent = `${ini ? `Dia ${Math.min(90, Math.floor((Date.now() - ini) / 86400000) + 1)} de 90.` : 'O teste começa com a primeira visita.'} Toque em qualquer número, cidade ou origem para ver os detalhes. Estatísticas sem cookies: ninguém é identificado.`;
+    $('#dia').textContent = `${ini ? `Dia ${Math.min(90, Math.floor((Date.now() - ini) / 86400000) + 1)} de 90.` : 'O teste começa com a primeira visita.'} Toque em qualquer número, cidade ou origem para ver os detalhes. Ninguém é identificado.`;
     $('#kpis').innerHTML = CARTOES(r).map(([k, l, v, n]) => `<button type="button" class="stat stat-btn" data-ver="${k}"><span>${esc(l)}</span><b>${num(v)}</b><small class="muted">${esc(n)}</small>${k !== 'empresas' && variacao(r, k) ? `<small class="muted">${esc(variacao(r, k))}</small>` : ''}<i>Ver detalhes ›</i></button>`).join('');
     $('#destaques').innerHTML = listaDestaques(r);
     $('#por-cidade').innerHTML = barras(r.cidades, { valor: 'cliques', cor: COR.cliques, abre: 'cidade' });
