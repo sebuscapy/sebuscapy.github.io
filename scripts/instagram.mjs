@@ -97,8 +97,10 @@ try {
       if (tipo === 'general') for (const v of elegir(await nuevas(false), 100)) { if (vagas.length >= 5) break; if (await existe(img(v))) vagas.push(v); }
       else if (hoy.sueltas < SUELTAS) vagas.push(...await una(tipo, []));
       if (vagas.length >= (tipo === 'general' ? 2 : 1)) await publicar(tipo, vagas); else console.log(`Instagram: nada para publicar (${tipo}).`);
-      if (faltan(HISTORIAS, hoy.historias)) { const h = await una('historia', vagas.map((v) => v.id)); if (h.length) await publicar('historia', h); }
-      else if (hoy.hora >= 8 && !hoy.frases && (await existe(frase))) await publicar('frase', []);
+      const toca = faltan(HISTORIAS, hoy.historias);
+      if (toca) { const h = await una('historia', vagas.map((v) => v.id)); if (h.length) await publicar('historia', h); }
+      // El mensaje del día, en una vuelta sin historia de vacancia; desde el mediodía, aunque coincidan.
+      if (hoy.hora >= (toca ? 12 : 8) && !hoy.frases && (await existe(frase))) await publicar('frase', []);
     }
   }
 } finally { await db.end(); }
